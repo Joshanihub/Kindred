@@ -1,18 +1,24 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { Card, CardContent } from '@/components/ui/card'
 import { Heart, Shield, Globe, Users, Target, ShieldCheck } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Link } from '@/lib/navigation'
 
 export default function AboutPage() {
+  const t = useTranslations('about')
+  const common = useTranslations('common')
+
   return (
     <div className="min-h-screen bg-background">
       {/* Hero */}
       <section className="py-24 border-b">
         <div className="container mx-auto px-4 text-center space-y-6">
-          <Badge variant="outline" className="px-4 py-1 text-primary border-primary/20 bg-primary/5">Our Mission</Badge>
-          <h1 className="text-4xl md:text-6xl font-bold tracking-tight">Informed. Connected. Doing Something Real.</h1>
+          <Badge variant="outline" className="px-4 py-1 text-primary border-primary/20 bg-primary/5">{t('mission_badge')}</Badge>
+          <h1 className="text-4xl md:text-6xl font-bold tracking-tight">{t('hero_title')}</h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            ACCORD is a global humanitarian operating system designed to bridge the gap between awareness and verified action.
+            {t('hero_subtitle')}
           </p>
         </div>
       </section>
@@ -22,21 +28,21 @@ export default function AboutPage() {
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
             <div className="space-y-6">
-              <h2 className="text-3xl font-bold">Why ACCORD?</h2>
+              <h2 className="text-3xl font-bold">{t('why_accord')}</h2>
               <p className="text-muted-foreground leading-relaxed">
-                In a world of fragmented information and opaque aid systems, we believe in radical transparency. ACCORD was founded on the principle that humanitarian action should be as efficient as a modern tech platform and as safe as a local community.
+                {t('philosophy_p1')}
               </p>
               <p className="text-muted-foreground leading-relaxed">
-                We don't just show you the news; we provide the verified channels to help, whether through direct financial support, physical volunteering, or professional skills.
+                {t('philosophy_p2')}
               </p>
               <div className="grid grid-cols-2 gap-4 pt-4">
                 <div className="space-y-1">
                   <p className="text-3xl font-bold text-primary">100%</p>
-                  <p className="text-xs text-muted-foreground uppercase tracking-widest">Verified Partners</p>
+                  <p className="text-xs text-muted-foreground uppercase tracking-widest">{t('stat_partners')}</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-3xl font-bold text-secondary">$0</p>
-                  <p className="text-xs text-muted-foreground uppercase tracking-widest">Platform Fees on Aid</p>
+                  <p className="text-xs text-muted-foreground uppercase tracking-widest">{t('stat_fees')}</p>
                 </div>
               </div>
             </div>
@@ -52,13 +58,13 @@ export default function AboutPage() {
       <section className="py-24 bg-muted/30">
         <div className="container mx-auto px-4">
           <div className="text-center mb-16">
-            <h2 className="text-3xl font-bold">Our Core Values</h2>
+            <h2 className="text-3xl font-bold">{t('values_title')}</h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {[
-              { icon: ShieldCheck, title: 'Integrity First', text: 'We verify every campaign and partner through a multi-stage audit process.' },
-              { icon: Globe, title: 'Global Solidarity', text: 'Human rights and humanitarian needs transcend borders and politics.' },
-              { icon: Users, title: 'Safe Organizing', text: 'We prioritize the privacy and security of our members in sensitive regions.' }
+              { icon: ShieldCheck, title: t('value1_title'), text: t('value1_desc') },
+              { icon: Globe, title: t('value2_title'), text: t('value2_desc') },
+              { icon: Users, title: t('value3_title'), text: t('value3_desc') }
             ].map((value, i) => (
               <Card key={i} className="border-none shadow-sm">
                 <CardContent className="pt-6 text-center space-y-4">
@@ -76,5 +82,3 @@ export default function AboutPage() {
     </div>
   )
 }
-
-import { Badge } from '@/components/ui/badge'

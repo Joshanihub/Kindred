@@ -1,9 +1,14 @@
 'use client'
 
-import Link from 'next/link'
+import { useTranslations } from 'next-intl'
+import { Link } from '@/lib/navigation'
 import { Heart } from 'lucide-react'
 
 export function Footer() {
+  const t = useTranslations('footer')
+  const nav = useTranslations('nav')
+  const common = useTranslations('common')
+
   return (
     <footer className="border-t border-border bg-card">
       <div className="container mx-auto px-4 py-12">
@@ -17,47 +22,47 @@ export function Footer() {
               <span className="font-bold text-lg text-foreground">ACCORD</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              Informed. Connected. Doing Something Real.
+              {t('about_accord')}
             </p>
           </div>
 
           {/* Platform */}
           <div className="flex flex-col gap-3">
-            <h3 className="font-semibold text-foreground">Platform</h3>
+            <h3 className="font-semibold text-foreground">{nav('platform')}</h3>
             <Link href="/awareness" className="text-sm text-muted-foreground hover:text-primary transition-colors">
-              Daily Awareness
+              {nav('awareness')}
             </Link>
             <Link href="/campaigns" className="text-sm text-muted-foreground hover:text-primary transition-colors">
-              Campaigns
+              {nav('campaigns')}
             </Link>
             <Link href="/volunteer" className="text-sm text-muted-foreground hover:text-primary transition-colors">
-              Volunteer
+              {nav('volunteer')}
             </Link>
             <Link href="/community" className="text-sm text-muted-foreground hover:text-primary transition-colors">
-              Community
+              {nav('community')}
             </Link>
           </div>
 
           {/* Resources */}
           <div className="flex flex-col gap-3">
-            <h3 className="font-semibold text-foreground">Resources</h3>
+            <h3 className="font-semibold text-foreground">{nav('resources')}</h3>
             <Link href="/about" className="text-sm text-muted-foreground hover:text-primary transition-colors">
-              About
+              {common('about')}
             </Link>
             <Link href="/privacy" className="text-sm text-muted-foreground hover:text-primary transition-colors">
-              Privacy Policy
+              {t('privacy_policy')}
             </Link>
             <Link href="/terms" className="text-sm text-muted-foreground hover:text-primary transition-colors">
-              Terms of Service
+              {t('terms_of_service')}
             </Link>
             <Link href="/contact" className="text-sm text-muted-foreground hover:text-primary transition-colors">
-              Contact
+              {common('contact')}
             </Link>
           </div>
 
           {/* Connect */}
           <div className="flex flex-col gap-3">
-            <h3 className="font-semibold text-foreground">Connect</h3>
+            <h3 className="font-semibold text-foreground">{t('follow_us')}</h3>
             <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-primary transition-colors">
               Twitter
             </a>
@@ -75,7 +80,7 @@ export function Footer() {
 
         <div className="border-t border-border pt-8 text-center">
           <p className="text-xs text-muted-foreground">
-            © {new Date().getFullYear()} ACCORD. Building humanitarian awareness globally.
+            © {new Date().getFullYear()} ACCORD. {t('copyright')}.
           </p>
         </div>
       </div>

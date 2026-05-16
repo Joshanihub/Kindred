@@ -1,15 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
+import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { signUp } from '@/lib/auth'
+import { Link } from '@/lib/navigation'
 
 export default function SignUpPage() {
+  const t = useTranslations('auth')
+  const footer = useTranslations('footer')
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -26,7 +29,7 @@ export default function SignUpPage() {
       await signUp(email, password, displayName)
       router.push('/auth/verify-email')
     } catch (err: any) {
-      setError(err.message || 'Failed to sign up')
+      setError(err.message || t('signup_failed') || 'Failed to sign up')
     } finally {
       setLoading(false)
     }
@@ -37,15 +40,15 @@ export default function SignUpPage() {
       <div className="flex-1 container mx-auto px-4 py-12 flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Join ACCORD</CardTitle>
+            <CardTitle className="text-2xl">{t('register_title')}</CardTitle>
             <CardDescription>
-              Create an account to stay informed and take action
+              {t('register_subtitle')}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSignUp} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="display-name">Full Name</Label>
+                <Label htmlFor="display-name">{t('full_name_label')}</Label>
                 <Input
                   id="display-name"
                   type="text"
@@ -57,7 +60,7 @@ export default function SignUpPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">{t('email_label')}</Label>
                 <Input
                   id="email"
                   type="email"
@@ -69,7 +72,7 @@ export default function SignUpPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t('password_label')}</Label>
                 <Input
                   id="password"
                   type="password"
@@ -87,26 +90,27 @@ export default function SignUpPage() {
               )}
 
               <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? 'Creating account...' : 'Create Account'}
+                {loading ? t('signing_up') : t('register_button')}
               </Button>
             </form>
 
             <div className="mt-6 text-center text-sm">
-              <span className="text-muted-foreground">Already have an account? </span>
+              <span className="text-muted-foreground">{t('have_account')} </span>
               <Link href="/auth/sign-in" className="text-primary font-semibold hover:underline">
-                Sign in
+                {t('login_button')}
               </Link>
             </div>
 
             <div className="mt-6 p-3 rounded-lg bg-muted/50 text-xs text-muted-foreground">
               <p>
-                By signing up, you agree to our{' '}
+                {t('i_agree')}
+                {' '}
                 <Link href="/terms" className="text-primary hover:underline">
-                  Terms of Service
+                  {footer('terms_of_service')}
                 </Link>
                 {' '}and{' '}
                 <Link href="/privacy" className="text-primary hover:underline">
-                  Privacy Policy
+                  {footer('privacy_policy')}
                 </Link>
               </p>
             </div>

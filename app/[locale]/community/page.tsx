@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Users, Search, Loader2, MessageSquare, ShieldCheck, Heart, ArrowRight, Plus } from 'lucide-react'
-import Link from 'next/link'
+import { Link } from '@/lib/navigation'
 import { supabase } from '@/lib/supabase'
 import { CommunityPost } from '@/components/community-post'
 
@@ -33,6 +33,7 @@ interface Post {
 
 export default function CommunityPage() {
   const t = useTranslations('community')
+  const common = useTranslations('common')
   const [groups, setGroups] = useState<CommunityGroup[]>([])
   const [recentPosts, setRecentPosts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -85,18 +86,18 @@ export default function CommunityPage() {
           <div className="space-y-2">
             <h1 className="text-4xl font-bold text-foreground flex items-center gap-3">
               <Users className="w-8 h-8 text-primary" />
-              Community Hub
+              {t('title')}
             </h1>
-            <p className="text-muted-foreground">Safe, moderated spaces for organizing and mutual support.</p>
+            <p className="text-muted-foreground">{t('subtitle')}</p>
           </div>
           <div className="flex items-center gap-3">
             <Button variant="outline" size="sm">
               <ShieldCheck className="w-4 h-4 mr-2" />
-              Safety Center
+              {t('safety_center')}
             </Button>
             <Button size="sm">
               <Plus className="w-4 h-4 mr-2" />
-              Create Group
+              {t('create_group')}
             </Button>
           </div>
         </div>
@@ -106,7 +107,7 @@ export default function CommunityPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           <Input 
             className="pl-10 h-12 text-lg bg-card border-border shadow-sm focus:ring-primary"
-            placeholder="Find groups by name, location, or interest..."
+            placeholder={t('search_placeholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -115,7 +116,7 @@ export default function CommunityPage() {
         {loading ? (
           <div className="flex flex-col items-center justify-center py-32 space-y-4">
             <Loader2 className="w-10 h-10 animate-spin text-primary" />
-            <p className="text-muted-foreground">Connecting to the global network...</p>
+            <p className="text-muted-foreground">{t('connecting')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
@@ -124,11 +125,11 @@ export default function CommunityPage() {
               <div>
                 <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
                   <Heart className="w-5 h-5 text-primary" />
-                  Active Communities
+                  {t('active_communities')}
                 </h3>
                 {filteredGroups.length === 0 ? (
                   <Card className="p-8 text-center border-dashed">
-                    <p className="text-muted-foreground text-sm">No communities found. Be the first to start one!</p>
+                    <p className="text-muted-foreground text-sm">{t('no_groups_found')}</p>
                   </Card>
                 ) : (
                   <div className="space-y-4">
@@ -157,10 +158,10 @@ export default function CommunityPage() {
 
               <Card className="bg-primary/5 border-primary/20">
                 <CardHeader>
-                  <CardTitle className="text-base">Moderation Policy</CardTitle>
+                  <CardTitle className="text-base">{t('moderation_policy')}</CardTitle>
                 </CardHeader>
                 <CardContent className="text-xs text-muted-foreground leading-relaxed">
-                  ACCORD communities are zero-tolerance for hate speech and harassment. All groups are monitored by human moderators and intelligent safety systems.
+                  {t('policy_desc')}
                 </CardContent>
               </Card>
             </div>
@@ -170,11 +171,11 @@ export default function CommunityPage() {
               <div>
                 <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
                   <MessageSquare className="w-5 h-5 text-secondary" />
-                  Global Feed
+                  {t('global_feed')}
                 </h3>
                 {recentPosts.length === 0 ? (
                   <div className="text-center py-20 bg-muted/20 rounded-2xl border-2 border-dashed">
-                    <p className="text-muted-foreground">The feed is quiet today. Start a conversation!</p>
+                    <p className="text-muted-foreground">{t('quiet_feed')}</p>
                   </div>
                 ) : (
                   <div className="space-y-6">
@@ -182,7 +183,7 @@ export default function CommunityPage() {
                       <CommunityPost 
                         key={post.id}
                         id={post.id}
-                        author={post.users?.display_name || 'Anonymous User'}
+                        author={post.users?.display_name || t('anonymous_user')}
                         content={post.content}
                         originalLanguage={post.language || 'en'}
                         timestamp={new Date(post.created_at).toLocaleDateString()}
@@ -192,7 +193,7 @@ export default function CommunityPage() {
                 )}
               </div>
               <Button variant="outline" className="w-full" asChild>
-                <Link href="/community/feed">View More Posts <ArrowRight className="ml-2 w-4 h-4" /></Link>
+                <Link href="/community/feed">{t('view_more_posts')} <ArrowRight className="ml-2 w-4 h-4" /></Link>
               </Button>
             </div>
           </div>

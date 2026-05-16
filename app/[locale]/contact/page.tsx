@@ -1,14 +1,18 @@
 'use client'
 
 import { useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Mail, MessageSquare, Globe, Send, Loader2, CheckCircle2 } from 'lucide-react'
+import { Link } from '@/lib/navigation'
 
 export default function ContactPage() {
+  const t = useTranslations('contact')
+  const common = useTranslations('common')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSent, setIsSent] = useState(false)
 
@@ -27,9 +31,9 @@ export default function ContactPage() {
         <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16">
           <div className="space-y-8">
             <div className="space-y-4">
-              <h1 className="text-4xl font-bold tracking-tight">Get in Touch</h1>
+              <h1 className="text-4xl font-bold tracking-tight">{t('title')}</h1>
               <p className="text-xl text-muted-foreground">
-                Whether you are a volunteer, a potential partner, or someone in need of support, our global team is ready to listen.
+                {t('subtitle')}
               </p>
             </div>
 
@@ -39,7 +43,7 @@ export default function ContactPage() {
                   <Mail className="w-5 h-5 text-primary" />
                 </div>
                 <div>
-                  <h4 className="font-bold">General Inquiries</h4>
+                  <h4 className="font-bold">{t('inquiries_title')}</h4>
                   <p className="text-muted-foreground text-sm">hello@accord.org</p>
                 </div>
               </div>
@@ -49,8 +53,8 @@ export default function ContactPage() {
                   <Globe className="w-5 h-5 text-secondary" />
                 </div>
                 <div>
-                  <h4 className="font-bold">Regional Support</h4>
-                  <p className="text-muted-foreground text-sm">Our localized support teams are available 24/7 across all major time zones.</p>
+                  <h4 className="font-bold">{t('support_title')}</h4>
+                  <p className="text-muted-foreground text-sm">{t('support_desc')}</p>
                 </div>
               </div>
 
@@ -59,7 +63,7 @@ export default function ContactPage() {
                   <MessageSquare className="w-5 h-5 text-accent" />
                 </div>
                 <div>
-                  <h4 className="font-bold">Media & Press</h4>
+                  <h4 className="font-bold">{t('media_title')}</h4>
                   <p className="text-muted-foreground text-sm">press@accord.org</p>
                 </div>
               </div>
@@ -68,8 +72,8 @@ export default function ContactPage() {
 
           <Card className="shadow-xl border-none">
             <CardHeader className="bg-primary text-primary-foreground rounded-t-xl">
-              <CardTitle>Send a Message</CardTitle>
-              <CardDescription className="text-primary-foreground/80">We typically respond within 12 hours.</CardDescription>
+              <CardTitle>{t('form_title')}</CardTitle>
+              <CardDescription className="text-primary-foreground/80">{t('form_subtitle')}</CardDescription>
             </CardHeader>
             <CardContent className="p-8">
               {isSent ? (
@@ -77,43 +81,43 @@ export default function ContactPage() {
                   <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto">
                     <CheckCircle2 className="w-10 h-10 text-green-600" />
                   </div>
-                  <h3 className="text-2xl font-bold">Message Received</h3>
-                  <p className="text-muted-foreground">Thank you for reaching out. A regional coordinator will contact you shortly.</p>
-                  <Button variant="outline" onClick={() => setIsSent(false)}>Send Another Message</Button>
+                  <h3 className="text-2xl font-bold">{t('success_title')}</h3>
+                  <p className="text-muted-foreground">{t('success_desc')}</p>
+                  <Button variant="outline" onClick={() => setIsSent(false)}>{t('send_another')}</Button>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <label className="text-sm font-medium">Full Name</label>
+                      <label className="text-sm font-medium">{t('name_label')}</label>
                       <Input placeholder="Jane Doe" required />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-sm font-medium">Email Address</label>
+                      <label className="text-sm font-medium">{t('email_label')}</label>
                       <Input type="email" placeholder="jane@example.com" required />
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-sm font-medium">Subject</label>
+                    <label className="text-sm font-medium">{t('subject_label')}</label>
                     <Select required>
                       <SelectTrigger>
-                        <SelectValue placeholder="What can we help with?" />
+                        <SelectValue placeholder={t('subject_placeholder')} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="partnership">Partnership Inquiry</SelectItem>
-                        <SelectItem value="volunteer">Volunteer Support</SelectItem>
-                        <SelectItem value="verification">Account Verification</SelectItem>
-                        <SelectItem value="technical">Technical Issue</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
+                        <SelectItem value="partnership">{t('sub_partnership')}</SelectItem>
+                        <SelectItem value="volunteer">{t('sub_volunteer')}</SelectItem>
+                        <SelectItem value="verification">{t('sub_verification')}</SelectItem>
+                        <SelectItem value="technical">{t('sub_technical')}</SelectItem>
+                        <SelectItem value="other">{t('sub_other')}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-sm font-medium">Message</label>
+                    <label className="text-sm font-medium">{t('message_label')}</label>
                     <Textarea 
-                      placeholder="How can we assist you today?" 
+                      placeholder={t('message_placeholder')} 
                       className="min-h-[150px] resize-none"
                       required 
                     />
@@ -123,12 +127,12 @@ export default function ContactPage() {
                     {isSubmitting ? (
                       <>
                         <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                        Transmitting...
+                        {t('submitting')}
                       </>
                     ) : (
                       <>
                         <Send className="w-5 h-5 mr-2" />
-                        Send Message
+                        {t('submit_button')}
                       </>
                     )}
                   </Button>

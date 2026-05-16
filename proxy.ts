@@ -10,7 +10,8 @@ import { locales, defaultLocale } from './i18n'
 const intlMiddleware = createMiddleware({
   locales,
   defaultLocale,
-  localePrefix: 'as-needed' // Only show locale in URL if not default or if explicitly requested
+  localePrefix: 'always', // Ensure locale is always present in the URL to prevent routing ambiguity
+  localeDetection: true
 })
 
 /**
@@ -53,6 +54,15 @@ export default async function proxy(request: NextRequest) {
 
   // 2. Handle Locale Redirection and Response Generation
   const response = intlMiddleware(request)
+  
+  // DEBUG LOG
+  const localeHeader = response.headers.get('x-next-intl-locale')
+  console.log(`[Middleware] Path: ${pathname} | Locale: ${localeHeader} | Status: ${response.status}`)
+
+  // If intlMiddleware returns a redirect (e.g. adding a locale), return it immediately
+  if (response.status >= 300 && response.status < 400) {
+    return response
+  }
 
   // 3. Update Supabase session
   const finalResponse = await updateSession(request, response)

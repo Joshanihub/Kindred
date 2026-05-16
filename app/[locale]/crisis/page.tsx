@@ -1,8 +1,7 @@
 'use client'
 
-import Link from 'next/link'
-import { useParams } from 'next/navigation'
 import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { AlertCircle, Bell, MapPin, Radio, ShieldCheck } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -11,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
+import { Link } from '@/lib/navigation'
 
 type CrisisAlert = {
   id: string
@@ -37,9 +37,10 @@ async function getAccessToken() {
 }
 
 export default function CrisisPage() {
-  const params = useParams()
-  const locale = typeof params.locale === 'string' ? params.locale : 'en'
-  const localizedHref = (path: string) => (locale === 'en' ? path : `/${locale}${path}`)
+  const t = useTranslations('awareness')
+  const common = useTranslations('common')
+  const auth = useTranslations('auth')
+  
   const [alerts, setAlerts] = useState<CrisisAlert[]>([])
   const [loading, setLoading] = useState(true)
   const [severity, setSeverity] = useState('all')
@@ -170,54 +171,54 @@ export default function CrisisPage() {
           <div>
             <h1 className="mb-2 flex items-center gap-3 text-4xl font-bold text-foreground">
               <AlertCircle className="h-8 w-8 text-red-500" />
-              Global Crisis Alerts
+              {t('title')}
             </h1>
             <p className="text-muted-foreground">
-              Verified crisis alerts from ACCORD staff and trusted external feeds.
+              {t('subtitle')}
             </p>
           </div>
           <div className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm text-muted-foreground">
             <Radio className="h-4 w-4 text-green-600" />
-            Realtime database updates enabled when Supabase Realtime is configured
+            {t('realtime_updates')}
           </div>
         </div>
 
         <Card className="grid gap-4 p-4 md:grid-cols-3">
           <div className="space-y-2">
-            <Label>Severity</Label>
+            <Label>{t('severity_label') || 'Severity'}</Label>
             <Select value={severity} onValueChange={setSeverity}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All severities</SelectItem>
-                <SelectItem value="red">Emergency red</SelectItem>
-                <SelectItem value="yellow">Developing yellow</SelectItem>
-                <SelectItem value="blue">Information blue</SelectItem>
+                <SelectItem value="all">{t('all_severities')}</SelectItem>
+                <SelectItem value="red">{t('emergency_red')}</SelectItem>
+                <SelectItem value="yellow">{t('developing_yellow')}</SelectItem>
+                <SelectItem value="blue">{t('info_blue')}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-2">
-            <Label>Source</Label>
+            <Label>{t('source')}</Label>
             <Select value={source} onValueChange={setSource}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="database">ACCORD verified database</SelectItem>
-                <SelectItem value="reliefweb">ReliefWeb feed</SelectItem>
-                <SelectItem value="gdacs">GDACS feed</SelectItem>
-                <SelectItem value="external">ReliefWeb + GDACS</SelectItem>
+                <SelectItem value="database">{t('database_verified')}</SelectItem>
+                <SelectItem value="reliefweb">{t('reliefweb')}</SelectItem>
+                <SelectItem value="gdacs">{t('gdacs')}</SelectItem>
+                <SelectItem value="external">{t('external_feeds')}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="flex items-end">
-            <Button onClick={fetchAlerts} variant="outline" className="w-full">Refresh</Button>
+            <Button onClick={fetchAlerts} variant="outline" className="w-full">{common('refresh') || 'Refresh'}</Button>
           </div>
         </Card>
 
         {message && <Card className="border-primary/20 bg-primary/5 p-4 text-sm">{message}</Card>}
 
         {loading ? (
-          <Card className="p-8 text-center text-muted-foreground">Loading crisis alerts...</Card>
+          <Card className="p-8 text-center text-muted-foreground">{common('loading')}</Card>
         ) : activeAlerts.length === 0 ? (
-          <Card className="p-8 text-center text-muted-foreground">No active crisis alerts found.</Card>
+          <Card className="p-8 text-center text-muted-foreground">{t('no_alerts') || 'No active crisis alerts found.'}</Card>
         ) : (
           <div className="grid gap-4">
             {activeAlerts.map((alert) => (
@@ -244,14 +245,14 @@ export default function CrisisPage() {
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Button asChild size="sm">
-                    <Link href={localizedHref(`/maps?focus=${encodeURIComponent(alert.location_name)}`)}>View Map</Link>
+                    <Link href={`/maps?focus=${encodeURIComponent(alert.location_name)}`}>{common('view_map') || 'View Map'}</Link>
                   </Button>
                   <Button asChild size="sm" variant="outline">
-                    <Link href={localizedHref(`/supply-hub?crisis=${alert.id}`)}>Coordinate Supplies</Link>
+                    <Link href={`/supply-hub?crisis=${alert.id}`}>{t('coordinate_supplies')}</Link>
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => subscribeToAlert(alert)}>
                     <Bell className="mr-2 h-4 w-4" />
-                    Get Updates
+                    {t('get_updates')}
                   </Button>
                 </div>
               </Card>
@@ -260,47 +261,47 @@ export default function CrisisPage() {
         )}
 
         <Card className="p-6">
-          <h2 className="mb-4 text-xl font-bold">Create verified alert</h2>
+          <h2 className="mb-4 text-xl font-bold">{t('create_alert')}</h2>
           <form onSubmit={createAlert} className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="title">Title</Label>
+              <Label htmlFor="title">{common('title') || 'Title'}</Label>
               <Input id="title" name="title" required minLength={3} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="crisis_type">Crisis type</Label>
+              <Label htmlFor="crisis_type">{t('type_label') || 'Crisis type'}</Label>
               <Input id="crisis_type" name="crisis_type" required />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="location_name">Location</Label>
+              <Label htmlFor="location_name">{common('location') || 'Location'}</Label>
               <Input id="location_name" name="location_name" required />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="severity_level">Severity</Label>
+              <Label htmlFor="severity_level">{t('severity_label') || 'Severity'}</Label>
               <Select name="severity_level" defaultValue="blue">
                 <SelectTrigger id="severity_level"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="red">Red emergency</SelectItem>
-                  <SelectItem value="yellow">Yellow developing</SelectItem>
-                  <SelectItem value="blue">Blue information</SelectItem>
+                  <SelectItem value="red">{t('emergency_red')}</SelectItem>
+                  <SelectItem value="yellow">{t('developing_yellow')}</SelectItem>
+                  <SelectItem value="blue">{t('info_blue')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label htmlFor="latitude">Latitude</Label>
+                <Label htmlFor="latitude">{t('latitude_label') || 'Latitude'}</Label>
                 <Input id="latitude" name="latitude" type="number" step="any" />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="longitude">Longitude</Label>
+                <Label htmlFor="longitude">{t('longitude_label') || 'Longitude'}</Label>
                 <Input id="longitude" name="longitude" type="number" step="any" />
               </div>
             </div>
             <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">{common('description') || 'Description'}</Label>
               <Textarea id="description" name="description" required minLength={10} />
             </div>
             <div className="md:col-span-2">
-              <Button type="submit" disabled={submitting}>{submitting ? 'Creating...' : 'Create Alert'}</Button>
+              <Button type="submit" disabled={submitting}>{submitting ? t('creating') : t('create_alert')}</Button>
             </div>
           </form>
         </Card>

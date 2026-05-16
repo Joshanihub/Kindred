@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AlertCircle, Globe, Search, Filter, Share2, ArrowUpRight, Loader2, MapPin } from 'lucide-react'
-import Link from 'next/link'
+import { Link } from '@/lib/navigation'
 import { supabase } from '@/lib/supabase'
 
 interface AwarenessUpdate {
@@ -25,6 +25,8 @@ interface AwarenessUpdate {
 
 export default function AwarenessPage() {
   const t = useTranslations('awareness')
+  const common = useTranslations('common')
+  const home = useTranslations('home')
   const [updates, setUpdates] = useState<AwarenessUpdate[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -62,18 +64,18 @@ export default function AwarenessPage() {
           <div className="space-y-2">
             <h1 className="text-4xl font-bold text-foreground flex items-center gap-3">
               <Globe className="w-8 h-8 text-primary" />
-              Daily Awareness Hub
+              {t('title')}
             </h1>
-            <p className="text-muted-foreground">High-integrity humanitarian feed curated from verified sources.</p>
+            <p className="text-muted-foreground">{t('subtitle')}</p>
           </div>
           <div className="flex items-center gap-3">
             <Button variant="outline" size="sm">
               <Filter className="w-4 h-4 mr-2" />
-              Filter
+              {common('filter')}
             </Button>
             <Button size="sm">
               <Share2 className="w-4 h-4 mr-2" />
-              Spread Awareness
+              {t('share')}
             </Button>
           </div>
         </div>
@@ -83,7 +85,7 @@ export default function AwarenessPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           <Input 
             className="pl-10 h-12 text-lg bg-card border-border shadow-sm focus:ring-primary"
-            placeholder="Search by location, crisis type, or keywords..."
+            placeholder={common('search')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -92,14 +94,13 @@ export default function AwarenessPage() {
         {loading ? (
           <div className="flex flex-col items-center justify-center py-32 space-y-4">
             <Loader2 className="w-10 h-10 animate-spin text-primary" />
-            <p className="text-muted-foreground">Synchronizing with global data streams...</p>
+            <p className="text-muted-foreground">{common('loading')}</p>
           </div>
         ) : filteredUpdates.length === 0 ? (
           <div className="text-center py-32 border-2 border-dashed rounded-2xl">
             <AlertCircle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-xl font-bold">No updates found</h3>
-            <p className="text-muted-foreground mt-2">Check back later for verified humanitarian updates.</p>
-            <Button variant="link" className="mt-4" onClick={() => setSearch('')}>Clear Search</Button>
+            <h3 className="text-xl font-bold">{t('no_updates')}</h3>
+            <Button variant="link" className="mt-4" onClick={() => setSearch('')}>{common('clear_search')}</Button>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -128,7 +129,7 @@ export default function AwarenessPage() {
                       </div>
                       <div className="flex items-center gap-1">
                         <AlertCircle className="w-3 h-3" />
-                        Source: {update.source}
+                        {t('source')}: {update.source}
                       </div>
                     </div>
                   </CardHeader>
@@ -138,14 +139,14 @@ export default function AwarenessPage() {
                     </p>
                     <div className="flex items-center justify-between pt-4 border-t border-border/50">
                       <div className="text-sm font-medium text-foreground">
-                        Estimated Impact: <span className="text-primary">{update.impact_count?.toLocaleString() || 0}+ people</span>
+                        {t('estimated_impact')}: <span className="text-primary">{update.impact_count?.toLocaleString() || 0}+ {home('people')}</span>
                       </div>
                       <div className="flex gap-3">
                         <Button variant="ghost" size="sm" asChild>
-                          <Link href={`/awareness/${update.id}`}>Full Analysis</Link>
+                          <Link href={`/awareness/${update.id}`}>{t('full_analysis')}</Link>
                         </Button>
                         <Button size="sm" asChild>
-                          <Link href="/campaigns">Take Action <ArrowUpRight className="ml-2 w-4 h-4" /></Link>
+                          <Link href="/campaigns">{t('take_action')} <ArrowUpRight className="ml-2 w-4 h-4" /></Link>
                         </Button>
                       </div>
                     </div>
@@ -158,37 +159,42 @@ export default function AwarenessPage() {
             <div className="space-y-8">
               <Card className="bg-primary/5 border-primary/20">
                 <CardHeader>
-                  <CardTitle className="text-lg">Live Map View</CardTitle>
-                  <CardDescription>Visualizing global conflict and climate events.</CardDescription>
+                  <CardTitle className="text-lg">{t('live_map')}</CardTitle>
+                  <CardDescription>{t('map_desc')}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="aspect-video rounded-lg bg-muted flex items-center justify-center border border-border/50">
-                    <span className="text-xs text-muted-foreground">Interactive Map Module</span>
+                    <span className="text-xs text-muted-foreground">{home('interactive_map_module')}</span>
                   </div>
                   <Button className="w-full" variant="outline" asChild>
-                    <Link href="/maps">Open Full Map</Link>
+                    <Link href="/maps">{common('open_map')}</Link>
                   </Button>
                 </CardContent>
               </Card>
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Crisis Alerts</CardTitle>
+                  <CardTitle className="text-lg">{t('trending')}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-sm text-muted-foreground mb-4">Subscribe to receive real-time alerts for your region.</p>
-                  <Button className="w-full" variant="secondary">Subscribe to Alerts</Button>
+                  <div className="flex flex-wrap gap-2">
+                    {['#WaterSecurity', '#DisplacementMaps', '#SafePassage', '#EmergencyLogistics', '#MedChain'].map(tag => (
+                      <Badge key={tag} variant="secondary" className="cursor-pointer hover:bg-primary/10 transition-colors">
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
                 </CardContent>
               </Card>
 
               <Card className="bg-accent/5 border-accent/20">
                 <CardHeader>
-                  <CardTitle className="text-lg">Submit an Update</CardTitle>
-                  <CardDescription>Are you on the ground? Help us provide accurate data.</CardDescription>
+                  <CardTitle className="text-lg">{t('submit_update')}</CardTitle>
+                  <CardDescription>{t('submit_desc')}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <Button variant="outline" className="w-full border-accent/50 text-accent hover:bg-accent/10">
-                    Verification Portal
+                    {common('verification_portal')}
                   </Button>
                 </CardContent>
               </Card>

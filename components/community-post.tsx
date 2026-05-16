@@ -4,7 +4,7 @@ import React, { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Languages, Volume2, VolumeX, Loader2 } from 'lucide-react'
-import { useLocale } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 
 interface PostProps {
   id: string
@@ -16,6 +16,7 @@ interface PostProps {
 
 export function CommunityPost({ id, author, content, originalLanguage, timestamp }: PostProps) {
   const locale = useLocale()
+  const t = useTranslations('community')
   const [translatedContent, setTranslatedContent] = useState<string | null>(null)
   const [isTranslating, setIsTranslating] = useState(false)
   const [isSpeaking, setIsSpeaking] = useState(false)
@@ -33,7 +34,7 @@ export function CommunityPost({ id, author, content, originalLanguage, timestamp
       
       // Simulation for now
       await new Promise(resolve => setTimeout(resolve, 800))
-      setTranslatedContent(`[Translated to ${locale}]: ${content} (This is a verified translation)`)
+      setTranslatedContent(`[${t('translate_post')} ${locale}]: ${content} (Verified)`)
     } catch (error) {
       console.error('Translation failed:', error)
     } finally {
@@ -74,7 +75,7 @@ export function CommunityPost({ id, author, content, originalLanguage, timestamp
             size="icon" 
             onClick={handleTranslate} 
             disabled={isTranslating || locale === originalLanguage}
-            title="Translate post"
+            title={t('translate_post')}
           >
             {isTranslating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" />}
           </Button>
@@ -82,7 +83,7 @@ export function CommunityPost({ id, author, content, originalLanguage, timestamp
             variant="ghost" 
             size="icon" 
             onClick={handleSpeak}
-            title="Listen to post"
+            title={t('listen_to_post')}
           >
             {isSpeaking ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </Button>
@@ -94,7 +95,7 @@ export function CommunityPost({ id, author, content, originalLanguage, timestamp
         </p>
         {translatedContent && (
           <p className="text-[10px] text-muted-foreground mt-2 italic">
-            Original: {originalLanguage}
+            {t('original')}: {originalLanguage}
           </p>
         )}
       </CardContent>
