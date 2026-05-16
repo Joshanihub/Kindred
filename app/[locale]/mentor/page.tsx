@@ -96,7 +96,7 @@ export default function MentorPage() {
   })
 
   return (
-    <main className="min-h-screen bg-background py-8">
+    <div className="min-h-screen bg-background py-8">
       <div className="container mx-auto px-4 space-y-8">
         <div className="text-center space-y-2">
           <h1 className="text-4xl font-bold text-foreground">{t('title')}</h1>
@@ -228,6 +228,6 @@ export default function MentorPage() {
           </div>
         )}
       </div>
-    </main>
+    </div>
   )
 }

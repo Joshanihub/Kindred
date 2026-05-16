@@ -1,16 +1,34 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSupabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
+
+const legalAidActionSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('open_case'),
+    lawyer_id: z.string().uuid().optional().nullable(),
+    case_type: z.string().trim().min(2).max(120),
+    country_jurisdiction: z.string().trim().min(2).max(120),
+    urgency_level: z.string().trim().max(40).optional().nullable(),
+    description: z.string().trim().min(10).max(5000),
+    documents_url: z.string().url().optional().nullable(),
+  }),
+  z.object({
+    action: z.literal('register_lawyer'),
+    license_number: z.string().trim().min(2).max(120),
+    specialization: z.string().trim().min(2).max(120),
+    languages_spoken: z.array(z.string().trim().min(2).max(60)).max(30).optional().default([]),
+    provides_pro_bono: z.boolean().optional().default(false),
+    hourly_rate: z.coerce.number().nonnegative().optional().nullable(),
+  }),
+])
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // lawyers, resources, cases
-    const user_id = searchParams.get('user_id')
     const specialization = searchParams.get('specialization')
 
     if (endpoint === 'lawyers') {
@@ -39,10 +57,13 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'cases') {
+      const auth = await requireUser(request, supabase)
+      if (auth.error || !auth.user) return auth.error
+
       const { data, error } = await supabase
         .from('legal_cases')
         .select('*')
-        .eq('client_id', user_id)
+        .eq('client_id', auth.user.id)
 
       if (error) throw error
       return NextResponse.json({ cases: data || [] })
@@ -60,33 +81,26 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      action, // open_case, register_lawyer
-      user_id,
-      lawyer_id,
-      case_type,
-      country_jurisdiction,
-      urgency_level,
-      description,
-      documents_url,
-      license_number,
-      specialization,
-      languages_spoken,
-      provides_pro_bono,
-      hourly_rate
-    } = await request.json()
+    const limited = await rateLimit(request, 'legal-aid:post', 20)
+    if (limited) return limited
 
-    if (action === 'open_case') {
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, legalAidActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    if (parsed.data.action === 'open_case') {
       const { data, error } = await supabase
         .from('legal_cases')
         .insert([{
-          client_id: user_id,
-          lawyer_id,
-          case_type,
-          country_jurisdiction,
-          urgency_level,
-          description,
-          documents_url,
+          client_id: auth.user.id,
+          lawyer_id: parsed.data.lawyer_id,
+          case_type: parsed.data.case_type,
+          country_jurisdiction: parsed.data.country_jurisdiction,
+          urgency_level: parsed.data.urgency_level,
+          description: parsed.data.description,
+          documents_url: parsed.data.documents_url,
           case_status: 'open'
         }])
         .select()
@@ -95,16 +109,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ case: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'register_lawyer') {
+    if (parsed.data.action === 'register_lawyer') {
       const { data, error } = await supabase
         .from('legal_professionals')
         .insert([{
-          user_id,
-          license_number,
-          specialization,
-          languages_spoken,
-          provides_pro_bono,
-          hourly_rate
+          user_id: auth.user.id,
+          license_number: parsed.data.license_number,
+          specialization: parsed.data.specialization,
+          languages_spoken: parsed.data.languages_spoken,
+          provides_pro_bono: parsed.data.provides_pro_bono,
+          hourly_rate: parsed.data.hourly_rate
         }])
         .select()
 

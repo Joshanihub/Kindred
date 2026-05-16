@@ -1,5 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
+
+const communityActionSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('create'),
+    name: z.string().trim().min(2).max(120),
+    description: z.string().trim().max(2000).optional().nullable(),
+    location: z.string().trim().max(180).optional().nullable(),
+    causeId: z.string().uuid().optional().nullable(),
+  }),
+  z.object({
+    action: z.literal('join'),
+    groupId: z.string().uuid(),
+  }),
+])
 
 export async function GET(request: NextRequest) {
   try {
@@ -51,18 +67,24 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { groupId, userId, action, name, description, location, causeId } =
-      await request.json()
+    const limited = await rateLimit(request, 'community:post', 30)
+    if (limited) return limited
 
-    if (action === 'create') {
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, communityActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    if (parsed.data.action === 'create') {
       const { data, error } = await supabase
         .from('community_groups')
         .insert({
-          name,
-          description,
-          location,
-          cause_id: causeId,
-          created_by: userId,
+          name: parsed.data.name,
+          description: parsed.data.description,
+          location: parsed.data.location,
+          cause_id: parsed.data.causeId,
+          created_by: auth.user.id,
           member_count: 1,
           active: true,
         })
@@ -74,19 +96,19 @@ export async function POST(request: NextRequest) {
       // Add creator as admin
       await supabase.from('community_memberships').insert({
         group_id: data.id,
-        user_id: userId,
+        user_id: auth.user.id,
         role: 'admin',
       })
 
       return NextResponse.json(data, { status: 201 })
     }
 
-    if (action === 'join') {
+    if (parsed.data.action === 'join') {
       const { data, error } = await supabase
         .from('community_memberships')
         .insert({
-          group_id: groupId,
-          user_id: userId,
+          group_id: parsed.data.groupId,
+          user_id: auth.user.id,
           role: 'member',
         })
         .select()

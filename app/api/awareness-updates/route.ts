@@ -1,5 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireRole } from '@/lib/api-security'
+import { errorLogger } from '@/lib/error-logger'
+import { z } from 'zod'
+
+const createAwarenessSchema = z.object({
+  causeId: z.string().uuid(),
+  title: z.string().trim().min(3).max(180),
+  content: z.string().trim().min(10).max(10_000),
+  summary: z.string().trim().max(500).optional().nullable(),
+  sourceName: z.string().trim().max(160).optional().nullable(),
+  sourceUrl: z.string().url().optional().nullable(),
+  impactMetric: z.string().trim().max(160).optional().nullable(),
+})
 
 export async function GET(request: NextRequest) {
   try {
@@ -34,9 +47,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(data || [])
   } catch (error) {
-    console.error('Fetch updates error:', error)
+    errorLogger.logServerError(error, { endpoint: 'awareness-updates', method: 'GET' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }
@@ -44,56 +57,15 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = request.headers.get('authorization')
+    const limited = await rateLimit(request, 'awareness-updates:post', 20)
+    if (limited) return limited
 
-    if (!auth) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
+    const auth = await requireRole(request, supabase, ['admin', 'moderator'])
+    if (auth.error || !auth.user) return auth.error
 
-    const {
-      causeId,
-      title,
-      content,
-      summary,
-      sourceName,
-      sourceUrl,
-      impactMetric,
-    } = await request.json()
-
-    if (!causeId || !title || !content) {
-      return NextResponse.json(
-        { error: 'Missing required fields' },
-        { status: 400 }
-      )
-    }
-
-    const { data: { user }, error: userError } = await supabase.auth.getUser(
-      auth.replace('Bearer ', '')
-    )
-
-    if (userError || !user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
-
-    // Check if user is admin or moderator
-    const { data: userProfile } = await supabase
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
-      .single()
-
-    if (!userProfile || !['admin', 'moderator'].includes(userProfile.role)) {
-      return NextResponse.json(
-        { error: 'Insufficient permissions' },
-        { status: 403 }
-      )
-    }
+    const parsed = await parseJson(request, createAwarenessSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+    const { causeId, title, content, summary, sourceName, sourceUrl, impactMetric } = parsed.data
 
     const { data, error } = await supabase
       .from('awareness_updates')
@@ -120,9 +92,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(data, { status: 201 })
   } catch (error) {
-    console.error('Create update error:', error)
+    errorLogger.logServerError(error, { endpoint: 'awareness-updates', method: 'POST' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }

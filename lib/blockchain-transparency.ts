@@ -1,10 +1,6 @@
-import { createClient } from '@supabase/supabase-js'
-import { Database } from '@/lib/types'
+import { getServerSupabase } from '@/lib/supabase'
 
-const supabase = createClient<Database>(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
 
 export interface BlockchainTransaction {
   donationId: string
@@ -38,34 +34,22 @@ export async function recordDonationOnBlockchain(
 }
 
 async function recordOnPolygon(donationId: string, amount: number): Promise<{ transactionHash: string; nftTokenId?: string }> {
-  // Requires: ethers.js, Alchemy SDK, or Infura
   // Set env: POLYGON_RPC_URL, SMART_CONTRACT_ADDRESS, PRIVATE_KEY
 
   try {
-    // This is a placeholder - real implementation would:
-    // 1. Create smart contract transaction
-    // 2. Mint NFT certificate if desired
-    // 3. Return transaction hash
+    const rpcUrl = process.env.POLYGON_RPC_URL
+    const contractAddress = process.env.POLYGON_DONATION_CONTRACT_ADDRESS
+    const privateKey = process.env.POLYGON_PRIVATE_KEY
 
-    const mockTxHash = `0x${Buffer.from(donationId).toString('hex')}`
-    const mockNFTId = `nft_${Date.now()}`
+    if (!rpcUrl || !contractAddress || !privateKey) {
+      throw new Error('Polygon transparency provider is not configured')
+    }
+
+    throw new Error('Polygon contract signing requires a wallet adapter before enabling on-chain writes')
 
     // Log to database
-    const { error } = await supabase.from('blockchain_transactions').insert({
-      donation_id: donationId,
-      transaction_type: 'DONATION',
-      blockchain_network: 'POLYGON',
-      transaction_hash: mockTxHash,
-      amount: amount,
-      currency: 'USDC',
-      status: 'PENDING', // In real scenario, would poll for confirmation
-      nft_token_id: mockNFTId,
-      created_at: new Date(),
-    })
-
-    if (error) throw error
-
-    return { transactionHash: mockTxHash, nftTokenId: mockNFTId }
+    void donationId
+    void amount
   } catch (error) {
     console.error('[Blockchain] Polygon error:', error)
     throw error
@@ -73,29 +57,12 @@ async function recordOnPolygon(donationId: string, amount: number): Promise<{ tr
 }
 
 async function recordOnStellar(donationId: string, amount: number): Promise<{ transactionHash: string }> {
-  // Requires: stellar-sdk
   // Set env: STELLAR_SECRET_KEY, STELLAR_ISSUER_ADDRESS
 
   try {
-    // Placeholder for Stellar transaction
-
-    const mockTxHash = `stellar_${Date.now()}`
-
-    // Log to database
-    const { error } = await supabase.from('blockchain_transactions').insert({
-      donation_id: donationId,
-      transaction_type: 'DONATION',
-      blockchain_network: 'STELLAR',
-      transaction_hash: mockTxHash,
-      amount: amount,
-      currency: 'USDC',
-      status: 'PENDING',
-      created_at: new Date(),
-    })
-
-    if (error) throw error
-
-    return { transactionHash: mockTxHash }
+    void donationId
+    void amount
+    throw new Error('Stellar transparency provider requires a wallet adapter before enabling on-chain writes')
   } catch (error) {
     console.error('[Blockchain] Stellar error:', error)
     throw error
@@ -121,22 +88,8 @@ export async function createDonationCertificateNFT(
       image: `https://accordion-app.com/certificate/${donationId}.png`, // Would generate image
     }
 
-    // Upload metadata to IPFS (would use pinata or similar)
-    const metadataURI = `ipfs://QmXxxxx` // Placeholder
-
-    // Create NFT (would call smart contract)
-    const nftId = `nft_${donationId}`
-
-    // Store reference
-    await supabase
-      .from('blockchain_transactions')
-      .update({
-        nft_metadata_uri: metadataURI,
-        nft_token_id: nftId,
-      })
-      .eq('donation_id', donationId)
-
-    return nftId
+    void metadata
+    throw new Error('Donation certificate NFTs are planned and require IPFS plus contract adapters')
   } catch (error) {
     console.error('[Blockchain] NFT creation error:', error)
     throw error
@@ -177,10 +130,25 @@ export async function trackDonationJourney(donationId: string): Promise<any> {
 // Verify on-chain transparency
 export async function verifyBlockchainTransaction(transactionHash: string): Promise<boolean> {
   try {
-    // Verify transaction exists on blockchain using Etherscan, Stellar API, etc
+    const polygonRpcUrl = process.env.POLYGON_RPC_URL
+    if (!polygonRpcUrl) {
+      throw new Error('POLYGON_RPC_URL is not configured')
+    }
 
-    // Placeholder
-    return true
+    const response = await fetch(polygonRpcUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_getTransactionByHash',
+        params: [transactionHash],
+      }),
+    })
+
+    if (!response.ok) return false
+    const data = await response.json()
+    return Boolean(data.result)
   } catch (error) {
     console.error('[Blockchain] Verification error:', error)
     return false
@@ -189,16 +157,21 @@ export async function verifyBlockchainTransaction(transactionHash: string): Prom
 
 // Smart contract interaction placeholder
 export const BlockchainSmartContract = {
-  // These would be real smart contract ABI interactions
   recordDonation: async (amount: number, recipient: string) => {
-    console.log(`[Smart Contract] Recording donation: ${amount} to ${recipient}`)
+    void amount
+    void recipient
+    throw new Error('Smart contract adapter is not configured')
   },
 
   trackDistribution: async (donationId: string, distributionData: any) => {
-    console.log(`[Smart Contract] Tracking distribution for: ${donationId}`)
+    void donationId
+    void distributionData
+    throw new Error('Smart contract adapter is not configured')
   },
 
   createCertificate: async (donorAddress: string, amount: number) => {
-    return `nft_${Date.now()}`
+    void donorAddress
+    void amount
+    throw new Error('Smart contract adapter is not configured')
   },
 }

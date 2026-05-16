@@ -78,10 +78,11 @@ export const validateWCAGCompliance = (element: HTMLElement): string[] => {
   
   // Check for form labels
   element.querySelectorAll('input, textarea, select').forEach(input => {
+    const formControl = input as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
     const id = input.id;
     const label = id ? document.querySelector(`label[for="${id}"]`) : null;
     if (!label && !input.getAttribute('aria-label')) {
-      issues.push(`Form control missing label: ${input.name || 'unnamed'}`);
+      issues.push(`Form control missing label: ${formControl.name || 'unnamed'}`);
     }
   });
   

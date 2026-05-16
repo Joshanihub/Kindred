@@ -1,10 +1,6 @@
-import { createClient } from '@supabase/supabase-js'
-import { Database } from '@/lib/types'
+import { getServerSupabase } from '@/lib/supabase'
 
-const supabase = createClient<Database>(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
 
 export interface SMSMessage {
   phoneNumber: string
@@ -74,7 +70,6 @@ export async function sendSMS(message: SMSMessage): Promise<{ success: boolean; 
 }
 
 async function sendTwilioSMS(message: SMSMessage): Promise<{ messageId: string }> {
-  // Requires: npm install twilio
   // Set env: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER
   const accountSid = process.env.TWILIO_ACCOUNT_SID
   const authToken = process.env.TWILIO_AUTH_TOKEN
@@ -84,34 +79,71 @@ async function sendTwilioSMS(message: SMSMessage): Promise<{ messageId: string }
     throw new Error('Twilio credentials not configured')
   }
 
-  // Return mock for now - user implements with actual Twilio SDK
-  return {
-    messageId: `twilio_${Date.now()}`,
+  const body = new URLSearchParams({
+    To: message.phoneNumber,
+    From: twilioNumber,
+    Body: message.messageText,
+  })
+
+  const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body,
+  })
+
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(data.message || 'Twilio SMS request failed')
   }
+
+  return { messageId: data.sid }
 }
 
 async function sendAfricasTalkingSMS(message: SMSMessage): Promise<{ messageId: string }> {
-  // Requires: npm install africastalking
   // Set env: AFRICAS_TALKING_API_KEY, AFRICAS_TALKING_USERNAME
   const apiKey = process.env.AFRICAS_TALKING_API_KEY
   const username = process.env.AFRICAS_TALKING_USERNAME
+  const from = process.env.AFRICAS_TALKING_SENDER_ID
 
   if (!apiKey || !username) {
     throw new Error('AfricasTalking credentials not configured')
   }
 
-  // Return mock for now - user implements with actual AfricasTalking SDK
-  return {
-    messageId: `africas_${Date.now()}`,
+  const body = new URLSearchParams({
+    username,
+    to: message.phoneNumber,
+    message: message.messageText,
+  })
+
+  if (from) body.set('from', from)
+
+  const response = await fetch('https://api.africastalking.com/version1/messaging', {
+    method: 'POST',
+    headers: {
+      apiKey,
+      Accept: 'application/json',
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body,
+  })
+
+  const data = await response.json()
+
+  if (!response.ok) {
+    throw new Error(data.SMSMessageData?.Message || 'AfricasTalking SMS request failed')
   }
+
+  const recipient = data.SMSMessageData?.Recipients?.[0]
+  return { messageId: recipient?.messageId || data.SMSMessageData?.Message }
 }
 
 async function sendAWSSNSSMS(message: SMSMessage): Promise<{ messageId: string }> {
-  // Requires: npm install @aws-sdk/client-sns
-  // Set env: AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
-  return {
-    messageId: `aws_${Date.now()}`,
-  }
+  void message
+  throw new Error('AWS SNS SMS provider is not configured in this build')
 }
 
 // USSD Session Management

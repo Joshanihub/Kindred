@@ -1,10 +1,29 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSupabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
+
+const impactActionSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('record_metric'),
+    campaign_id: z.string().uuid(),
+    metric_type: z.string().trim().min(2).max(120),
+    metric_value: z.coerce.number(),
+    supporting_evidence: z.string().trim().max(3000).optional().nullable(),
+  }),
+  z.object({
+    action: z.literal('submit_story'),
+    campaign_id: z.string().uuid(),
+    beneficiary_name: z.string().trim().max(120).optional().nullable(),
+    story_text: z.string().trim().min(10).max(5000),
+    impact_type: z.string().trim().min(2).max(120),
+    before_photo_url: z.string().url().optional().nullable(),
+    after_photo_url: z.string().url().optional().nullable(),
+    consent_to_share: z.boolean(),
+  }),
+])
 
 export async function GET(request: NextRequest) {
   try {
@@ -56,32 +75,25 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      action, // record_metric or submit_story
-      campaign_id,
-      metric_type,
-      metric_value,
-      verified_by,
-      supporting_evidence,
-      beneficiary_name,
-      story_text,
-      impact_type,
-      before_photo_url,
-      after_photo_url,
-      created_by_id,
-      consent_to_share
-    } = await request.json()
+    const limited = await rateLimit(request, 'impact:post', 30)
+    if (limited) return limited
 
-    if (action === 'record_metric') {
+    const parsed = await parseJson(request, impactActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    if (parsed.data.action === 'record_metric') {
+      const auth = await requireRole(request, supabase, ['admin', 'moderator'])
+      if (auth.error || !auth.user) return auth.error
+
       const { data, error } = await supabase
         .from('campaign_outcome_metrics')
         .insert([{
-          campaign_id,
-          metric_type,
-          metric_value,
+          campaign_id: parsed.data.campaign_id,
+          metric_type: parsed.data.metric_type,
+          metric_value: parsed.data.metric_value,
           measurement_date: new Date(),
-          verified_by,
-          supporting_evidence
+          verified_by: auth.user.id,
+          supporting_evidence: parsed.data.supporting_evidence
         }])
         .select()
 
@@ -89,18 +101,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ metric: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'submit_story') {
+    if (parsed.data.action === 'submit_story') {
+      const auth = await requireUser(request, supabase)
+      if (auth.error || !auth.user) return auth.error
+
       const { data, error } = await supabase
         .from('beneficiary_impact_stories')
         .insert([{
-          campaign_id,
-          beneficiary_name,
-          story_text,
-          impact_type,
-          before_photo_url,
-          after_photo_url,
-          created_by_id,
-          consent_to_share,
+          campaign_id: parsed.data.campaign_id,
+          beneficiary_name: parsed.data.beneficiary_name,
+          story_text: parsed.data.story_text,
+          impact_type: parsed.data.impact_type,
+          before_photo_url: parsed.data.before_photo_url,
+          after_photo_url: parsed.data.after_photo_url,
+          created_by_id: auth.user.id,
+          consent_to_share: parsed.data.consent_to_share,
           approved: false
         }])
         .select()

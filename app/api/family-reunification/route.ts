@@ -1,17 +1,39 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSupabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
+
+const familyActionSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('report_missing'),
+    first_name: z.string().trim().min(1).max(80),
+    last_name: z.string().trim().min(1).max(80),
+    age: z.coerce.number().int().min(0).max(130).optional().nullable(),
+    gender: z.string().trim().max(80).optional().nullable(),
+    description: z.string().trim().max(3000).optional().nullable(),
+    last_seen_location: z.string().trim().max(180).optional().nullable(),
+    photo_url: z.string().url().optional().nullable(),
+  }),
+  z.object({
+    action: z.literal('checkin'),
+    status: z.string().trim().min(2).max(80),
+    location: z.string().trim().max(180).optional().nullable(),
+    message: z.string().trim().max(1000).optional().nullable(),
+    sent_via: z.enum(['web', 'sms', 'ussd']).optional().default('web'),
+  }),
+  z.object({
+    action: z.literal('add_family'),
+    family_member_id: z.string().uuid(),
+    relation: z.string().trim().min(2).max(80),
+  }),
+])
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // missing, safety, family
-    const user_id = searchParams.get('user_id')
-
     if (endpoint === 'missing') {
       const { data, error } = await supabase
         .from('missing_persons')
@@ -23,10 +45,13 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'safety') {
+      const auth = await requireUser(request, supabase)
+      if (auth.error || !auth.user) return auth.error
+
       const { data, error } = await supabase
         .from('safety_checkins')
         .select('*')
-        .eq('user_id', user_id)
+        .eq('user_id', auth.user.id)
         .order('created_at', { ascending: false })
 
       if (error) throw error
@@ -34,10 +59,13 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'family') {
+      const auth = await requireUser(request, supabase)
+      if (auth.error || !auth.user) return auth.error
+
       const { data, error } = await supabase
         .from('family_connections')
         .select('*')
-        .eq('user_id', user_id)
+        .eq('user_id', auth.user.id)
 
       if (error) throw error
       return NextResponse.json({ family_members: data || [] })
@@ -55,35 +83,29 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      action, // report_missing, checkin, add_family
-      user_id,
-      first_name,
-      last_name,
-      age,
-      gender,
-      description,
-      last_seen_location,
-      photo_url,
-      status,
-      location,
-      message,
-      family_member_id,
-      relation
-    } = await request.json()
+    const limited = await rateLimit(request, 'family-reunification:post', 30)
+    if (limited) return limited
 
-    if (action === 'report_missing') {
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, familyActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const payload = parsed.data
+
+    if (payload.action === 'report_missing') {
       const { data, error } = await supabase
         .from('missing_persons')
         .insert([{
-          first_name,
-          last_name,
-          age,
-          gender,
-          description,
-          last_seen_location,
-          photo_url,
-          reported_by_user_id: user_id,
+          first_name: payload.first_name,
+          last_name: payload.last_name,
+          age: payload.age,
+          gender: payload.gender,
+          description: payload.description,
+          last_seen_location: payload.last_seen_location,
+          photo_url: payload.photo_url,
+          reported_by_user_id: auth.user.id,
           status: 'missing'
         }])
         .select()
@@ -92,14 +114,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ person: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'checkin') {
+    if (payload.action === 'checkin') {
       const { data, error } = await supabase
         .from('safety_checkins')
         .insert([{
-          user_id,
-          status,
-          location,
-          message
+          user_id: auth.user.id,
+          status: payload.status,
+          location: payload.location,
+          message: payload.message,
+          sent_via: payload.sent_via
         }])
         .select()
 
@@ -107,13 +130,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ checkin: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'add_family') {
+    if (payload.action === 'add_family') {
       const { data, error } = await supabase
         .from('family_connections')
         .insert([{
-          user_id,
-          family_member_id,
-          relation
+          user_id: auth.user.id,
+          family_member_id: payload.family_member_id,
+          relation: payload.relation
         }])
         .select()
 

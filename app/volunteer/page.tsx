@@ -2,8 +2,6 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -39,7 +37,6 @@ export default function VolunteerPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header />
 
       {/* Hero */}
       <section className="bg-gradient-to-r from-secondary/10 to-primary/10 border-b border-border py-12">
@@ -128,8 +125,6 @@ export default function VolunteerPage() {
           </div>
         )}
       </div>
-
-      <Footer />
     </div>
   )
 }

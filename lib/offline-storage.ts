@@ -4,7 +4,7 @@
 
 interface OfflineData {
   id: string;
-  type: 'donation' | 'message' | 'aid-request' | 'cache';
+  type: string;
   data: any;
   timestamp: number;
   synced: boolean;
@@ -34,6 +34,10 @@ class OfflineStorageManager {
           'pendingDonations',
           'pendingMessages',
           'pendingAidRequests',
+          'pendingApiActions',
+          'pendingTranslations',
+          'pendingSkillActions',
+          'pendingLivelihoodActions',
           'cachedData',
         ];
 
@@ -106,7 +110,7 @@ class OfflineStorageManager {
       const transaction = this.db!.transaction(storeName, 'readonly');
       const objectStore = transaction.objectStore(storeName);
       const index = objectStore.index('synced');
-      const request = index.getAll(false);
+      const request = index.getAll(IDBKeyRange.only(false));
 
       request.onerror = () => reject(request.error);
       request.onsuccess = () => resolve(request.result);

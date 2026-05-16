@@ -1,17 +1,43 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSupabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
+
+const mentalHealthActionSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('register_therapist'),
+    professional_credentials: z.string().trim().min(2).max(1000),
+    specializations: z.array(z.string().trim().min(2).max(120)).max(30).optional().default([]),
+    languages_spoken: z.array(z.string().trim().min(2).max(40)).max(30).optional().default([]),
+    provides_crisis_support: z.boolean().optional().default(false),
+  }),
+  z.object({
+    action: z.literal('book_session'),
+    therapist_id: z.string().uuid(),
+    session_type: z.string().trim().min(2).max(80),
+    scheduled_at: z.string().datetime(),
+    duration_minutes: z.coerce.number().int().positive().max(240),
+  }),
+  z.object({
+    action: z.literal('create_group'),
+    group_name: z.string().trim().min(2).max(160),
+    support_topic: z.string().trim().min(2).max(160),
+    facilitator_id: z.string().uuid().optional().nullable(),
+    language_codes: z.array(z.string().trim().min(2).max(12)).max(30).optional().default(['en']),
+    meeting_schedule_json: z.any().optional().nullable(),
+  }),
+  z.object({
+    action: z.literal('join_group'),
+    group_id: z.string().uuid(),
+  }),
+])
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // therapists, groups, sessions
-    const user_id = searchParams.get('user_id')
-
     if (endpoint === 'therapists') {
       const { data, error } = await supabase
         .from('therapist_profiles')
@@ -33,10 +59,13 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'sessions') {
+      const auth = await requireUser(request, supabase)
+      if (auth.error || !auth.user) return auth.error
+
       const { data, error } = await supabase
         .from('therapy_sessions')
         .select('*')
-        .eq('client_id', user_id)
+        .eq('client_id', auth.user.id)
         .order('scheduled_at', { ascending: false })
 
       if (error) throw error
@@ -55,34 +84,24 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      action, // register_therapist, book_session, join_group, schedule_session
-      user_id,
-      professional_credentials,
-      specializations,
-      languages_spoken,
-      provides_crisis_support,
-      therapist_id,
-      session_type,
-      scheduled_at,
-      duration_minutes,
-      group_id,
-      group_name,
-      support_topic,
-      facilitator_id,
-      language_codes,
-      meeting_schedule_json
-    } = await request.json()
+    const limited = await rateLimit(request, 'mental-health:post', 30)
+    if (limited) return limited
 
-    if (action === 'register_therapist') {
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, mentalHealthActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    if (parsed.data.action === 'register_therapist') {
       const { data, error } = await supabase
         .from('therapist_profiles')
         .insert([{
-          user_id,
-          professional_credentials,
-          specializations,
-          languages_spoken,
-          provides_crisis_support
+          user_id: auth.user.id,
+          professional_credentials: parsed.data.professional_credentials,
+          specializations: parsed.data.specializations,
+          languages_spoken: parsed.data.languages_spoken,
+          provides_crisis_support: parsed.data.provides_crisis_support
         }])
         .select()
 
@@ -90,15 +109,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ therapist: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'book_session') {
+    if (parsed.data.action === 'book_session') {
       const { data, error } = await supabase
         .from('therapy_sessions')
         .insert([{
-          therapist_id,
-          client_id: user_id,
-          session_type,
-          scheduled_at,
-          duration_minutes,
+          therapist_id: parsed.data.therapist_id,
+          client_id: auth.user.id,
+          session_type: parsed.data.session_type,
+          scheduled_at: parsed.data.scheduled_at,
+          duration_minutes: parsed.data.duration_minutes,
           status: 'scheduled'
         }])
         .select()
@@ -107,15 +126,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ session: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'create_group') {
+    if (parsed.data.action === 'create_group') {
       const { data, error } = await supabase
         .from('peer_support_groups')
         .insert([{
-          group_name,
-          support_topic,
-          language_codes,
-          meeting_schedule_json,
-          facilitator_id,
+          group_name: parsed.data.group_name,
+          support_topic: parsed.data.support_topic,
+          language_codes: parsed.data.language_codes,
+          meeting_schedule_json: parsed.data.meeting_schedule_json,
+          facilitator_id: parsed.data.facilitator_id || auth.user.id,
           status: 'active'
         }])
         .select()
@@ -124,12 +143,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ group: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'join_group') {
+    if (parsed.data.action === 'join_group') {
       const { data, error } = await supabase
         .from('support_group_memberships')
         .insert([{
-          group_id,
-          user_id,
+          group_id: parsed.data.group_id,
+          user_id: auth.user.id,
           status: 'active'
         }])
         .select()

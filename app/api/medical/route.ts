@@ -1,36 +1,90 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSupabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { decryptJsonPayload, encryptJsonPayload } from '@/lib/server-encryption'
+import { z } from 'zod'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
+
+const medicalActionSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('create_record'),
+    blood_type: z.string().trim().max(12).optional().nullable(),
+    allergies: z.any().optional().nullable(),
+    chronic_conditions: z.any().optional().nullable(),
+    medications: z.any().optional().nullable(),
+    emergency_contacts: z.any().optional().nullable(),
+  }),
+  z.object({
+    action: z.literal('add_history'),
+    record_id: z.string().uuid(),
+    event_type: z.string().trim().min(2).max(120),
+    event_date: z.string().datetime().optional().nullable(),
+    description: z.string().trim().max(3000).optional().nullable(),
+    provider_name: z.string().trim().max(160).optional().nullable(),
+    provider_location: z.string().trim().max(180).optional().nullable(),
+    documents: z.any().optional().nullable(),
+  }),
+  z.object({
+    action: z.literal('grant_access'),
+    record_id: z.string().uuid(),
+    doctor_id: z.string().uuid(),
+    access_level: z.string().trim().min(2).max(80),
+    expires_at: z.string().datetime().optional().nullable(),
+  }),
+])
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // records, history
-    const user_id = searchParams.get('user_id')
-
     if (endpoint === 'records') {
+      const auth = await requireUser(request, supabase)
+      if (auth.error || !auth.user) return auth.error
+
       const { data, error } = await supabase
         .from('medical_records')
         .select('*')
-        .eq('user_id', user_id)
+        .eq('user_id', auth.user.id)
 
       if (error) throw error
-      return NextResponse.json({ records: data?.[0] || null })
+      const record = data?.[0] || null
+      return NextResponse.json({
+        records: record ? {
+          ...record,
+          decrypted: decryptJsonPayload(record.encrypted_payload),
+        } : null,
+      })
     }
 
     if (endpoint === 'history') {
+      const auth = await requireUser(request, supabase)
+      if (auth.error || !auth.user) return auth.error
+      const recordId = searchParams.get('record_id')
+      if (!recordId) return NextResponse.json({ error: 'record_id is required' }, { status: 400 })
+
+      const { data: record } = await supabase
+        .from('medical_records')
+        .select('id')
+        .eq('id', recordId)
+        .eq('user_id', auth.user.id)
+        .single()
+
+      if (!record) return NextResponse.json({ error: 'Record not found' }, { status: 404 })
+
       const { data, error } = await supabase
         .from('medical_history_events')
         .select('*')
-        .eq('record_id', user_id)
+        .eq('record_id', recordId)
         .order('event_date', { ascending: false })
 
       if (error) throw error
-      return NextResponse.json({ history: data || [] })
+      return NextResponse.json({
+        history: (data || []).map((event) => ({
+          ...event,
+          decrypted: decryptJsonPayload(event.encrypted_payload),
+        })),
+      })
     }
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
@@ -45,36 +99,36 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      action, // create_record, add_history, grant_access
-      user_id,
-      blood_type,
-      allergies,
-      chronic_conditions,
-      medications,
-      emergency_contacts,
-      record_id,
-      event_type,
-      event_date,
-      description,
-      provider_name,
-      provider_location,
-      documents,
-      doctor_id,
-      access_level,
-      expires_at
-    } = await request.json()
+    const limited = await rateLimit(request, 'medical:post', 20)
+    if (limited) return limited
 
-    if (action === 'create_record') {
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, medicalActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    if (parsed.data.action === 'create_record') {
+      const encrypted = encryptJsonPayload({
+        blood_type: parsed.data.blood_type,
+        allergies: parsed.data.allergies,
+        chronic_conditions: parsed.data.chronic_conditions,
+        medications: parsed.data.medications,
+        emergency_contacts: parsed.data.emergency_contacts,
+      })
+
       const { data, error } = await supabase
         .from('medical_records')
         .insert([{
-          user_id,
-          blood_type,
-          allergies,
-          chronic_conditions,
-          medications,
-          emergency_contacts,
+          user_id: auth.user.id,
+          blood_type: null,
+          allergies: [],
+          chronic_conditions: [],
+          medications: [],
+          emergency_contacts: null,
+          encrypted_payload: encrypted.encryptedPayload,
+          encrypted_payload_hash: encrypted.hash,
+          encryption_key_id: encrypted.keyId,
           record_encrypted: true
         }])
         .select()
@@ -83,17 +137,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ record: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'add_history') {
+    if (parsed.data.action === 'add_history') {
+      const encrypted = encryptJsonPayload({
+        event_type: parsed.data.event_type,
+        event_date: parsed.data.event_date || new Date().toISOString(),
+        description: parsed.data.description,
+        provider_name: parsed.data.provider_name,
+        provider_location: parsed.data.provider_location,
+        documents: parsed.data.documents,
+      })
+
       const { data, error } = await supabase
         .from('medical_history_events')
         .insert([{
-          record_id,
-          event_type,
-          event_date: event_date || new Date(),
-          description,
-          provider_name,
-          provider_location,
-          documents
+          record_id: parsed.data.record_id,
+          event_type: parsed.data.event_type,
+          event_date: parsed.data.event_date || new Date(),
+          description: null,
+          provider_name: null,
+          provider_location: null,
+          documents: null,
+          encrypted_payload: encrypted.encryptedPayload,
+          encrypted_payload_hash: encrypted.hash,
+          encryption_key_id: encrypted.keyId
         }])
         .select()
 
@@ -101,14 +167,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ event: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'grant_access') {
+    if (parsed.data.action === 'grant_access') {
       const { data, error } = await supabase
         .from('medical_access_grants')
         .insert([{
-          record_id,
-          doctor_id,
-          access_level,
-          expires_at: expires_at || new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
+          record_id: parsed.data.record_id,
+          doctor_id: parsed.data.doctor_id,
+          access_level: parsed.data.access_level,
+          expires_at: parsed.data.expires_at || new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
         }])
         .select()
 

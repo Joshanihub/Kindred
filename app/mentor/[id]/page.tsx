@@ -3,8 +3,6 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -57,11 +55,9 @@ export default function MentorDetailPage() {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col bg-background">
-        <Header />
         <div className="flex-1 flex items-center justify-center">
           <p className="text-muted-foreground">Loading...</p>
         </div>
-        <Footer />
       </div>
     )
   }
@@ -69,7 +65,6 @@ export default function MentorDetailPage() {
   if (!mentor) {
     return (
       <div className="min-h-screen flex flex-col bg-background">
-        <Header />
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center space-y-4">
             <p className="text-muted-foreground">Mentor not found</p>
@@ -78,15 +73,12 @@ export default function MentorDetailPage() {
             </Button>
           </div>
         </div>
-        <Footer />
       </div>
     )
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header />
-
       <div className="flex-1 container mx-auto px-4 py-12">
         <Button variant="ghost" asChild className="mb-8">
           <Link href="/mentor">
@@ -219,8 +211,6 @@ export default function MentorDetailPage() {
           </div>
         </div>
       </div>
-
-      <Footer />
     </div>
   )
 }

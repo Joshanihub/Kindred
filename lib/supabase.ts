@@ -1,14 +1,27 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+import { createClient as createBrowserSupabaseClient } from './supabase/client'
+import { getEnv, assertServerEnv } from './env'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
+export const createClient = createBrowserSupabaseClient
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+// Client-side Supabase instance
+export const supabase = typeof window === 'undefined'
+  ? (() => {
+      // Server-side: use anon key
+      const env = getEnv()
+      return createSupabaseClient(env.supabaseUrl, env.supabasePublishableKey, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+      })
+    })()
+  : createBrowserSupabaseClient()
 
-// Server-side client (with service role key for admin operations)
+// Server-side service-role client. Only import this in route handlers or server-only modules.
 export const getServerSupabase = () => {
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
-  return createClient(supabaseUrl, serviceRoleKey, {
+  const env = assertServerEnv()
+  return createSupabaseClient(env.supabaseUrl, env.supabaseServiceRoleKey, {
     auth: {
       persistSession: false,
     },

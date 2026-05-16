@@ -1,5 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { errorLogger } from '@/lib/error-logger'
+import { z } from 'zod'
+
+const createCampaignSchema = z.object({
+  causeId: z.string().uuid(),
+  title: z.string().trim().min(3).max(160),
+  description: z.string().trim().max(3000).optional().nullable(),
+  goalAmount: z.coerce.number().positive().max(100_000_000).optional().nullable(),
+  imageUrl: z.string().url().optional().nullable(),
+})
 
 export async function GET(request: NextRequest) {
   try {
@@ -34,9 +45,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(data || [])
   } catch (error) {
-    console.error('Fetch campaigns error:', error)
+    errorLogger.logServerError(error, { endpoint: 'campaigns', method: 'GET' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }
@@ -44,35 +55,15 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = request.headers.get('authorization')
+    const limited = await rateLimit(request, 'campaigns:post', 20)
+    if (limited) return limited
 
-    if (!auth) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
 
-    const { causeId, title, description, goalAmount, imageUrl } = await request.json()
-
-    if (!causeId || !title) {
-      return NextResponse.json(
-        { error: 'Missing required fields' },
-        { status: 400 }
-      )
-    }
-
-    // Verify user is authenticated (simplified - in production, verify JWT)
-    const { data: { user }, error: userError } = await supabase.auth.getUser(
-      auth.replace('Bearer ', '')
-    )
-
-    if (userError || !user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      )
-    }
+    const parsed = await parseJson(request, createCampaignSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+    const { causeId, title, description, goalAmount, imageUrl } = parsed.data
 
     const slug = title.toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]/g, '')
 
@@ -85,7 +76,7 @@ export async function POST(request: NextRequest) {
         description,
         goal_amount: goalAmount ? Math.round(goalAmount * 100) : null,
         image_url: imageUrl,
-        created_by: user.id,
+        created_by: auth.user.id,
         status: 'active',
       })
       .select()
@@ -100,9 +91,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(data, { status: 201 })
   } catch (error) {
-    console.error('Create campaign error:', error)
+    errorLogger.logServerError(error, { endpoint: 'campaigns', method: 'POST', userId: 'auth.user.id' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }

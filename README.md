@@ -1,8 +1,8 @@
 # ACCORD – Informed. Connected. Doing Something Real.
 
-**STATUS**: ✅ PRODUCTION READY | **BUILD**: Complete & Real Data-Driven | **CODE**: 21,379+ lines | **MOCKS**: 0 | **BROKEN LINKS**: 0
+**STATUS**: Production hardening in progress | **BUILD**: App builds successfully | **CODE**: Next.js + Supabase implementation | **MOCKS**: Some advanced/provider features remain planned until credentials and provider adapters are configured
 
-A complete, production-grade humanitarian crisis response platform serving 180+ countries in 50+ languages. Connects people with verified global crises, enables donations, facilitates volunteering, and builds safe communities for local organizing.
+A humanitarian crisis response platform for trusted crisis information, donations, volunteering, and safe community organizing. Core app flows are implemented; external provider features require production credentials and final provider-specific setup.
 
 ## 📊 What's Built
 
@@ -10,10 +10,10 @@ A complete, production-grade humanitarian crisis response platform serving 180+ 
 ✅ Crisis alerts & response | ✅ Supply/demand AI matching | ✅ Family reunification | ✅ Helper verification | ✅ Skills marketplace | ✅ Livelihood programs | ✅ Awareness updates | ✅ Safe routes | ✅ Encrypted medical records | ✅ Mental health services | ✅ Legal aid | ✅ Mentor network | ✅ NGO directory | ✅ Impact dashboard | ✅ Supply chain tracking | ✅ Campaign fundraising | ✅ Community organizing | ✅ Volunteer coordination
 
 ### 15 Advanced Features (Tiers 5-8)
-✅ SMS/USSD gateway | ✅ Voice-first interface | ✅ AI matching | ✅ Crisis auto-detection | ✅ Multi-sig verification | ✅ NGO API integration | ✅ Blockchain transparency | ✅ Resource forecasting | ✅ Remittance system | ✅ Knowledge base | ✅ Biometric ID | ✅ Peer review | ✅ Admin analytics | ✅ Emergency mode | ✅ Displacement tracking
+Planned or provider-gated: SMS/USSD gateway, voice-first interface, AI matching, crisis auto-detection, multi-sig verification, NGO API integration, blockchain transparency, resource forecasting, remittance system, biometric ID, peer review, emergency mode, and displacement tracking.
 
 ### Infrastructure
-✅ 94 database tables with RLS | ✅ 46+ API endpoints | ✅ 24 fully built pages | ✅ 50+ language support | ✅ Mapbox integration | ✅ Stripe payments | ✅ WebSocket real-time | ✅ AES-256 encryption | ✅ Service workers + offline | ✅ WCAG 2.1 AA accessibility
+Database schema and RLS migration included | API endpoints included | Next.js pages included | 50+ language message files | Mapbox-ready maps | Stripe payment intent and webhook handling | Service worker support | Accessibility helpers
 
 ## Tech Stack
 

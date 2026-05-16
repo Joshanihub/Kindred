@@ -1,17 +1,36 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSupabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
+
+const translationActionSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('request_translation'),
+    document_type: z.string().trim().min(2).max(120),
+    source_language: z.string().trim().min(2).max(20),
+    target_language: z.string().trim().min(2).max(20),
+    document_url: z.string().url().optional().nullable(),
+    document_content: z.string().trim().max(20_000).optional().nullable(),
+    is_urgent: z.boolean().optional().default(false),
+  }),
+  z.object({
+    action: z.literal('register_translator'),
+    languages: z.array(z.string().trim().min(2).max(40)).min(1).max(40),
+    expertise_areas: z.array(z.string().trim().min(2).max(120)).max(30).optional().default([]),
+  }),
+  z.object({
+    action: z.literal('complete_translation'),
+    request_id: z.string().uuid(),
+    translated_content: z.string().trim().min(1).max(50_000),
+  }),
+])
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // requests or translators
-    const user_id = searchParams.get('user_id')
-
     if (endpoint === 'requests') {
       const { data, error } = await supabase
         .from('translation_requests')
@@ -27,10 +46,24 @@ export async function GET(request: NextRequest) {
       const { data, error } = await supabase
         .from('volunteer_translators')
         .select('*')
-        .eq('verified', true)
+        .or('verified.eq.true,availability_status.eq.available')
 
       if (error) throw error
       return NextResponse.json({ translators: data || [] })
+    }
+
+    if (endpoint === 'mine') {
+      const auth = await requireUser(request, supabase)
+      if (auth.error || !auth.user) return auth.error
+
+      const { data, error } = await supabase
+        .from('translation_requests')
+        .select('*')
+        .eq('user_id', auth.user.id)
+        .order('created_at', { ascending: false })
+
+      if (error) throw error
+      return NextResponse.json({ requests: data || [] })
     }
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
@@ -45,30 +78,26 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      action, // request_translation or register_translator
-      user_id,
-      document_type,
-      source_language,
-      target_language,
-      document_url,
-      document_content,
-      is_urgent,
-      languages,
-      expertise_areas
-    } = await request.json()
+    const limited = await rateLimit(request, 'translations:post', 30)
+    if (limited) return limited
 
-    if (action === 'request_translation') {
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, translationActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    if (parsed.data.action === 'request_translation') {
       const { data, error } = await supabase
         .from('translation_requests')
         .insert([{
-          user_id,
-          document_type,
-          source_language,
-          target_language,
-          document_url,
-          document_content,
-          is_urgent: is_urgent || false,
+          user_id: auth.user.id,
+          document_type: parsed.data.document_type,
+          source_language: parsed.data.source_language,
+          target_language: parsed.data.target_language,
+          document_url: parsed.data.document_url,
+          document_content: parsed.data.document_content,
+          is_urgent: parsed.data.is_urgent,
           status: 'pending'
         }])
         .select()
@@ -77,18 +106,38 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ request: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'register_translator') {
+    if (parsed.data.action === 'register_translator') {
       const { data, error } = await supabase
         .from('volunteer_translators')
         .insert([{
-          user_id,
-          languages,
-          expertise_areas
+          user_id: auth.user.id,
+          languages: parsed.data.languages,
+          expertise_areas: parsed.data.expertise_areas
         }])
         .select()
 
       if (error) throw error
       return NextResponse.json({ translator: data?.[0] }, { status: 201 })
+    }
+
+    if (parsed.data.action === 'complete_translation') {
+      const { data, error } = await supabase
+        .from('translations_completed')
+        .insert([{
+          request_id: parsed.data.request_id,
+          translator_id: auth.user.id,
+          translated_content: parsed.data.translated_content
+        }])
+        .select()
+
+      if (error) throw error
+
+      await supabase
+        .from('translation_requests')
+        .update({ status: 'completed', completed_at: new Date() })
+        .eq('id', parsed.data.request_id)
+
+      return NextResponse.json({ translation: data?.[0] }, { status: 201 })
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })

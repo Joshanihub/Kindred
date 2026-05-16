@@ -1,24 +1,44 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSupabase, supabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { errorLogger } from '@/lib/error-logger'
 import Stripe from 'stripe'
+import { z } from 'zod'
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
-  apiVersion: '2024-12-27.acacia',
+const createDonationSchema = z.object({
+  campaignId: z.string().uuid(),
+  amount: z.coerce.number().min(1).max(100_000),
+  anonymous: z.boolean().optional().default(false),
+  message: z.string().trim().max(500).optional().nullable(),
+  donorEmail: z.string().email().optional().nullable(),
 })
+
+function getStripe() {
+  const secretKey = process.env.STRIPE_SECRET_KEY
+
+  if (!secretKey) {
+    throw new Error('STRIPE_SECRET_KEY is not configured')
+  }
+
+  return new Stripe(secretKey, {
+    apiVersion: '2026-04-22.dahlia',
+  })
+}
 
 export async function POST(request: NextRequest) {
   try {
-    const { campaignId, amount, anonymous, message, userId } = await request.json()
+    const limited = await rateLimit(request, 'donations:post', 10)
+    if (limited) return limited
 
-    if (!campaignId || !amount) {
-      return NextResponse.json(
-        { error: 'Missing required fields' },
-        { status: 400 }
-      )
-    }
+    const parsed = await parseJson(request, createDonationSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { campaignId, amount, anonymous, message, donorEmail } = parsed.data
+
+    const supabaseAdmin = getServerSupabase()
 
     // Verify campaign exists
-    const { data: campaign } = await supabase
+    const { data: campaign } = await supabaseAdmin
       .from('campaigns')
       .select('*')
       .eq('id', campaignId)
@@ -31,21 +51,29 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const stripe = getStripe()
+
     // Create Stripe payment intent
     const paymentIntent = await stripe.paymentIntents.create({
       amount: Math.round(amount * 100), // Convert to cents
       currency: 'usd',
+      receipt_email: donorEmail || undefined,
       metadata: {
         campaignId,
-        userId: userId || 'anonymous',
       },
+      automatic_payment_methods: {
+        enabled: true,
+      },
+      expand: ['latest_charge'],
+    }, {
+      idempotencyKey: `donation:${campaignId}:${amount}:${donorEmail || 'anonymous'}:${Date.now()}`,
     })
 
     // Create donation record in database
-    const { data: donation, error } = await supabase
+    const { data: donation, error } = await supabaseAdmin
       .from('donations')
       .insert({
-        user_id: userId,
+        user_id: null,
         campaign_id: campaignId,
         amount: Math.round(amount * 100),
         currency: 'USD',
@@ -68,11 +96,12 @@ export async function POST(request: NextRequest) {
       donationId: donation.id,
       clientSecret: paymentIntent.client_secret,
       amount: paymentIntent.amount / 100,
+      status: paymentIntent.status,
     })
   } catch (error) {
-    console.error('Donation error:', error)
+    errorLogger.logServerError(error, { endpoint: 'donations', method: 'POST' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }
@@ -83,7 +112,18 @@ export async function GET(request: NextRequest) {
     const userId = request.nextUrl.searchParams.get('userId')
     const campaignId = request.nextUrl.searchParams.get('campaignId')
 
-    let query = supabase.from('donations').select('*')
+    if (userId) {
+      const auth = await requireUser(request, getServerSupabase())
+      if (auth.error || !auth.user) return auth.error
+
+      if (auth.user.id !== userId && auth.user.role !== 'admin') {
+        return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 })
+      }
+    }
+
+    let query = supabase
+      .from('donations')
+      .select('id,user_id,campaign_id,amount,currency,status,anonymous,message,stripe_receipt_url,failure_code,failure_message,refunded_amount,refund_reason,created_at,updated_at')
 
     if (userId) {
       query = query.eq('user_id', userId)
@@ -97,9 +137,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(donations || [])
   } catch (error) {
-    console.error('Fetch donations error:', error)
+    errorLogger.logServerError(error, { endpoint: 'donations', method: 'GET' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }

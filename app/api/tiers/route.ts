@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSupabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
 import { sendSMS, createUSSDSession } from '@/lib/sms-ussd-service'
 import { processVoiceCommand } from '@/lib/voice-interface'
 import { findMatches } from '@/lib/ai-matching-engine'
@@ -15,11 +18,49 @@ import { getDashboardData } from '@/lib/admin-analytics'
 import { activateEmergencyMode, queueMessage } from '@/lib/emergency-mode'
 import { predictDisplacementFlows, registerDisplacementFlow } from '@/lib/displacement-tracking'
 
+const supabase = getServerSupabase()
+
+const tierActionSchema = z.object({
+  action: z.string().trim().min(2).max(80),
+  payload: z.record(z.any()).optional().default({}),
+})
+
+const adminActions = new Set([
+  'send-sms',
+  'detect-crises',
+  'submit-verification',
+  'ngo-credentials',
+  'ingest-ngo-data',
+  'blockchain-donation',
+  'forecast-resources',
+  'create-knowledge',
+  'admin-dashboard',
+  'emergency-mode',
+  'predict-displacement',
+])
+
 // TIER 5: SMS/USSD
 export async function POST(request: NextRequest) {
-  const { action, payload } = await request.json()
-
   try {
+    const limited = await rateLimit(request, 'tiers:post', 30)
+    if (limited) return limited
+
+    const parsed = await parseJson(request, tierActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const action = parsed.data.action
+    const payload = parsed.data.payload ?? {}
+    const auth = adminActions.has(action)
+      ? await requireRole(request, supabase, ['admin', 'moderator'])
+      : await requireUser(request, supabase)
+
+    if (auth.error || !auth.user) return auth.error
+
+    payload.userId = payload.userId || auth.user.id
+    payload.authorId = payload.authorId || auth.user.id
+    payload.senderId = payload.senderId || auth.user.id
+    payload.reviewerId = payload.reviewerId || auth.user.id
+
     switch (action) {
       case 'send-sms':
         return await handleSendSMS(payload)

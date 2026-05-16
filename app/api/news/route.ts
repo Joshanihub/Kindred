@@ -1,10 +1,28 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSupabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
+import { errorLogger } from '@/lib/error-logger'
+import { z } from 'zod'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
+
+const newsActionSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('post_article'),
+    source_id: z.string().uuid().optional().nullable(),
+    title: z.string().trim().min(3).max(240),
+    content: z.string().trim().min(10).max(20_000),
+    language_code: z.string().trim().min(2).max(12).default('en'),
+    crisis_id: z.string().uuid().optional().nullable(),
+    article_url: z.string().url().optional().nullable(),
+    published_date: z.string().datetime().optional().nullable(),
+  }),
+  z.object({
+    action: z.literal('flag_misinformation'),
+    article_id: z.string().uuid(),
+    flagged_reason: z.string().trim().min(5).max(1000),
+  }),
+])
 
 export async function GET(request: NextRequest) {
   try {
@@ -27,9 +45,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ articles: data || [] })
   } catch (error) {
-    console.error('Error fetching news:', error)
+    errorLogger.logServerError(error, { endpoint: 'news', method: 'GET' })
     return NextResponse.json(
-      { error: 'Failed to fetch news' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }
@@ -37,30 +55,26 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      action, // post_article, flag_misinformation
-      source_id,
-      title,
-      content,
-      language_code,
-      crisis_id,
-      article_url,
-      published_date,
-      article_id,
-      flagged_reason
-    } = await request.json()
+    const limited = await rateLimit(request, 'news:post', 20)
+    if (limited) return limited
 
-    if (action === 'post_article') {
+    const parsed = await parseJson(request, newsActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    if (parsed.data.action === 'post_article') {
+      const auth = await requireRole(request, supabase, ['admin', 'moderator'])
+      if (auth.error || !auth.user) return auth.error
+
       const { data, error } = await supabase
         .from('news_articles')
         .insert([{
-          source_id,
-          title,
-          content,
-          language_code,
-          crisis_id,
-          article_url,
-          published_date: published_date || new Date()
+          source_id: parsed.data.source_id,
+          title: parsed.data.title,
+          content: parsed.data.content,
+          language_code: parsed.data.language_code,
+          crisis_id: parsed.data.crisis_id,
+          article_url: parsed.data.article_url,
+          published_date: parsed.data.published_date || new Date()
         }])
         .select()
 
@@ -68,14 +82,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ article: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'flag_misinformation') {
+    if (parsed.data.action === 'flag_misinformation') {
+      const auth = await requireUser(request, supabase)
+      if (auth.error || !auth.user) return auth.error
+
       const { data, error } = await supabase
         .from('news_articles')
         .update({
           misinformation_flag: true,
-          flagged_reason
+          flagged_reason: parsed.data.flagged_reason
         })
-        .eq('id', article_id)
+        .eq('id', parsed.data.article_id)
         .select()
 
       if (error) throw error
@@ -84,9 +101,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in news:', error)
+    errorLogger.logServerError(error, { endpoint: 'news', method: 'POST' })
     return NextResponse.json(
-      { error: 'Failed to process news request' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }

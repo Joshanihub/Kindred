@@ -1,16 +1,14 @@
 import type { Metadata, Viewport } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { NextIntlClientProvider } from 'next-intl'
-import { getMessages, getTimeZone } from 'next-intl/server'
+import { getLocale, getMessages, getTimeZone } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { locales } from '@/i18n'
 import { ErrorBoundary } from '@/components/error-boundary'
 import { SkipToMain } from '@/components/sr-announcer'
+import { Header } from '@/components/header'
+import { Footer } from '@/components/footer'
 import './globals.css'
-
-const _geist = Geist({ subsets: ["latin"] });
-const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const viewport: Viewport = {
   themeColor: '#0f172a',
@@ -43,18 +41,12 @@ export const metadata: Metadata = {
 
 type Props = {
   children: React.ReactNode
-  params: Promise<{ locale: string }>
-}
-
-export async function generateStaticParams() {
-  return locales.map((locale) => ({ locale }))
 }
 
 export default async function RootLayout({ 
-  children, 
-  params 
+  children,
 }: Props) {
-  const { locale } = await params
+  const locale = await getLocale()
   
   if (!locales.includes(locale as any)) {
     notFound()
@@ -63,7 +55,7 @@ export default async function RootLayout({
   const messages = await getMessages()
   const timeZone = await getTimeZone()
 
-  return (
+return (
     <html lang={locale} className="bg-background">
       <head>
         {/* Service Worker registration for offline support */}
@@ -82,15 +74,21 @@ export default async function RootLayout({
       <body className="font-sans antialiased">
         <SkipToMain />
         <ErrorBoundary>
-          <NextIntlClientProvider 
-            messages={messages} 
-            locale={locale}
-            timeZone={timeZone}
-          >
-            <main id="main-content">
-              {children}
-            </main>
-          </NextIntlClientProvider>
+          <div className="min-h-screen flex flex-col bg-background">
+            <Header />
+            <div className="flex-1">
+              <NextIntlClientProvider 
+                messages={messages} 
+                locale={locale}
+                timeZone={timeZone}
+              >
+                <main id="main-content">
+                  {children}
+                </main>
+              </NextIntlClientProvider>
+            </div>
+            <Footer />
+          </div>
         </ErrorBoundary>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
