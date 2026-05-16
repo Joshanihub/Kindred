@@ -8,7 +8,7 @@ export type User = {
   language: string
   is_volunteer: boolean
   is_verified: boolean
-  role: 'user' | 'moderator' | 'admin'
+  role: string
   created_at: string
   updated_at: string
 }
@@ -34,10 +34,12 @@ export type Campaign = {
   image_url: string | null
   goal_amount: number | null
   raised_amount: number
-  status: 'active' | 'paused' | 'completed' | 'archived'
+  status: string
   featured: boolean
   verified_source: string | null
   source_url: string | null
+  end_date?: string | null
+  organization?: string | null
   created_by: string
   created_at: string
   updated_at: string
@@ -66,7 +68,14 @@ export type Donation = {
   amount: number
   currency: string
   stripe_payment_intent_id: string | null
-  status: 'pending' | 'succeeded' | 'failed' | 'refunded'
+  stripe_checkout_session_id?: string | null
+  stripe_charge_id?: string | null
+  stripe_receipt_url?: string | null
+  failure_code?: string | null
+  failure_message?: string | null
+  refunded_amount?: number
+  refund_reason?: string | null
+  status: string
   anonymous: boolean
   message: string | null
   created_at: string
@@ -92,7 +101,7 @@ export type VolunteerRegistration = {
   id: string
   event_id: string
   user_id: string
-  status: 'registered' | 'attended' | 'cancelled'
+  status: string
   hours_logged: number | null
   created_at: string
 }
@@ -117,7 +126,7 @@ export type CommunityPost = {
   content: string
   is_anonymous: boolean
   language: string
-  status: 'pending' | 'approved' | 'rejected'
+  status: string
   moderated_by: string | null
   created_at: string
 }
@@ -128,19 +137,56 @@ export type CommunityReply = {
   user_id: string | null
   content: string
   is_anonymous: boolean
-  status: 'pending' | 'approved' | 'rejected'
+  status: string
   moderated_by: string | null
   created_at: string
 }
 
 export type ModerationFlag = {
   id: string
-  content_type: 'post' | 'reply' | 'donation_message'
+  content_type: string
   content_id: string
   reported_by: string | null
   reason: string
-  status: 'pending' | 'reviewing' | 'resolved' | 'dismissed'
+  status: string
   action_taken: string | null
   reviewed_by: string | null
   created_at: string
+}
+
+export type { Database } from './database.types'
+
+export type Volunteer = VolunteerEvent
+export type Community = CommunityGroup
+export type Post = CommunityPost
+
+export type Mentor = {
+  id: string
+  user_id?: string | null
+  name?: string | null
+  bio?: string | null
+  expertise_area?: string | null
+  languages?: string[] | null
+  availability?: string | null
+  rating?: number | null
+  verification_status?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+  [key: string]: unknown
+}
+
+export type CrisisAlert = {
+  id: string
+  title: string
+  description?: string | null
+  severity?: string | null
+  status?: string | null
+  theme?: string | null
+  location_name?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  source_url?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+  [key: string]: unknown
 }

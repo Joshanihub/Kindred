@@ -1,23 +1,38 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSupabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
+
+const skillsActionSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('create_class'),
+    skill_category: z.string().trim().min(2).max(80),
+    skill_name: z.string().trim().min(2).max(160),
+    description: z.string().trim().max(3000).optional().nullable(),
+    language_codes: z.array(z.string().trim().min(2).max(12)).max(20).optional().default(['en']),
+    level: z.string().trim().max(40).optional().nullable(),
+    max_participants: z.coerce.number().int().positive().max(1000).optional().nullable(),
+    schedule_json: z.any().optional().nullable(),
+  }),
+  z.object({
+    action: z.literal('enroll'),
+    class_id: z.string().uuid(),
+  }),
+])
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // classes or enrollments
     const category = searchParams.get('category')
-    const user_id = searchParams.get('user_id')
 
     if (endpoint === 'classes') {
       let query = supabase
         .from('skill_classes')
         .select('*')
-        .eq('status', 'active')
+        .in('status', ['published', 'active'])
 
       if (category) {
         query = query.eq('skill_category', category)
@@ -30,10 +45,13 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'enrollments') {
+      const auth = await requireUser(request, supabase)
+      if (auth.error || !auth.user) return auth.error
+
       const { data, error } = await supabase
         .from('skill_enrollments')
         .select('*, class:skill_classes(*)')
-        .eq('user_id', user_id)
+        .eq('user_id', auth.user.id)
 
       if (error) throw error
       return NextResponse.json({ enrollments: data || [] })
@@ -51,31 +69,27 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      action, // create_class or enroll
-      user_id,
-      skill_category,
-      skill_name,
-      description,
-      language_codes,
-      level,
-      max_participants,
-      schedule_json,
-      class_id
-    } = await request.json()
+    const limited = await rateLimit(request, 'skills:post', 30)
+    if (limited) return limited
 
-    if (action === 'create_class') {
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, skillsActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    if (parsed.data.action === 'create_class') {
       const { data, error } = await supabase
         .from('skill_classes')
         .insert([{
-          instructor_id: user_id,
-          skill_category,
-          skill_name,
-          description,
-          language_codes,
-          level,
-          max_participants,
-          schedule_json,
+          instructor_id: auth.user.id,
+          skill_category: parsed.data.skill_category,
+          skill_name: parsed.data.skill_name,
+          description: parsed.data.description,
+          language_codes: parsed.data.language_codes,
+          level: parsed.data.level,
+          max_participants: parsed.data.max_participants,
+          schedule_json: parsed.data.schedule_json,
           is_free: true,
           status: 'published'
         }])
@@ -85,12 +99,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ class: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'enroll') {
+    if (parsed.data.action === 'enroll') {
       const { data, error } = await supabase
         .from('skill_enrollments')
         .insert([{
-          class_id,
-          user_id,
+          class_id: parsed.data.class_id,
+          user_id: auth.user.id,
           completion_status: 'enrolled'
         }])
         .select()

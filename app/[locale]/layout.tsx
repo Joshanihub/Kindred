@@ -5,6 +5,9 @@ type Props = {
   params: Promise<{ locale: string }>
 }
 
-export default async function LocaleLayout({ children, params }: Props) {
-  return <>{children}</>
+// This layout wraps all locale-prefixed routes (e.g., /en/crisis, /es/news)
+// The root layout in app/layout.tsx already provides Header, Footer, and main-content wrapper
+// so we only render children directly to avoid any duplicate elements
+export default async function LocaleLayout({ children }: Props) {
+  return children
 }

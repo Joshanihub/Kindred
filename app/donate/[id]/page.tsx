@@ -3,8 +3,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -12,6 +10,12 @@ import { Label } from '@/components/ui/label'
 import { ArrowLeft, Heart } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { Campaign } from '@/lib/types'
+import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
+import { loadStripe } from '@stripe/stripe-js'
+
+const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+  ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
+  : null
 
 export default function DonatePage() {
   const params = useParams()
@@ -21,6 +25,8 @@ export default function DonatePage() {
   const [campaign, setCampaign] = useState<Campaign | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [clientSecret, setClientSecret] = useState<string | null>(null)
+  const [donationError, setDonationError] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     amount: '50',
     donor_name: '',
@@ -54,29 +60,33 @@ export default function DonatePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSubmitting(true)
+    setDonationError(null)
 
     try {
-      const amount = Math.round(parseFloat(formData.amount) * 100)
+      const response = await fetch('/api/donations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          campaignId,
+          amount: Number(formData.amount),
+          anonymous: formData.anonymous,
+          donorEmail: formData.anonymous ? null : formData.donor_email || null,
+          message: formData.message || null,
+        }),
+      })
 
-      const { error } = await supabase
-        .from('donations')
-        .insert([
-          {
-            campaign_id: campaignId,
-            amount,
-            donor_name: formData.anonymous ? null : formData.donor_name,
-            donor_email: formData.donor_email,
-            message: formData.message || null,
-            status: 'pending',
-          },
-        ])
+      const result = await response.json()
 
-      if (error) throw error
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to start donation')
+      }
 
-      router.push(`/campaigns/${campaign?.slug}?donated=true`)
+      setClientSecret(result.clientSecret)
     } catch (error) {
       console.error('Donation error:', error)
-      alert('Failed to process donation. Please try again.')
+      setDonationError(error instanceof Error ? error.message : 'Failed to process donation. Please try again.')
     } finally {
       setSubmitting(false)
     }
@@ -85,11 +95,9 @@ export default function DonatePage() {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col bg-background">
-        <Header />
         <div className="flex-1 flex items-center justify-center">
           <p className="text-muted-foreground">Loading...</p>
         </div>
-        <Footer />
       </div>
     )
   }
@@ -97,7 +105,6 @@ export default function DonatePage() {
   if (!campaign) {
     return (
       <div className="min-h-screen flex flex-col bg-background">
-        <Header />
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center space-y-4">
             <p className="text-muted-foreground">Campaign not found</p>
@@ -106,15 +113,12 @@ export default function DonatePage() {
             </Button>
           </div>
         </div>
-        <Footer />
       </div>
     )
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header />
-
       <div className="flex-1 container mx-auto px-4 py-12">
         <Button variant="ghost" asChild className="mb-8">
           <Link href={`/campaigns/${campaign.slug}`}>
@@ -134,6 +138,19 @@ export default function DonatePage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
+                {!stripePromise && (
+                  <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                    Stripe is not configured. Set NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY to enable checkout.
+                  </div>
+                )}
+
+                {donationError && (
+                  <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                    {donationError}
+                  </div>
+                )}
+
+                {!clientSecret ? (
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="space-y-2">
                     <Label htmlFor="amount">Donation Amount (USD)</Label>
@@ -201,7 +218,7 @@ export default function DonatePage() {
 
                   <Button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || !stripePromise}
                     className="w-full"
                     size="lg"
                   >
@@ -213,6 +230,13 @@ export default function DonatePage() {
                     Your donation is secure and encrypted. We never share your information.
                   </p>
                 </form>
+                ) : (
+                  <Elements stripe={stripePromise} options={{ clientSecret }}>
+                    <StripeCheckoutForm
+                      returnUrl={`${window.location.origin}/campaigns/${campaign.slug}?donated=true`}
+                    />
+                  </Elements>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -238,7 +262,7 @@ export default function DonatePage() {
                 </p>
                 <div className="pt-4 border-t border-border space-y-2">
                   <p className="text-sm text-muted-foreground">
-                    Goal: ${(campaign.goal_amount / 100).toLocaleString()}
+                    Goal: ${((campaign.goal_amount || 0) / 100).toLocaleString()}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     Raised: ${(campaign.raised_amount / 100).toLocaleString()}
@@ -249,8 +273,49 @@ export default function DonatePage() {
           </div>
         </div>
       </div>
-
-      <Footer />
     </div>
+  )
+}
+
+function StripeCheckoutForm({ returnUrl }: { returnUrl: string }) {
+  const stripe = useStripe()
+  const elements = useElements()
+  const [paying, setPaying] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const handlePayment = async (event: React.FormEvent) => {
+    event.preventDefault()
+
+    if (!stripe || !elements) return
+
+    setPaying(true)
+    setError(null)
+
+    const result = await stripe.confirmPayment({
+      elements,
+      confirmParams: {
+        return_url: returnUrl,
+      },
+    })
+
+    if (result.error) {
+      setError(result.error.message || 'Payment failed')
+      setPaying(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handlePayment} className="space-y-6">
+      <PaymentElement />
+      {error && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          {error}
+        </div>
+      )}
+      <Button type="submit" disabled={!stripe || !elements || paying} className="w-full" size="lg">
+        <Heart className="w-4 h-4 mr-2" />
+        {paying ? 'Confirming...' : 'Confirm Payment'}
+      </Button>
+    </form>
   )
 }

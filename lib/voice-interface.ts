@@ -1,10 +1,6 @@
-import { createClient } from '@supabase/supabase-js'
-import { Database } from '@/lib/types'
+import { getServerSupabase } from '@/lib/supabase'
 
-const supabase = createClient<Database>(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
 
 export interface VoiceCommand {
   audioData?: Blob | ArrayBuffer
@@ -42,7 +38,6 @@ export async function transcribeAudio(audioBlob: Blob, language: string = 'en'):
 }
 
 async function googleCloudTranscribe(audioBlob: Blob, language: string): Promise<string> {
-  // Requires: Google Cloud Speech-to-Text API key
   // Set env: GOOGLE_CLOUD_API_KEY
   const apiKey = process.env.GOOGLE_CLOUD_API_KEY
 
@@ -50,16 +45,25 @@ async function googleCloudTranscribe(audioBlob: Blob, language: string): Promise
     throw new Error('Google Cloud API key not configured')
   }
 
-  const formData = new FormData()
-  formData.append('audio', audioBlob)
-  formData.append('language', language)
+  const audioContent = Buffer.from(await audioBlob.arrayBuffer()).toString('base64')
 
   const response = await fetch(`https://speech.googleapis.com/v1/speech:recognize?key=${apiKey}`, {
     method: 'POST',
-    body: formData,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      config: {
+        encoding: 'WEBM_OPUS',
+        languageCode: language,
+        enableAutomaticPunctuation: true,
+      },
+      audio: { content: audioContent },
+    }),
   })
 
-  if (!response.ok) throw new Error('Google Cloud transcription failed')
+  if (!response.ok) {
+    const error = await response.text()
+    throw new Error(`Google Cloud transcription failed: ${error}`)
+  }
 
   const data = await response.json()
   return data.results?.[0]?.alternatives?.[0]?.transcript || ''
@@ -93,8 +97,9 @@ async function azureSpeechTranscribe(audioBlob: Blob, language: string): Promise
 }
 
 async function awsTranscribe(audioBlob: Blob, language: string): Promise<string> {
-  // Requires: AWS Transcribe
-  throw new Error('AWS Transcribe implementation needed')
+  void audioBlob
+  void language
+  throw new Error('AWS Transcribe provider is not configured in this build')
 }
 
 // NLU - Intent Recognition
@@ -196,13 +201,22 @@ async function azureTTS(text: string, language: string): Promise<string> {
       'Content-Type': 'application/ssml+xml',
       'X-Microsoft-OutputFormat': 'audio-16khz-32kbitrate-mono-mp3',
     },
-    body: `<speak version='1.0' xml:lang='${language}'><voice name='${getAzureVoice(language)}'>${text}</voice></speak>`,
+    body: `<speak version='1.0' xml:lang='${language}'><voice name='${getAzureVoice(language)}'>${escapeSsml(text)}</voice></speak>`,
   })
 
   if (!response.ok) throw new Error('Azure TTS failed')
 
   const arrayBuffer = await response.arrayBuffer()
   return `data:audio/mp3;base64,${Buffer.from(arrayBuffer).toString('base64')}`
+}
+
+function escapeSsml(text: string) {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
 }
 
 function getGoogleVoice(language: string): string {

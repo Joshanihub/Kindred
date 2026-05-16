@@ -1,5 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
+
+const volunteerActionSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('create'),
+    title: z.string().trim().min(3).max(160),
+    description: z.string().trim().max(3000).optional().nullable(),
+    location: z.string().trim().max(180).optional().nullable(),
+    eventDate: z.string().datetime(),
+    durationMinutes: z.coerce.number().int().positive().max(1440).optional().nullable(),
+    neededVolunteers: z.coerce.number().int().positive().max(10000).optional().default(1),
+    impactDescription: z.string().trim().max(2000).optional().nullable(),
+  }),
+  z.object({
+    action: z.literal('register'),
+    eventId: z.string().uuid(),
+  }),
+  z.object({
+    action: z.literal('logHours'),
+    registrationId: z.string().uuid(),
+    hours: z.coerce.number().min(0).max(24),
+  }),
+])
 
 export async function GET(request: NextRequest) {
   try {
@@ -64,31 +88,27 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      eventId,
-      userId,
-      action,
-      title,
-      description,
-      location,
-      eventDate,
-      durationMinutes,
-      neededVolunteers,
-      impactDescription,
-    } = await request.json()
+    const limited = await rateLimit(request, 'volunteer:post', 30)
+    if (limited) return limited
 
-    if (action === 'create') {
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, volunteerActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    if (parsed.data.action === 'create') {
       const { data, error } = await supabase
         .from('volunteer_events')
         .insert({
-          title,
-          description,
-          location,
-          event_date: eventDate,
-          duration_minutes: durationMinutes,
-          needed_volunteers: neededVolunteers || 1,
-          impact_description: impactDescription,
-          created_by: userId,
+          title: parsed.data.title,
+          description: parsed.data.description,
+          location: parsed.data.location,
+          event_date: parsed.data.eventDate,
+          duration_minutes: parsed.data.durationMinutes,
+          needed_volunteers: parsed.data.neededVolunteers,
+          impact_description: parsed.data.impactDescription,
+          created_by: auth.user.id,
         })
         .select()
         .single()
@@ -97,13 +117,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(data, { status: 201 })
     }
 
-    if (action === 'register') {
+    if (parsed.data.action === 'register') {
       // Check if already registered
       const { data: existing } = await supabase
         .from('volunteer_registrations')
         .select('id')
-        .eq('event_id', eventId)
-        .eq('user_id', userId)
+        .eq('event_id', parsed.data.eventId)
+        .eq('user_id', auth.user.id)
         .single()
 
       if (existing) {
@@ -116,8 +136,8 @@ export async function POST(request: NextRequest) {
       const { data, error } = await supabase
         .from('volunteer_registrations')
         .insert({
-          event_id: eventId,
-          user_id: userId,
+          event_id: parsed.data.eventId,
+          user_id: auth.user.id,
           status: 'registered',
         })
         .select()
@@ -126,18 +146,17 @@ export async function POST(request: NextRequest) {
       if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
       // Increment confirmed volunteers
-      await supabase.rpc('increment_event_volunteers', { event_id: eventId })
+      await supabase.rpc('increment_event_volunteers', { event_id: parsed.data.eventId })
 
       return NextResponse.json(data, { status: 201 })
     }
 
-    if (action === 'logHours') {
-      const { registrationId, hours } = await request.json()
-
+    if (parsed.data.action === 'logHours') {
       const { data, error } = await supabase
         .from('volunteer_registrations')
-        .update({ hours_logged: hours, status: 'attended' })
-        .eq('id', registrationId)
+        .update({ hours_logged: parsed.data.hours, status: 'attended' })
+        .eq('id', parsed.data.registrationId)
+        .eq('user_id', auth.user.id)
         .select()
         .single()
 

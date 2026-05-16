@@ -2,8 +2,6 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -73,14 +71,12 @@ export default function AdminPage() {
     router.push('/')
   }
 
-  if (loading) {
+if (loading) {
     return (
       <div className="min-h-screen flex flex-col bg-background">
-        <Header />
         <div className="flex-1 container mx-auto px-4 py-12 flex items-center justify-center">
           <p className="text-muted-foreground">Loading...</p>
         </div>
-        <Footer />
       </div>
     )
   }
@@ -91,9 +87,7 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header />
-
-      <div className="flex-1 container mx-auto px-4 py-12">
+<div className="flex-1 container mx-auto px-4 py-12">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
@@ -321,7 +315,6 @@ export default function AdminPage() {
         </Tabs>
       </div>
 
-      <Footer />
-    </div>
+</div>
   )
 }

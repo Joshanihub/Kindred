@@ -1,10 +1,6 @@
-import { createClient } from '@supabase/supabase-js'
-import { Database } from '@/lib/types'
+import { getServerSupabase } from '@/lib/supabase'
 
-const supabase = createClient<Database>(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
 
 export interface PeerReview {
   reviewerId: string
@@ -154,17 +150,20 @@ export async function getRatingSummary(entityId: string, entityType: string): Pr
     const avgRating = ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0
 
     // Aggregate category ratings
-    const categoryAverages: Record<string, number> = {}
+    const categoryScores: Record<string, number[]> = {}
     for (const review of reviews || []) {
       for (const [cat, score] of Object.entries(review.review_categories || {})) {
-        if (!categoryAverages[cat]) categoryAverages[cat] = []
-        categoryAverages[cat].push(score)
+        if (!categoryScores[cat]) categoryScores[cat] = []
+        categoryScores[cat].push(Number(score))
       }
     }
 
-    for (const [cat, scores] of Object.entries(categoryAverages)) {
-      categoryAverages[cat] = scores.reduce((a: number, b: number) => a + b, 0) / scores.length
-    }
+    const categoryAverages = Object.fromEntries(
+      Object.entries(categoryScores).map(([cat, scores]) => [
+        cat,
+        scores.reduce((a, b) => a + b, 0) / scores.length,
+      ])
+    )
 
     return {
       averageRating: avgRating,

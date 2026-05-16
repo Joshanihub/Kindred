@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import type { ElementType } from 'react';
 
 interface ScreenReaderAnnouncerProps {
   message: string;
@@ -58,7 +59,7 @@ export function AccessibleHeading({
   children,
   className = '',
 }: AccessibleHeadingProps) {
-  const Heading = `h${level}` as keyof JSX.IntrinsicElements;
+  const Heading = `h${level}` as ElementType;
   
   return (
     <Heading className={`font-bold ${className}`}>

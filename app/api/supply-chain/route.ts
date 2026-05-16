@@ -1,10 +1,21 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSupabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireRole } from '@/lib/api-security'
+import { z } from 'zod'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
+
+const supplyChainSchema = z.object({
+  donation_id: z.string().uuid(),
+  from_entity: z.string().trim().min(2).max(160),
+  from_user_id: z.string().uuid().optional().nullable(),
+  to_entity: z.string().trim().min(2).max(160),
+  to_user_id: z.string().uuid().optional().nullable(),
+  to_location: z.string().trim().max(180).optional().nullable(),
+  supply_type: z.string().trim().min(2).max(80),
+  quantity: z.coerce.number().positive(),
+  verification_photo_url: z.string().url().optional().nullable(),
+})
 
 export async function GET(request: NextRequest) {
   try {
@@ -31,17 +42,15 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      donation_id,
-      from_entity,
-      from_user_id,
-      to_entity,
-      to_user_id,
-      to_location,
-      supply_type,
-      quantity,
-      verification_photo_url
-    } = await request.json()
+    const limited = await rateLimit(request, 'supply-chain:post', 30)
+    if (limited) return limited
+
+    const auth = await requireRole(request, supabase, ['admin', 'moderator'])
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, supplyChainSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+    const { donation_id, from_entity, from_user_id, to_entity, to_user_id, to_location, supply_type, quantity, verification_photo_url } = parsed.data
 
     const { data, error } = await supabase
       .from('supply_chain_transactions')

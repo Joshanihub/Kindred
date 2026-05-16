@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -20,6 +22,9 @@ interface Organization {
 
 export default function OrganizationsPage() {
   const t = useTranslations()
+  const params = useParams()
+  const locale = typeof params.locale === 'string' ? params.locale : 'en'
+  const localizedHref = (path: string) => (locale === 'en' ? path : `/${locale}${path}`)
   const [organizations, setOrganizations] = useState<Organization[]>([])
   const [loading, setLoading] = useState(true)
   const [country, setCountry] = useState<string>('all')
@@ -122,7 +127,9 @@ export default function OrganizationsPage() {
                   )}
                 </div>
 
-                <Button className="w-full">Connect</Button>
+                <Button asChild className="w-full">
+                  <Link href={localizedHref(`/organizations/${org.id}`)}>View Services</Link>
+                </Button>
               </Card>
             ))}
           </div>

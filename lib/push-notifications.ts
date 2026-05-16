@@ -64,9 +64,7 @@ class PushNotificationManager {
     }
 
     if (this.serviceWorkerRegistration) {
-      await this.serviceWorkerRegistration.showNotification(
-        payload.title,
-        {
+      const options = {
           body: payload.body,
           icon: payload.icon || '/icon.png',
           badge: payload.badge || '/badge.png',
@@ -74,8 +72,9 @@ class PushNotificationManager {
           requireInteraction: payload.requireInteraction ?? false,
           actions: payload.actions,
           data: payload.data,
-        }
-      );
+        } as NotificationOptions;
+
+      await this.serviceWorkerRegistration.showNotification(payload.title, options);
     } else {
       new Notification(payload.title, {
         body: payload.body,

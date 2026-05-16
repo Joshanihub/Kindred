@@ -3,8 +3,6 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -14,6 +12,8 @@ import { supabase } from '@/lib/supabase'
 export default function OrganizationDetailPage() {
   const params = useParams()
   const id = params.id as string
+  const locale = typeof params.locale === 'string' ? params.locale : 'en'
+  const organizationsHref = locale === 'en' ? '/organizations' : `/${locale}/organizations`
   const [org, setOrg] = useState<any | null>(null)
   const [services, setServices] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -31,9 +31,9 @@ export default function OrganizationDetailPage() {
           setOrg(orgData)
 
           const { data: servicesData } = await supabase
-            .from('organization_services')
+            .from('org_services')
             .select('*')
-            .eq('organization_id', id)
+            .eq('org_id', id)
 
           if (servicesData) {
             setServices(servicesData)
@@ -52,11 +52,9 @@ export default function OrganizationDetailPage() {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col bg-background">
-        <Header />
         <div className="flex-1 flex items-center justify-center">
           <p className="text-muted-foreground">Loading...</p>
         </div>
-        <Footer />
       </div>
     )
   }
@@ -64,27 +62,23 @@ export default function OrganizationDetailPage() {
   if (!org) {
     return (
       <div className="min-h-screen flex flex-col bg-background">
-        <Header />
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center space-y-4">
             <p className="text-muted-foreground">Organization not found</p>
             <Button asChild>
-              <Link href="/organizations">Back to Organizations</Link>
+              <Link href={organizationsHref}>Back to Organizations</Link>
             </Button>
           </div>
         </div>
-        <Footer />
       </div>
     )
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header />
-
       <div className="flex-1 container mx-auto px-4 py-12">
         <Button variant="ghost" asChild className="mb-8">
-          <Link href="/organizations">
+          <Link href={organizationsHref}>
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Organizations
           </Link>
@@ -94,19 +88,19 @@ export default function OrganizationDetailPage() {
           {/* Main */}
           <div className="lg:col-span-2 space-y-8">
             <div className="space-y-4">
-              <h1 className="text-4xl font-bold text-foreground">{org.name}</h1>
+              <h1 className="text-4xl font-bold text-foreground">{org.org_name || org.name}</h1>
               <div className="flex flex-wrap gap-2">
-                {org.verification_status === 'verified' && (
+                {(org.verified || org.verification_status === 'verified') && (
                   <Badge className="bg-green-500/10 text-green-600">
                     <CheckCircle2 className="w-3 h-3 mr-1" />
                     Verified
                   </Badge>
                 )}
-                {org.type && (
-                  <Badge variant="outline">{org.type}</Badge>
+                {(org.org_type || org.type) && (
+                  <Badge variant="outline">{org.org_type || org.type}</Badge>
                 )}
               </div>
-              <p className="text-lg text-muted-foreground">{org.description}</p>
+              <p className="text-lg text-muted-foreground">{org.mission || org.description}</p>
             </div>
 
             {services.length > 0 && (
@@ -119,10 +113,10 @@ export default function OrganizationDetailPage() {
                         <CardTitle className="text-lg">{service.service_name}</CardTitle>
                       </CardHeader>
                       <CardContent className="space-y-2">
-                        <p className="text-sm text-muted-foreground">{service.description}</p>
-                        {service.availability && (
+                        <p className="text-sm text-muted-foreground">{service.description || service.service_category}</p>
+                        {(service.availability || service.hours) && (
                           <p className="text-xs text-muted-foreground">
-                            Hours: {service.availability}
+                            Hours: {service.availability || service.hours}
                           </p>
                         )}
                       </CardContent>
@@ -162,12 +156,12 @@ export default function OrganizationDetailPage() {
                 <CardTitle>Contact Information</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {org.location && (
+                {(org.location || org.city || org.country) && (
                   <div className="flex items-start gap-3">
                     <MapPin className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
                     <div>
                       <p className="font-semibold text-foreground text-sm">Location</p>
-                      <p className="text-muted-foreground text-sm">{org.location}</p>
+                      <p className="text-muted-foreground text-sm">{org.location || [org.city, org.country].filter(Boolean).join(', ')}</p>
                     </div>
                   </div>
                 )}
@@ -226,8 +220,6 @@ export default function OrganizationDetailPage() {
           </div>
         </div>
       </div>
-
-      <Footer />
     </div>
   )
 }

@@ -1,8 +1,6 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -38,7 +36,6 @@ export default function CommunityPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header />
 
       {/* Hero */}
       <section className="bg-gradient-to-r from-accent/10 to-secondary/10 border-b border-border py-12">
@@ -111,8 +108,6 @@ export default function CommunityPage() {
           </div>
         )}
       </div>
-
-      <Footer />
     </div>
   )
 }

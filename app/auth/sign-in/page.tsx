@@ -3,8 +3,6 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -35,8 +33,6 @@ export default function SignInPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header />
-      
       <div className="flex-1 container mx-auto px-4 py-12 flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
@@ -96,8 +92,6 @@ export default function SignInPage() {
           </CardContent>
         </Card>
       </div>
-
-      <Footer />
     </div>
   )
 }

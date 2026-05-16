@@ -113,6 +113,9 @@ self.addEventListener('sync', (event) => {
   if (event.tag === 'sync-aid-requests') {
     event.waitUntil(syncAidRequests());
   }
+  if (event.tag === 'sync-api-actions') {
+    event.waitUntil(syncApiActions());
+  }
 });
 
 async function syncDonations() {
@@ -169,6 +172,28 @@ async function syncAidRequests() {
   }
 }
 
+async function syncApiActions() {
+  const db = await openDatabase();
+  const pendingActions = await getFromDatabase(db, 'pendingApiActions');
+
+  for (const queued of pendingActions) {
+    try {
+      const action = queued.data || queued;
+      const response = await fetch(action.url, {
+        method: action.method || 'POST',
+        headers: action.headers || { 'Content-Type': 'application/json' },
+        body: JSON.stringify(action.body || {}),
+      });
+
+      if (response.ok) {
+        await deleteFromDatabase(db, 'pendingApiActions', queued.id);
+      }
+    } catch (error) {
+      console.error('Failed to sync queued API action:', error);
+    }
+  }
+}
+
 // IndexedDB helpers
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -187,6 +212,9 @@ function openDatabase() {
       }
       if (!db.objectStoreNames.contains('pendingAidRequests')) {
         db.createObjectStore('pendingAidRequests', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('pendingApiActions')) {
+        db.createObjectStore('pendingApiActions', { keyPath: 'id' });
       }
     };
   });

@@ -2,8 +2,6 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -66,7 +64,6 @@ export default function CampaignsPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header />
 
       {/* Hero */}
       <section className="bg-gradient-to-r from-primary/10 to-secondary/10 border-b border-border py-12">
@@ -193,14 +190,12 @@ export default function CampaignsPage() {
                       </Button>
                     </CardContent>
                   </Card>
-                </Link>
+</Link>
               )
             })}
           </div>
         )}
       </div>
-
-      <Footer />
     </div>
   )
 }

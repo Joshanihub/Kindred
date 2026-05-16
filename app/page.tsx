@@ -1,15 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { AlertCircle, Users, Heart, Globe, TrendingUp, Shield } from 'lucide-react'
 
 export default function Home() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header />
 
       {/* Hero Section */}
       <section className="flex-1 container mx-auto px-4 py-20 md:py-32">
@@ -159,13 +156,11 @@ export default function Home() {
           <p className="text-lg text-primary-foreground/90 max-w-2xl mx-auto">
             Join thousands of people staying informed and taking action on the issues that matter.
           </p>
-          <Button size="lg" variant="secondary" asChild>
+<Button size="lg" variant="secondary" asChild>
             <Link href="/auth/sign-up">Start Now</Link>
           </Button>
         </div>
       </section>
-
-      <Footer />
     </div>
   )
 }

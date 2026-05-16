@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/card'
 import { Loader2, MapPin, Phone, Clock, AlertCircle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
-interface AidLocation {
+export interface AidLocation {
   id: string
   name: string
   type: 'hospital' | 'shelter' | 'water' | 'food' | 'clinic' | 'community'
@@ -81,6 +81,8 @@ export function AidMap({ locations = [], onLocationSelect }: AidMapProps) {
     const markers = document.querySelectorAll('[data-aid-marker]')
     markers.forEach(marker => marker.remove())
 
+    const currentMap = map.current
+
     locations.forEach(location => {
       const el = document.createElement('div')
       el.className = 'w-8 h-8 bg-primary rounded-full flex items-center justify-center text-white cursor-pointer hover:scale-110 transition-transform'
@@ -112,7 +114,7 @@ export function AidMap({ locations = [], onLocationSelect }: AidMapProps) {
       new mapboxgl.Marker(el)
         .setLngLat([location.longitude, location.latitude])
         .setPopup(popup)
-        .addTo(map.current)
+        .addTo(currentMap)
     })
   }, [locations, onLocationSelect])
 

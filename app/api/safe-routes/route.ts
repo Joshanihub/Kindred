@@ -1,10 +1,37 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSupabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
+
+const routeActionSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('report_route'),
+    start_location: z.string().trim().min(2).max(180),
+    end_location: z.string().trim().min(2).max(180),
+    geojson_path: z.any().optional().nullable(),
+    description: z.string().trim().max(3000).optional().nullable(),
+    difficulty_level: z.string().trim().max(40).optional().nullable(),
+    estimated_hours: z.coerce.number().positive().max(720).optional().nullable(),
+  }),
+  z.object({
+    action: z.literal('report_checkpoint'),
+    location_name: z.string().trim().min(2).max(180),
+    latitude: z.coerce.number().min(-90).max(90),
+    longitude: z.coerce.number().min(-180).max(180),
+    checkpoint_type: z.string().trim().min(2).max(80),
+    safety_level: z.string().trim().max(40).optional().nullable(),
+  }),
+  z.object({
+    action: z.literal('report_danger'),
+    latitude: z.coerce.number().min(-90).max(90),
+    longitude: z.coerce.number().min(-180).max(180),
+    radius_km: z.coerce.number().positive().max(500),
+    danger_type: z.string().trim().min(2).max(80),
+    severity_level: z.string().trim().min(2).max(40),
+  }),
+])
 
 export async function GET(request: NextRequest) {
   try {
@@ -52,36 +79,26 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      action, // report_route, report_checkpoint, report_danger
-      start_location,
-      end_location,
-      geojson_path,
-      description,
-      difficulty_level,
-      estimated_hours,
-      user_id,
-      location_name,
-      latitude,
-      longitude,
-      checkpoint_type,
-      safety_level,
-      danger_type,
-      radius_km,
-      severity_level
-    } = await request.json()
+    const limited = await rateLimit(request, 'safe-routes:post', 30)
+    if (limited) return limited
 
-    if (action === 'report_route') {
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, routeActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    if (parsed.data.action === 'report_route') {
       const { data, error } = await supabase
         .from('safe_routes')
         .insert([{
-          start_location,
-          end_location,
-          geojson_path,
-          description,
-          difficulty_level,
-          estimated_hours,
-          created_by: user_id
+          start_location: parsed.data.start_location,
+          end_location: parsed.data.end_location,
+          geojson_path: parsed.data.geojson_path,
+          description: parsed.data.description,
+          difficulty_level: parsed.data.difficulty_level,
+          estimated_hours: parsed.data.estimated_hours,
+          created_by: auth.user.id
         }])
         .select()
 
@@ -89,15 +106,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ route: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'report_checkpoint') {
+    if (parsed.data.action === 'report_checkpoint') {
       const { data, error } = await supabase
         .from('checkpoint_data')
         .insert([{
-          location_name,
-          latitude,
-          longitude,
-          checkpoint_type,
-          safety_level
+          location_name: parsed.data.location_name,
+          latitude: parsed.data.latitude,
+          longitude: parsed.data.longitude,
+          checkpoint_type: parsed.data.checkpoint_type,
+          safety_level: parsed.data.safety_level
         }])
         .select()
 
@@ -105,16 +122,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ checkpoint: data?.[0] }, { status: 201 })
     }
 
-    if (action === 'report_danger') {
+    if (parsed.data.action === 'report_danger') {
       const { data, error } = await supabase
         .from('danger_zone_reports')
         .insert([{
-          latitude,
-          longitude,
-          radius_km,
-          danger_type,
-          severity_level,
-          reported_by: user_id
+          latitude: parsed.data.latitude,
+          longitude: parsed.data.longitude,
+          radius_km: parsed.data.radius_km,
+          danger_type: parsed.data.danger_type,
+          severity_level: parsed.data.severity_level,
+          reported_by: auth.user.id
         }])
         .select()
 

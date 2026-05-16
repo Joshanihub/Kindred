@@ -1,20 +1,42 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSupabase } from '@/lib/supabase'
+import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
+const supabase = getServerSupabase()
+
+const verificationRequestSchema = z.object({
+  verification_type: z.string().trim().min(2).max(80),
+  verified_documents: z.array(z.string().trim().min(1).max(500)).max(10).optional().default([]),
+})
+
+const badgeSchema = z.object({
+  user_id: z.string().uuid(),
+  badge_type: z.string().trim().min(2).max(80),
+})
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const user_id = searchParams.get('user_id')
 
+    if (!user_id) {
+      const { data, error } = await supabase
+        .from('helper_badges')
+        .select('*')
+        .eq('verified', true)
+        .order('verified_at', { ascending: false })
+
+      if (error) throw error
+
+      return NextResponse.json({ verifications: [], badges: data || [] })
+    }
+
     const { data, error } = await supabase
       .from('helper_verification')
       .select('*')
       .eq('user_id', user_id)
+      .order('created_at', { ascending: false })
 
     if (error) throw error
 
@@ -22,6 +44,7 @@ export async function GET(request: NextRequest) {
       .from('helper_badges')
       .select('*')
       .eq('user_id', user_id)
+      .order('created_at', { ascending: false })
 
     return NextResponse.json({ 
       verifications: data || [],
@@ -38,16 +61,21 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const {
-      user_id,
-      verification_type,
-      verified_documents
-    } = await request.json()
+    const limited = await rateLimit(request, 'verification:post', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, verificationRequestSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { verification_type, verified_documents } = parsed.data
 
     const { data, error } = await supabase
       .from('helper_verification')
       .insert([{
-        user_id,
+        user_id: auth.user.id,
         verification_type,
         verified_documents,
         status: 'pending'
@@ -69,11 +97,16 @@ export async function POST(request: NextRequest) {
 // Award badge endpoint
 export async function PUT(request: NextRequest) {
   try {
-    const {
-      user_id,
-      badge_type,
-      issuer_id
-    } = await request.json()
+    const limited = await rateLimit(request, 'verification:put', 20)
+    if (limited) return limited
+
+    const auth = await requireRole(request, supabase, ['admin', 'moderator'])
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, badgeSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { user_id, badge_type } = parsed.data
 
     const { data, error } = await supabase
       .from('helper_badges')
@@ -82,7 +115,7 @@ export async function PUT(request: NextRequest) {
         badge_type,
         verified: true,
         verified_at: new Date(),
-        issued_by: issuer_id
+        issued_by: auth.user.id
       }])
       .select()
 

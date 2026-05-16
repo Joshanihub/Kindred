@@ -1,159 +1,308 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import Link from 'next/link'
+import { useParams } from 'next/navigation'
+import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { AlertCircle, Bell, MapPin, Radio, ShieldCheck } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { AlertCircle, MapPin, Users } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { createClient } from '@/lib/supabase/client'
 
-interface CrisisAlert {
+type CrisisAlert = {
   id: string
   title: string
   description: string
   severity_level: 'blue' | 'yellow' | 'red'
   location_name: string
+  latitude?: number | null
+  longitude?: number | null
   crisis_type: string
   created_at: string
 }
 
+const severityStyles: Record<CrisisAlert['severity_level'], string> = {
+  red: 'border-red-300 bg-red-50 text-red-950',
+  yellow: 'border-amber-300 bg-amber-50 text-amber-950',
+  blue: 'border-blue-300 bg-blue-50 text-blue-950',
+}
+
+async function getAccessToken() {
+  const supabase = createClient()
+  const { data } = await supabase.auth.getSession()
+  return data.session?.access_token ?? null
+}
+
 export default function CrisisPage() {
-  const t = useTranslations()
+  const params = useParams()
+  const locale = typeof params.locale === 'string' ? params.locale : 'en'
+  const localizedHref = (path: string) => (locale === 'en' ? path : `/${locale}${path}`)
   const [alerts, setAlerts] = useState<CrisisAlert[]>([])
   const [loading, setLoading] = useState(true)
-  const [selectedSeverity, setSelectedSeverity] = useState<string>('all')
+  const [severity, setSeverity] = useState('all')
+  const [source, setSource] = useState('database')
+  const [message, setMessage] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  const activeAlerts = useMemo(() => alerts.filter((alert) => alert.id), [alerts])
 
   useEffect(() => {
     fetchAlerts()
-  }, [selectedSeverity])
+  }, [severity, source])
+
+  useEffect(() => {
+    let channel: ReturnType<ReturnType<typeof createClient>['channel']> | null = null
+
+    try {
+      const supabase = createClient()
+      channel = supabase
+        .channel('tier1-crisis-alerts')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'crisis_alerts' }, () => {
+          if (source === 'database') fetchAlerts()
+        })
+        .subscribe()
+    } catch {
+      channel = null
+    }
+
+    return () => {
+      if (channel) createClient().removeChannel(channel)
+    }
+  }, [source])
 
   async function fetchAlerts() {
+    setLoading(true)
+    setMessage('')
+
     try {
-      setLoading(true)
-      const query = selectedSeverity !== 'all' ? `?severity=${selectedSeverity}` : ''
-      const response = await fetch(`/api/crisis-alerts${query}`)
+      const params = new URLSearchParams()
+      if (severity !== 'all') params.set('severity', severity)
+      if (source !== 'database') params.set('source', source)
+
+      const response = await fetch(`/api/crisis-alerts?${params.toString()}`, { cache: 'no-store' })
       const data = await response.json()
+
+      if (!response.ok) throw new Error(data.error || 'Failed to load crisis alerts')
       setAlerts(data.alerts || [])
     } catch (error) {
-      console.error('Failed to fetch alerts:', error)
+      setMessage(error instanceof Error ? error.message : 'Failed to load crisis alerts')
+      setAlerts([])
     } finally {
       setLoading(false)
     }
   }
 
-  const getSeverityColor = (level: string) => {
-    switch (level) {
-      case 'red':
-        return 'bg-red-100 border-red-300 text-red-900'
-      case 'yellow':
-        return 'bg-yellow-100 border-yellow-300 text-yellow-900'
-      case 'blue':
-        return 'bg-blue-100 border-blue-300 text-blue-900'
-      default:
-        return 'bg-gray-100'
+  async function subscribeToAlert(alert: CrisisAlert) {
+    setMessage('')
+    const token = await getAccessToken()
+    if (!token) {
+      setMessage('Sign in before subscribing to crisis notifications.')
+      return
+    }
+
+    const response = await fetch('/api/crisis-alerts', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        action: 'subscribe',
+        crisis_id: alert.id,
+        region: alert.location_name,
+        notification_preference: alert.severity_level === 'red' ? 'all' : 'urgent_only',
+        distance_preference: 100,
+      }),
+    })
+    const data = await response.json()
+    setMessage(response.ok ? `Subscribed to updates for ${alert.location_name}.` : data.error || 'Subscription failed.')
+  }
+
+  async function createAlert(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubmitting(true)
+    setMessage('')
+
+    try {
+      const token = await getAccessToken()
+      if (!token) throw new Error('Sign in as an admin or moderator to create alerts.')
+
+      const form = new FormData(event.currentTarget)
+      const payload = {
+        action: 'create_alert',
+        title: String(form.get('title') || ''),
+        description: String(form.get('description') || ''),
+        severity_level: String(form.get('severity_level') || 'blue'),
+        location_name: String(form.get('location_name') || ''),
+        latitude: form.get('latitude') ? Number(form.get('latitude')) : null,
+        longitude: form.get('longitude') ? Number(form.get('longitude')) : null,
+        crisis_type: String(form.get('crisis_type') || ''),
+      }
+
+      const response = await fetch('/api/crisis-alerts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Failed to create alert')
+
+      event.currentTarget.reset()
+      setMessage('Crisis alert created.')
+      await fetchAlerts()
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Failed to create alert')
+    } finally {
+      setSubmitting(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-background p-4 md:p-8">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-foreground flex items-center gap-3 mb-2">
-            <AlertCircle className="w-8 h-8 text-red-500" />
-            Global Crisis Alerts
-          </h1>
-          <p className="text-muted-foreground">
-            Real-time verified crisis information and response updates
-          </p>
-        </div>
-
-        {/* Filters */}
-        <div className="flex gap-2 mb-8 flex-wrap">
-          <Button
-            onClick={() => setSelectedSeverity('all')}
-            variant={selectedSeverity === 'all' ? 'default' : 'outline'}
-          >
-            All Crises
-          </Button>
-          <Button
-            onClick={() => setSelectedSeverity('red')}
-            variant={selectedSeverity === 'red' ? 'default' : 'outline'}
-            className="bg-red-100 text-red-900 hover:bg-red-200"
-          >
-            Emergency (Red)
-          </Button>
-          <Button
-            onClick={() => setSelectedSeverity('yellow')}
-            variant={selectedSeverity === 'yellow' ? 'default' : 'outline'}
-            className="bg-yellow-100 text-yellow-900 hover:bg-yellow-200"
-          >
-            Developing (Yellow)
-          </Button>
-          <Button
-            onClick={() => setSelectedSeverity('blue')}
-            variant={selectedSeverity === 'blue' ? 'default' : 'outline'}
-            className="bg-blue-100 text-blue-900 hover:bg-blue-200"
-          >
-            Information (Blue)
-          </Button>
-        </div>
-
-        {/* Crisis Alerts List */}
-        {loading ? (
-          <div className="flex justify-center items-center h-64">
-            <p className="text-muted-foreground">Loading crisis alerts...</p>
+    <div className="bg-background p-4 md:p-8">
+      <div className="mx-auto max-w-6xl space-y-8">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h1 className="mb-2 flex items-center gap-3 text-4xl font-bold text-foreground">
+              <AlertCircle className="h-8 w-8 text-red-500" />
+              Global Crisis Alerts
+            </h1>
+            <p className="text-muted-foreground">
+              Verified crisis alerts from ACCORD staff and trusted external feeds.
+            </p>
           </div>
-        ) : alerts.length === 0 ? (
-          <Card className="p-8 text-center">
-            <p className="text-muted-foreground">No active crises at this time</p>
-          </Card>
+          <div className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm text-muted-foreground">
+            <Radio className="h-4 w-4 text-green-600" />
+            Realtime database updates enabled when Supabase Realtime is configured
+          </div>
+        </div>
+
+        <Card className="grid gap-4 p-4 md:grid-cols-3">
+          <div className="space-y-2">
+            <Label>Severity</Label>
+            <Select value={severity} onValueChange={setSeverity}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All severities</SelectItem>
+                <SelectItem value="red">Emergency red</SelectItem>
+                <SelectItem value="yellow">Developing yellow</SelectItem>
+                <SelectItem value="blue">Information blue</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Source</Label>
+            <Select value={source} onValueChange={setSource}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="database">ACCORD verified database</SelectItem>
+                <SelectItem value="reliefweb">ReliefWeb feed</SelectItem>
+                <SelectItem value="gdacs">GDACS feed</SelectItem>
+                <SelectItem value="external">ReliefWeb + GDACS</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-end">
+            <Button onClick={fetchAlerts} variant="outline" className="w-full">Refresh</Button>
+          </div>
+        </Card>
+
+        {message && <Card className="border-primary/20 bg-primary/5 p-4 text-sm">{message}</Card>}
+
+        {loading ? (
+          <Card className="p-8 text-center text-muted-foreground">Loading crisis alerts...</Card>
+        ) : activeAlerts.length === 0 ? (
+          <Card className="p-8 text-center text-muted-foreground">No active crisis alerts found.</Card>
         ) : (
           <div className="grid gap-4">
-            {alerts.map((alert) => (
-              <Card
-                key={alert.id}
-                className={`p-6 border-2 ${getSeverityColor(alert.severity_level)}`}
-              >
-                <div className="flex justify-between items-start mb-4">
-                  <div className="flex-1">
-                    <h2 className="text-2xl font-bold mb-1">{alert.title}</h2>
-                    <div className="flex gap-4 text-sm opacity-75">
-                      <div className="flex items-center gap-1">
-                        <MapPin className="w-4 h-4" />
-                        {alert.location_name}
-                      </div>
-                      <div className="flex items-center gap-1">
-                        {alert.crisis_type}
-                      </div>
+            {activeAlerts.map((alert) => (
+              <Card key={alert.id} className={`border-2 p-6 ${severityStyles[alert.severity_level] || 'bg-card'}`}>
+                <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-2xl font-bold">{alert.title}</h2>
+                      <span className="rounded-full bg-background/80 px-3 py-1 text-xs font-bold uppercase">
+                        {alert.severity_level}
+                      </span>
                     </div>
+                    <div className="flex flex-wrap gap-4 text-sm opacity-80">
+                      <span className="flex items-center gap-1">
+                        <MapPin className="h-4 w-4" />
+                        {alert.location_name}
+                      </span>
+                      <span>{alert.crisis_type}</span>
+                      <span>{new Date(alert.created_at).toLocaleString()}</span>
+                    </div>
+                    <p>{alert.description}</p>
                   </div>
-                  <span className={`px-4 py-2 rounded font-semibold capitalize`}>
-                    {alert.severity_level}
-                  </span>
+                  <ShieldCheck className="h-6 w-6 shrink-0" />
                 </div>
-
-                <p className="mb-4">{alert.description}</p>
-
-                <div className="flex gap-2">
-                  <Button>View on Map</Button>
-                  <Button variant="outline">How to Help</Button>
-                  <Button variant="outline">Get Updates</Button>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button asChild size="sm">
+                    <Link href={localizedHref(`/maps?focus=${encodeURIComponent(alert.location_name)}`)}>View Map</Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={localizedHref(`/supply-hub?crisis=${alert.id}`)}>Coordinate Supplies</Link>
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => subscribeToAlert(alert)}>
+                    <Bell className="mr-2 h-4 w-4" />
+                    Get Updates
+                  </Button>
                 </div>
               </Card>
             ))}
           </div>
         )}
 
-        {/* Subscribe Section */}
-        <Card className="p-6 mt-8 bg-primary/5 border-primary/20">
-          <h3 className="text-xl font-bold mb-2 flex items-center gap-2">
-            <Users className="w-5 h-5" />
-            Get Notified
-          </h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            Subscribe to crisis alerts in regions you care about. You&apos;ll receive notifications when emergencies occur nearby.
-          </p>
-          <Button>Subscribe to Alerts</Button>
+        <Card className="p-6">
+          <h2 className="mb-4 text-xl font-bold">Create verified alert</h2>
+          <form onSubmit={createAlert} className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2 md:col-span-2">
+              <Label htmlFor="title">Title</Label>
+              <Input id="title" name="title" required minLength={3} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="crisis_type">Crisis type</Label>
+              <Input id="crisis_type" name="crisis_type" required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="location_name">Location</Label>
+              <Input id="location_name" name="location_name" required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="severity_level">Severity</Label>
+              <Select name="severity_level" defaultValue="blue">
+                <SelectTrigger id="severity_level"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="red">Red emergency</SelectItem>
+                  <SelectItem value="yellow">Yellow developing</SelectItem>
+                  <SelectItem value="blue">Blue information</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label htmlFor="latitude">Latitude</Label>
+                <Input id="latitude" name="latitude" type="number" step="any" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="longitude">Longitude</Label>
+                <Input id="longitude" name="longitude" type="number" step="any" />
+              </div>
+            </div>
+            <div className="space-y-2 md:col-span-2">
+              <Label htmlFor="description">Description</Label>
+              <Textarea id="description" name="description" required minLength={10} />
+            </div>
+            <div className="md:col-span-2">
+              <Button type="submit" disabled={submitting}>{submitting ? 'Creating...' : 'Create Alert'}</Button>
+            </div>
+          </form>
         </Card>
       </div>
     </div>

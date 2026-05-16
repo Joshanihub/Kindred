@@ -1,8 +1,6 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -58,7 +56,6 @@ export default function AwarenessPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Header />
 
       {/* Hero */}
       <section className="bg-gradient-to-r from-primary/10 to-accent/10 border-b border-border py-12">
@@ -166,12 +163,10 @@ export default function AwarenessPage() {
                   )}
                 </CardContent>
               </Card>
-            ))}
+))}
           </div>
         )}
       </div>
-
-      <Footer />
     </div>
   )
 }
