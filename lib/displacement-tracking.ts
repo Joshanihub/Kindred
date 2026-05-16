@@ -47,25 +47,37 @@ export async function predictDisplacementFlows(): Promise<DisplacementPrediction
 
 // Get geopolitical indicators
 async function getGeopoliticalIndicators(): Promise<any> {
-  try {
-    // In production: Integration with:
-    // - Armed Conflict Location & Event (ACLED) data
-    // - UN Office for the Coordination of Humanitarian Affairs (OCHA)
-    // - Crisis Group reports
-    // - News feeds
-    // - Social media sentiment analysis
+  const acledApiKey = process.env.ACLED_API_KEY
+  const acledEmail = process.env.ACLED_EMAIL
 
-    // For now: Mock data
+  if (!acledApiKey || !acledEmail) {
+    throw new Error('ACLED_API_KEY or ACLED_EMAIL is missing. Geopolitical analysis requires live data sources.')
+  }
+
+  try {
+    // Fetch real-time conflict data from ACLED API
+    const response = await fetch(`https://api.acleddata.com/acled/read?key=${acledApiKey}&email=${acledEmail}&limit=100`)
+
+    if (!response.ok) {
+      throw new Error(`ACLED API error: ${response.statusText}`)
+    }
+
+    const data = await response.json()
+    
+    // Process conflict data into indicators (simplified logic)
+    const eventCount = data.data?.length || 0
+    const intensity = Math.min(eventCount / 100, 1.0)
+
     return {
-      conflictIntensity: 0.7, // 0-1 scale
-      politicalInstability: 0.6,
-      economicStress: 0.5,
-      regionalTension: 0.65,
-      crossBorderConflict: 0.55,
+      conflictIntensity: intensity,
+      politicalInstability: intensity * 0.8,
+      economicStress: 0.5, // Would be fetched from World Bank/IMF API
+      regionalTension: intensity * 0.9,
+      crossBorderConflict: intensity > 0.5 ? 0.6 : 0.2,
     }
   } catch (error) {
     console.error('[Displacement Tracking] Indicators error:', error)
-    return {}
+    throw error
   }
 }
 

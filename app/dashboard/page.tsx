@@ -2,30 +2,91 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Heart, BarChart3, Users, LogOut } from 'lucide-react'
+import { Heart, BarChart3, Users, LogOut, Loader2, Calendar } from 'lucide-react'
 import { getCurrentUser, signOut } from '@/lib/auth'
 import { User } from '@/lib/types'
+import { supabase } from '@/lib/supabase'
 
 export default function DashboardPage() {
   const router = useRouter()
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
+  const [stats, setStats] = useState({
+    totalDonated: 0,
+    volunteerCount: 0,
+    communityCount: 0,
+  })
+  const [recentActivity, setRecentActivity] = useState<any[]>([])
 
   useEffect(() => {
-    async function loadUser() {
-      const currentUser = await getCurrentUser()
-      if (!currentUser) {
-        router.push('/auth/sign-in')
-        return
+    async function loadData() {
+      try {
+        const currentUser = await getCurrentUser()
+        if (!currentUser) {
+          router.push('/auth/sign-in')
+          return
+        }
+        setUser(currentUser)
+
+        // Load stats
+        const { data: donations } = await supabase
+          .from('donations')
+          .select('amount')
+          .eq('user_id', currentUser.id)
+          .eq('status', 'succeeded')
+
+        const totalDonated = donations?.reduce((sum, d) => sum + d.amount, 0) || 0
+
+        const { count: volunteerCount } = await supabase
+          .from('volunteer_registrations')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', currentUser.id)
+
+        const { count: communityCount } = await supabase
+          .from('community_memberships')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', currentUser.id)
+
+        setStats({
+          totalDonated: totalDonated / 100, // Cents to dollars
+          volunteerCount: volunteerCount || 0,
+          communityCount: communityCount || 0,
+        })
+
+        // Load recent activity (mix of donations and checkins for demo)
+        const { data: recentDonations } = await supabase
+          .from('donations')
+          .select('*, campaign:campaigns(title)')
+          .eq('user_id', currentUser.id)
+          .order('created_at', { ascending: false })
+          .limit(3)
+
+        const { data: recentCheckins } = await supabase
+          .from('safety_checkins')
+          .select('*')
+          .eq('user_id', currentUser.id)
+          .order('created_at', { ascending: false })
+          .limit(3)
+
+        const activity = [
+          ...(recentDonations || []).map(d => ({ ...d, type: 'donation' })),
+          ...(recentCheckins || []).map(c => ({ ...c, type: 'checkin' })),
+        ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+
+        setRecentActivity(activity.slice(0, 5))
+
+      } catch (error) {
+        console.error('Failed to load dashboard data:', error)
+      } finally {
+        setLoading(false)
       }
-      setUser(currentUser)
-      setLoading(false)
     }
 
-    loadUser()
+    loadData()
   }, [router])
 
   async function handleSignOut() {
@@ -33,11 +94,12 @@ export default function DashboardPage() {
     router.push('/')
   }
 
-if (loading) {
+  if (loading) {
     return (
       <div className="min-h-screen flex flex-col bg-background">
-        <div className="flex-1 container mx-auto px-4 py-12 flex items-center justify-center">
-          <p className="text-muted-foreground">Loading...</p>
+        <div className="flex-1 container mx-auto px-4 py-12 flex flex-col items-center justify-center space-y-4">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <p className="text-muted-foreground">Loading your dashboard...</p>
         </div>
       </div>
     )
@@ -47,58 +109,68 @@ if (loading) {
     return null
   }
 
-return (
+  return (
     <div className="min-h-screen flex flex-col bg-background">
       <div className="flex-1 container mx-auto px-4 py-12">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-8 gap-4">
           <div>
             <h1 className="text-3xl font-bold text-foreground">
-              Welcome, {user.display_name || user.email}
+              Welcome back, {user.display_name || user.email?.split('@')[0]}
             </h1>
-            <p className="text-muted-foreground mt-1">Your ACCORD dashboard</p>
+            <p className="text-muted-foreground mt-1">Here is what is happening with your impact.</p>
           </div>
-          <Button variant="outline" onClick={handleSignOut}>
-            <LogOut className="w-4 h-4 mr-2" />
-            Sign Out
-          </Button>
+          <div className="flex items-center gap-2">
+            {user.role === 'admin' && (
+              <Button variant="outline" asChild>
+                <Link href="/admin">Admin Panel</Link>
+              </Button>
+            )}
+            <Button variant="ghost" onClick={handleSignOut} className="text-destructive hover:text-destructive hover:bg-destructive/10">
+              <LogOut className="w-4 h-4 mr-2" />
+              Sign Out
+            </Button>
+          </div>
         </div>
 
         {/* Quick Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <Card>
+          <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                Total Donations
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
+                Total Donated
+                <Heart className="w-4 h-4 text-primary" />
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-foreground">$0</div>
-              <p className="text-xs text-muted-foreground mt-1">No donations yet</p>
+              <div className="text-3xl font-bold text-foreground">${stats.totalDonated.toLocaleString()}</div>
+              <p className="text-xs text-muted-foreground mt-1">Verified contributions</p>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                Volunteer Hours
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
+                Volunteer Activities
+                <Calendar className="w-4 h-4 text-secondary" />
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-foreground">0</div>
-              <p className="text-xs text-muted-foreground mt-1">No hours logged</p>
+              <div className="text-3xl font-bold text-foreground">{stats.volunteerCount}</div>
+              <p className="text-xs text-muted-foreground mt-1">Registrations & hours</p>
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                Community Membership
+              <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
+                Communities Joined
+                <Users className="h-4 w-4 text-accent" />
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-foreground">0</div>
-              <p className="text-xs text-muted-foreground mt-1">Join a group</p>
+              <div className="text-3xl font-bold text-foreground">{stats.communityCount}</div>
+              <p className="text-xs text-muted-foreground mt-1">Active safe spaces</p>
             </CardContent>
           </Card>
         </div>
@@ -106,88 +178,109 @@ return (
         {/* Main Content */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-6">
-            {/* Quick Actions */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Quick Actions</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <Button className="w-full justify-start" variant="outline">
-                  <Heart className="w-4 h-4 mr-2" />
-                  Make a Donation
-                </Button>
-                <Button className="w-full justify-start" variant="outline">
-                  <Users className="w-4 h-4 mr-2" />
-                  Find a Volunteer Opportunity
-                </Button>
-                <Button className="w-full justify-start" variant="outline">
-                  <Users className="w-4 h-4 mr-2" />
-                  Join a Community
-                </Button>
-              </CardContent>
-            </Card>
-
             {/* Recent Activity */}
             <Card>
               <CardHeader>
                 <CardTitle>Recent Activity</CardTitle>
-                <CardDescription>Your recent actions on ACCORD</CardDescription>
+                <CardDescription>Your latest actions on the platform</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="text-center py-8">
-                  <p className="text-muted-foreground">No activity yet. Get started!</p>
-                </div>
+                {recentActivity.length === 0 ? (
+                  <div className="text-center py-12 border-2 border-dashed rounded-lg">
+                    <p className="text-muted-foreground">No recent activity found.</p>
+                    <Button variant="link" asChild>
+                      <Link href="/campaigns">Browse campaigns to get started</Link>
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {recentActivity.map((item, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-full ${item.type === 'donation' ? 'bg-primary/10 text-primary' : 'bg-secondary/10 text-secondary'}`}>
+                            {item.type === 'donation' ? <Heart className="w-4 h-4" /> : <BarChart3 className="w-4 h-4" />}
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium">
+                              {item.type === 'donation' 
+                                ? `Donated $${(item.amount / 100).toLocaleString()} to ${item.campaign?.title}`
+                                : `Safety Check-in: ${item.status}`
+                              }
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(item.created_at).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="capitalize">
+                          {item.status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
+
+            {/* Quick Actions */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Button className="h-24 flex-col gap-2 bg-primary/5 border-primary/20 text-foreground hover:bg-primary/10" variant="outline" asChild>
+                <Link href="/campaigns">
+                  <Heart className="w-6 h-6 text-primary" />
+                  <span>Donate to Campaign</span>
+                </Link>
+              </Button>
+              <Button className="h-24 flex-col gap-2 bg-secondary/5 border-secondary/20 text-foreground hover:bg-secondary/10" variant="outline" asChild>
+                <Link href="/volunteer">
+                  <Calendar className="w-6 h-6 text-secondary" />
+                  <span>Volunteer Locally</span>
+                </Link>
+              </Button>
+            </div>
           </div>
 
           {/* Sidebar */}
           <div className="space-y-6">
-            {/* Profile */}
+            {/* Profile Info */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Profile</CardTitle>
+                <CardTitle className="text-lg">Your Profile</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div>
-                  <p className="text-xs text-muted-foreground mb-1">Email</p>
-                  <p className="text-sm font-medium text-foreground">{user.email}</p>
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs text-muted-foreground uppercase font-semibold">Account Email</span>
+                  <span className="text-sm font-medium">{user.email}</span>
                 </div>
-                <div>
-                  <p className="text-xs text-muted-foreground mb-1">Role</p>
-                  <Badge variant="outline" className="capitalize">{user.role}</Badge>
-                </div>
-                {user.bio && (
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Bio</p>
-                    <p className="text-sm text-foreground">{user.bio}</p>
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs text-muted-foreground uppercase font-semibold">User Role</span>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="secondary" className="capitalize">{user.role}</Badge>
+                    {user.role === 'admin' && <Badge variant="default" className="bg-red-500">System Admin</Badge>}
                   </div>
-                )}
-                <Button variant="outline" className="w-full" size="sm">
-                  Edit Profile
+                </div>
+                <Button variant="outline" className="w-full mt-2" size="sm">
+                  Update Settings
                 </Button>
               </CardContent>
             </Card>
 
-            {/* Help */}
-            <Card>
+            {/* Support */}
+            <Card className="bg-accent/5 border-accent/20">
               <CardHeader>
-                <CardTitle className="text-lg">Help</CardTitle>
+                <CardTitle className="text-lg">Need Support?</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2">
-                <Button variant="ghost" className="w-full justify-start text-sm">
-                  Documentation
+              <CardContent className="space-y-3">
+                <p className="text-xs text-muted-foreground">Our team is here to help you with any platform issues.</p>
+                <Button variant="outline" className="w-full justify-start text-xs h-9">
+                  Knowledge Base
                 </Button>
-                <Button variant="ghost" className="w-full justify-start text-sm">
-                  Contact Support
-                </Button>
-                <Button variant="ghost" className="w-full justify-start text-sm">
-                  Report an Issue
+                <Button variant="outline" className="w-full justify-start text-xs h-9">
+                  Open Support Ticket
                 </Button>
               </CardContent>
             </Card>
           </div>
-</div>
+        </div>
       </div>
     </div>
   )

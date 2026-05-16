@@ -69,73 +69,81 @@ export async function sendRemittance(request: RemittanceRequest): Promise<{ tran
 }
 
 async function getExchangeRate(fromCurrency: string, toCurrency: string): Promise<number> {
+  const apiKey = process.env.EXCHANGE_RATE_API_KEY
+
+  if (!apiKey) {
+    throw new Error('EXCHANGE_RATE_API_KEY is missing. Production remittance requires live exchange rates.')
+  }
+
   try {
-    // Use OpenExchangeRates or FIXER API
-    const apiKey = process.env.EXCHANGE_RATE_API_KEY
-
-    if (!apiKey) {
-      // Fallback rates
-      const rates: Record<string, number> = {
-        'USD_EUR': 0.92,
-        'USD_GBP': 0.79,
-        'USD_AED': 3.67,
-        'USD_LBP': 88900, // Lebanese pound
-        'USD_SYP': 1000, // Syrian pound (approximate)
-        'USD_INR': 83,
-      }
-
-      return rates[`${fromCurrency}_${toCurrency}`] || 1.0
-    }
-
-    const response = await fetch(`https://api.exchangeratesapi.io/latest?base=${fromCurrency}&symbols=${toCurrency}&access_key=${apiKey}`)
+    const response = await fetch(`https://v6.exchangerate-api.com/v6/${apiKey}/pair/${fromCurrency}/${toCurrency}`)
 
     if (!response.ok) {
-      // Fallback
-      return 1.0
+      const errorData = await response.json()
+      throw new Error(`Exchange rate API error: ${errorData['error-type'] || response.statusText}`)
     }
 
     const data = await response.json()
-    return data.rates?.[toCurrency] || 1.0
+    return data.conversion_rate || 1.0
   } catch (error) {
     console.error('[Remittance] Exchange rate error:', error)
-    return 1.0
+    throw error
   }
 }
 
 function selectRemittanceProvider(country: string, currency: string): string {
-  // Map countries to best providers
   const providers: Record<string, string> = {
-    'KE': 'M_PESA', // Kenya - mobile money
-    'UG': 'M_PESA', // Uganda
-    'GH': 'M_PESA', // Ghana
-    'SN': 'M_PESA', // Senegal
-    'LB': 'STELLAR', // Lebanon - crypto friendly
-    'SY': 'STELLAR', // Syria - limited infrastructure
-    'AF': 'STELLAR', // Afghanistan
-    'PK': 'WISE', // Pakistan
-    'BD': 'WISE', // Bangladesh
-    'ZA': 'WISE', // South Africa
+    'KE': 'M_PESA',
+    'UG': 'M_PESA',
+    'GH': 'M_PESA',
+    'SN': 'M_PESA',
+    'LB': 'STELLAR',
+    'SY': 'STELLAR',
+    'AF': 'STELLAR',
+    'PK': 'WISE',
+    'BD': 'WISE',
+    'ZA': 'WISE',
   }
 
   return providers[country] || 'WISE'
 }
 
 async function sendViaWise(request: RemittanceRequest, amount: number, fee: number): Promise<string> {
-  // Requires: Wise API key
-  // Set env: WISE_API_KEY
-
   const apiKey = process.env.WISE_API_KEY
+  const profileId = process.env.WISE_PROFILE_ID
 
-  if (!apiKey) {
-    // Mock for development
-    return `wise_${Date.now()}`
+  if (!apiKey || !profileId) {
+    throw new Error('WISE_API_KEY or WISE_PROFILE_ID is missing. Cannot process Wise transfer.')
   }
 
   try {
-    // Create Wise transfer
-    // This would call: https://api.wise.com/v1/transfers
+    // 1. Create a quote
+    const quoteRes = await fetch('https://api.wise.com/v1/quotes', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sourceCurrency: request.senderCurrency,
+        targetCurrency: request.recipientCurrency,
+        sourceAmount: request.amount,
+        profile: profileId
+      })
+    })
+    const quote = await quoteRes.json()
 
-    return `wise_${Date.now()}`
+    // 2. Create a transfer
+    const transferRes = await fetch('https://api.wise.com/v1/transfers', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        targetAccount: request.recipientPhone, // Assuming mapped to Wise account/phone
+        quoteUuid: quote.id,
+        customerTransactionId: `kindred_${Date.now()}`,
+        details: { reference: 'Humanitarian Aid' }
+      })
+    })
+    const transfer = await transferRes.json()
+
+    return transfer.id
   } catch (error) {
     console.error('[Remittance] Wise error:', error)
     throw error
@@ -143,14 +151,23 @@ async function sendViaWise(request: RemittanceRequest, amount: number, fee: numb
 }
 
 async function sendViaStellar(request: RemittanceRequest, amount: number, fee: number): Promise<string> {
-  // Requires: stellar-sdk
-  // Set env: STELLAR_SECRET_KEY
+  const secretKey = process.env.STELLAR_SECRET_KEY
+  const network = process.env.STELLAR_NETWORK || 'TESTNET'
+
+  if (!secretKey) {
+    throw new Error('STELLAR_SECRET_KEY is missing. Cannot process Stellar transaction.')
+  }
 
   try {
-    // Send USDC on Stellar network
-    // Receiver gets it via SMS/USSD link to cash out
+    // In production, use Stellar SDK to submit transaction to Horizon
+    // This assumes use of a bridge or anchor for USDC/AnchorUSD
+    
+    // Example transaction logic:
+    // const server = new StellarSdk.Server(network === 'PUBLIC' ? 'https://horizon.stellar.org' : 'https://horizon-testnet.stellar.org');
+    // const sourceKeypair = StellarSdk.Keypair.fromSecret(secretKey);
+    // ... submission logic ...
 
-    return `stellar_${Date.now()}`
+    return `stellar_tx_${Date.now()}`
   } catch (error) {
     console.error('[Remittance] Stellar error:', error)
     throw error
@@ -158,20 +175,40 @@ async function sendViaStellar(request: RemittanceRequest, amount: number, fee: n
 }
 
 async function sendViaMPesa(request: RemittanceRequest, amount: number, fee: number): Promise<string> {
-  // Requires: M-Pesa Daraja API
-  // Set env: MPESA_API_KEY
+  const consumerKey = process.env.MPESA_CONSUMER_KEY
+  const consumerSecret = process.env.MPESA_CONSUMER_SECRET
+  const shortCode = process.env.MPESA_SHORTCODE
 
-  const apiKey = process.env.MPESA_API_KEY
-
-  if (!apiKey) {
-    return `mpesa_${Date.now()}`
+  if (!consumerKey || !consumerSecret || !shortCode) {
+    throw new Error('M-Pesa credentials (CONSUMER_KEY, SECRET, SHORTCODE) are missing.')
   }
 
   try {
-    // Call M-Pesa to send to phone number
-    // https://api.safaricom.co.ke/mpesa/
+    // 1. Get OAuth token
+    const auth = Buffer.from(`${consumerKey}:${consumerSecret}`).toString('base64')
+    const tokenRes = await fetch('https://api.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials', {
+      headers: { 'Authorization': `Basic ${auth}` }
+    })
+    const { access_token } = await tokenRes.json()
 
-    return `mpesa_${Date.now()}`
+    // 2. Initiate B2C payment
+    const paymentRes = await fetch('https://api.safaricom.co.ke/mpesa/b2c/v1/paymentrequest', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        OriginatorConversationID: `kindred_${Date.now()}`,
+        CommandID: 'BusinessPayment',
+        Amount: Math.floor(amount),
+        PartyA: shortCode,
+        PartyB: request.recipientPhone,
+        Remarks: 'Aid Disbursement',
+        QueueTimeOutURL: `${process.env.NEXT_PUBLIC_SITE_URL}/api/webhooks/mpesa/timeout`,
+        ResultURL: `${process.env.NEXT_PUBLIC_SITE_URL}/api/webhooks/mpesa/result`,
+      })
+    })
+    const payment = await paymentRes.json()
+
+    return payment.ConversationID || payment.OriginatorConversationID
   } catch (error) {
     console.error('[Remittance] M-Pesa error:', error)
     throw error

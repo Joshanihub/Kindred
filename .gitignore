@@ -87,3 +87,5 @@ Thumbs.db
 
 # Local project files
 nvn
+.agents/
+skills-lock.json

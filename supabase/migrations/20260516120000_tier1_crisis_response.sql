@@ -17,8 +17,13 @@ create table if not exists public.crisis_alerts (
   updated_at timestamptz not null default now()
 );
 
-alter table public.users
-  add column if not exists phone_number text unique;
+-- Only add phone_number column if users table exists
+do $$
+begin
+  if to_regclass('public.users') is not null then
+    alter table public.users add column if not exists phone_number text unique;
+  end if;
+end $$;
 
 create table if not exists public.user_crisis_subscriptions (
   id uuid primary key default gen_random_uuid(),
@@ -160,15 +165,16 @@ alter table public.missing_persons enable row level security;
 alter table public.family_connections enable row level security;
 alter table public.safety_checkins enable row level security;
 
+-- Function to check if user is moderator (checks auth.users metadata - works on fresh db)
 create or replace function public.is_moderator()
 returns boolean
 language sql
 stable
 as $$
   select exists (
-    select 1 from public.users
+    select 1 from auth.users
     where id = auth.uid()
-    and role in ('admin', 'moderator')
+    and raw_user_meta_data->>'role' in ('admin', 'moderator')
   );
 $$;
 
