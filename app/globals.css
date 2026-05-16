@@ -129,3 +129,18 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Low Bandwidth Mode */
+.low-bandwidth img:not(.essential) {
+  display: none !important;
+}
+
+.low-bandwidth .bg-image {
+  background-image: none !important;
+  background-color: var(--muted) !important;
+}
+
+.low-bandwidth * {
+  animation: none !important;
+  transition: none !important;
+}

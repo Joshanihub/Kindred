@@ -8,6 +8,7 @@ import { ErrorBoundary } from '@/components/error-boundary'
 import { SkipToMain } from '@/components/sr-announcer'
 import { Header } from '@/components/header'
 import { Footer } from '@/components/footer'
+import { ConnectivityProvider } from '@/hooks/use-connectivity'
 import './globals.css'
 
 export const viewport: Viewport = {
@@ -74,21 +75,23 @@ return (
       <body className="font-sans antialiased">
         <SkipToMain />
         <ErrorBoundary>
-          <div className="min-h-screen flex flex-col bg-background">
-            <Header />
-            <div className="flex-1">
-              <NextIntlClientProvider 
-                messages={messages} 
-                locale={locale}
-                timeZone={timeZone}
-              >
-                <main id="main-content">
-                  {children}
-                </main>
-              </NextIntlClientProvider>
+          <ConnectivityProvider>
+            <div className="min-h-screen flex flex-col bg-background">
+              <Header />
+              <div className="flex-1">
+                <NextIntlClientProvider 
+                  messages={messages} 
+                  locale={locale}
+                  timeZone={timeZone}
+                >
+                  <main id="main-content">
+                    {children}
+                  </main>
+                </NextIntlClientProvider>
+              </div>
+              <Footer />
             </div>
-            <Footer />
-          </div>
+          </ConnectivityProvider>
         </ErrorBoundary>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>

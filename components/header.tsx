@@ -2,8 +2,10 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Heart, Menu } from 'lucide-react'
+import { Heart, Menu, WifiOff, Wifi } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { LanguageSwitcher } from '@/components/language-switcher'
+import { useConnectivity } from '@/hooks/use-connectivity'
 import {
   Sheet,
   SheetContent,
@@ -38,6 +40,8 @@ export function Header() {
     return locale && locale !== 'en' ? `/${locale}${href}` : href
   }
 
+  const { lowBandwidth, setLowBandwidth } = useConnectivity()
+
   return (
     <header className="border-b border-border bg-background sticky top-0 z-50">
       <div className="container mx-auto px-4 py-4 flex items-center justify-between">
@@ -50,19 +54,29 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-4 text-sm">
+        <nav className="hidden md:flex items-center gap-4 text-sm overflow-x-auto no-scrollbar max-w-[40%]">
           {navItems.map(([label, href]) => (
-            <Link key={href} href={featureHref(href)} className="text-foreground hover:text-primary transition-colors">
+            <Link key={href} href={featureHref(href)} className="text-foreground hover:text-primary transition-colors whitespace-nowrap">
               {label}
             </Link>
           ))}
         </nav>
 
         <div className="flex items-center gap-3">
-          <Button variant="outline" asChild className="hidden sm:inline-flex">
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            onClick={() => setLowBandwidth(!lowBandwidth)}
+            className={lowBandwidth ? "text-amber-600 bg-amber-50" : "text-muted-foreground"}
+            title={lowBandwidth ? "Disable Low-Bandwidth Mode" : "Enable Low-Bandwidth Mode"}
+          >
+            {lowBandwidth ? <WifiOff className="h-4 w-4" /> : <Wifi className="h-4 w-4" />}
+          </Button>
+          <LanguageSwitcher />
+          <Button variant="outline" asChild className="hidden lg:inline-flex">
             <Link href="/auth/sign-in">Sign In</Link>
           </Button>
-          <Button asChild className="hidden sm:flex">
+          <Button asChild className="hidden lg:flex">
             <Link href="/auth/sign-up">Get Started</Link>
           </Button>
           <Sheet>

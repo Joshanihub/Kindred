@@ -1,24 +1,37 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
+import createMiddleware from 'next-intl/middleware'
+import { locales, defaultLocale } from './i18n'
 
 /**
- * Combined middleware for security headers and Supabase session management
+ * Locale middleware from next-intl
+ */
+const intlMiddleware = createMiddleware({
+  locales,
+  defaultLocale,
+  localePrefix: 'as-needed' // Only show locale in URL if not default or if explicitly requested
+})
+
+/**
+ * Combined middleware for security headers, internationalization, and Supabase session management
  */
 export async function middleware(request: NextRequest) {
-  // 1. Update Supabase session
-  let response = await updateSession(request)
+  // 1. Handle Locale Redirection and Response Generation
+  // This must happen first as it handles the URL routing
+  const response = intlMiddleware(request)
 
-  // 2. Add security headers
-  const requestHeaders = new Headers(request.headers)
+  // 2. Update Supabase session
+  // We pass the response from intlMiddleware so it can persist cookies
+  const finalResponse = await updateSession(request, response)
+
+  // 3. Add security headers
   const nonce = Buffer.from(Math.random().toString()).toString('base64').slice(0, 16)
-  requestHeaders.set('X-Nonce', nonce)
-
-  // Security Headers
-  response.headers.set('X-Frame-Options', 'SAMEORIGIN')
-  response.headers.set('X-Content-Type-Options', 'nosniff')
-  response.headers.set('X-XSS-Protection', '1; mode=block')
-  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  
+  finalResponse.headers.set('X-Frame-Options', 'SAMEORIGIN')
+  finalResponse.headers.set('X-Content-Type-Options', 'nosniff')
+  finalResponse.headers.set('X-XSS-Protection', '1; mode=block')
+  finalResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
 
   // Content Security Policy
   const cspHeader = `
@@ -35,31 +48,31 @@ export async function middleware(request: NextRequest) {
     upgrade-insecure-requests;
   `.replace(/\n/g, ' ').replace(/  +/g, ' ')
 
-  response.headers.set('Content-Security-Policy', cspHeader)
+  finalResponse.headers.set('Content-Security-Policy', cspHeader)
+  finalResponse.headers.set('X-Nonce', nonce)
 
   // Permissions Policy
-  response.headers.set('Permissions-Policy', 
+  finalResponse.headers.set('Permissions-Policy', 
     'geolocation=(self), microphone=(self), camera=(self), payment=(self)'
   )
 
   // HSTS - force HTTPS for 1 year
   if (process.env.NODE_ENV === 'production') {
-    response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload')
+    finalResponse.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload')
   }
 
-  return response
+  return finalResponse
 }
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public folder
-     */
-    '/((?!_next/static|_next/image|favicon.ico|public).*)',
+    // Enable a redirect to a matching locale at the root
+    '/',
+
+    // Set a cookie to remember the last locale for automatic redirects
+    '/((?!_next|api|favicon.ico|public).*)',
+
+    // Match all paths except static assets and API routes
+    '/((?!_next/static|_next/image|favicon.ico|public|api).*)'
   ],
 }
