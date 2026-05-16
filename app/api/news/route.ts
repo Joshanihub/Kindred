@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSupabase } from '@/lib/supabase'
 import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
-<<<<<<< HEAD
-=======
 import { errorLogger } from '@/lib/error-logger'
->>>>>>> agents/industrial-felidae
 import { z } from 'zod'
 
 const supabase = getServerSupabase()

@@ -1,196 +1,168 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { useTranslations } from 'next-intl'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
-import { Heart, Search, TrendingUp } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Heart, Search, Filter, Loader2, Users, Target, Calendar } from 'lucide-react'
+import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
-import { Campaign, Cause } from '@/lib/types'
+
+interface Campaign {
+  id: string
+  title: string
+  description: string
+  goal_amount: number
+  raised_amount: number
+  status: string
+  category: string
+  image_url?: string
+  organization?: {
+    name: string
+  }
+  end_date: string
+  created_at: string
+}
 
 export default function CampaignsPage() {
-  const [campaigns, setCampaigns] = useState<(Campaign & { cause?: Cause })[]>([])
-  const [causes, setCauses] = useState<Cause[]>([])
-  const [selectedCause, setSelectedCause] = useState<string>('')
-  const [searchTerm, setSearchTerm] = useState('')
+  const t = useTranslations('campaigns')
+  const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
 
   useEffect(() => {
-    async function loadCampaigns() {
+    async function fetchCampaigns() {
       try {
-        // Load causes
-        const { data: causesData } = await supabase
-          .from('causes')
-          .select('*')
-          .eq('active', true)
-
-        if (causesData) {
-          setCauses(causesData)
-        }
-
-        // Load campaigns
-        let query = supabase
+        setLoading(true)
+        const { data, error } = await supabase
           .from('campaigns')
-          .select('*, cause:causes(*)')
-          .eq('status', 'active')
-          .order('featured', { ascending: false })
+          .select('*, organization:organizations(name)')
+          .neq('status', 'archived')
           .order('created_at', { ascending: false })
 
-        if (selectedCause) {
-          query = query.eq('cause_id', selectedCause)
-        }
-
-        const { data: campaignsData } = await query
-
-        if (campaignsData) {
-          setCampaigns(campaignsData)
-        }
-      } catch (error) {
-        console.error('Failed to load campaigns:', error)
+        if (error) throw error
+        setCampaigns(data || [])
+      } catch (err) {
+        console.error('Failed to fetch campaigns:', err)
       } finally {
         setLoading(false)
       }
     }
+    fetchCampaigns()
+  }, [])
 
-    loadCampaigns()
-  }, [selectedCause])
-
-  const filteredCampaigns = campaigns.filter(c =>
-    c.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.description?.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredCampaigns = campaigns.filter(c => 
+    c.title?.toLowerCase().includes(search.toLowerCase()) || 
+    c.description?.toLowerCase().includes(search.toLowerCase())
   )
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-
-      {/* Hero */}
-      <section className="bg-gradient-to-r from-primary/10 to-secondary/10 border-b border-border py-12">
-        <div className="container mx-auto px-4">
-          <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-3">
-            Support the Causes That Matter
-          </h1>
-          <p className="text-lg text-muted-foreground max-w-2xl">
-            Every donation goes directly to verified campaigns. Track your impact in real time.
-          </p>
-        </div>
-      </section>
-
-      <div className="flex-1 container mx-auto px-4 py-12">
-        {/* Filters */}
-        <div className="space-y-6 mb-12">
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
-            <Input
-              placeholder="Search campaigns..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto px-4 py-12">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+          <div className="space-y-2">
+            <h1 className="text-4xl font-bold text-foreground flex items-center gap-3">
+              <Heart className="w-8 h-8 text-primary" />
+              Active Campaigns
+            </h1>
+            <p className="text-muted-foreground">Support verified humanitarian efforts across the globe.</p>
           </div>
-
-          {/* Cause Filter */}
-          <div className="space-y-3">
-            <h3 className="font-semibold text-foreground">Filter by Cause</h3>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant={selectedCause === '' ? 'default' : 'outline'}
-                onClick={() => setSelectedCause('')}
-                size="sm"
-              >
-                All Causes
-              </Button>
-              {causes.map(cause => (
-                <Button
-                  key={cause.id}
-                  variant={selectedCause === cause.id ? 'default' : 'outline'}
-                  onClick={() => setSelectedCause(cause.id)}
-                  size="sm"
-                >
-                  {cause.name}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Campaigns Grid */}
-        {loading ? (
-          <div className="text-center py-12">
-            <p className="text-muted-foreground">Loading campaigns...</p>
-          </div>
-        ) : filteredCampaigns.length === 0 ? (
-          <div className="text-center py-12">
-            <p className="text-muted-foreground mb-4">No campaigns found matching your filters.</p>
-            <Button variant="outline" onClick={() => { setSearchTerm(''); setSelectedCause(''); }}>
-              Clear Filters
+          <div className="flex items-center gap-3">
+            <Button variant="outline" size="sm">
+              <Filter className="w-4 h-4 mr-2" />
+              Filter
+            </Button>
+            <Button size="sm">
+              <Target className="w-4 h-4 mr-2" />
+              Emergency Response
             </Button>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredCampaigns.map(campaign => {
-              const progress = campaign.goal_amount
-                ? Math.round((campaign.raised_amount / campaign.goal_amount) * 100)
-                : 0
+        </div>
 
+        {/* Search */}
+        <div className="relative mb-12 max-w-2xl">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+          <Input 
+            className="pl-10 h-12 text-lg bg-card border-border shadow-sm focus:ring-primary"
+            placeholder="Search campaigns by cause, country, or organization..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-32 space-y-4">
+            <Loader2 className="w-10 h-10 animate-spin text-primary" />
+            <p className="text-muted-foreground">Fetching active campaigns...</p>
+          </div>
+        ) : filteredCampaigns.length === 0 ? (
+          <div className="text-center py-32 border-2 border-dashed rounded-2xl">
+            <Heart className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+            <h3 className="text-xl font-bold">No active campaigns</h3>
+            <p className="text-muted-foreground mt-2">All current crises are fully funded or under review. Check back soon.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {filteredCampaigns.map((campaign) => {
+              const progress = Math.min(100, (campaign.raised_amount / campaign.goal_amount) * 100)
+              
               return (
-                <Link key={campaign.id} href={`/campaigns/${campaign.slug}`}>
-                  <Card className="h-full hover:border-primary transition-colors cursor-pointer">
-                    {campaign.image_url && (
-                      <div className="w-full h-48 bg-muted overflow-hidden rounded-t-lg">
-                        <img
-                          src={campaign.image_url}
-                          alt={campaign.title}
-                          className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                        />
+                <Card key={campaign.id} className="hover:shadow-lg transition-all overflow-hidden flex flex-col group">
+                  <div className="aspect-video bg-muted relative overflow-hidden">
+                    {campaign.image_url ? (
+                      <img 
+                        src={campaign.image_url} 
+                        alt={campaign.title} 
+                        className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                        <Heart className="w-12 h-12 opacity-20" />
                       </div>
                     )}
-                    <CardHeader>
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <Badge variant="outline">
-                          {campaign.cause?.name || 'General'}
-                        </Badge>
-                        {campaign.featured && (
-                          <Badge className="bg-secondary text-secondary-foreground">
-                            <TrendingUp className="w-3 h-3 mr-1" />
-                            Featured
-                          </Badge>
-                        )}
+                    <Badge className="absolute top-4 right-4 bg-background/90 text-foreground backdrop-blur-sm border-none">
+                      {campaign.category}
+                    </Badge>
+                  </div>
+                  <CardHeader className="flex-grow">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
+                      <Users className="w-3 h-3" />
+                      {campaign.organization?.name || 'Verified Partner'}
+                    </div>
+                    <CardTitle className="line-clamp-2 leading-tight group-hover:text-primary transition-colors">
+                      {campaign.title}
+                    </CardTitle>
+                    <CardDescription className="line-clamp-3 mt-2">
+                      {campaign.description}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4 pt-0">
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-sm font-medium">
+                        <span>${(campaign.raised_amount / 100).toLocaleString()} raised</span>
+                        <span className="text-muted-foreground">of ${(campaign.goal_amount / 100).toLocaleString()}</span>
                       </div>
-                      <CardTitle className="line-clamp-2">{campaign.title}</CardTitle>
-                      <CardDescription className="line-clamp-2">
-                        {campaign.description}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      {campaign.goal_amount && (
-                        <div className="space-y-2">
-                          <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">Progress</span>
-                            <span className="font-semibold text-foreground">{progress}%</span>
-                          </div>
-                          <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-secondary transition-all"
-                              style={{ width: `${progress}%` }}
-                            />
-                          </div>
-                          <div className="flex justify-between text-xs text-muted-foreground">
-                            <span>${(campaign.raised_amount / 100).toLocaleString()}</span>
-                            <span>${(campaign.goal_amount / 100).toLocaleString()}</span>
-                          </div>
-                        </div>
-                      )}
-
-                      <Button className="w-full" size="sm">
-                        <Heart className="w-4 h-4 mr-2" />
-                        Donate Now
-                      </Button>
-                    </CardContent>
-                  </Card>
-</Link>
+                      <Progress value={progress} className="h-2" />
+                    </div>
+                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                      <div className="flex items-center gap-1">
+                        <Calendar className="w-3 h-3" />
+                        Ends: {new Date(campaign.end_date).toLocaleDateString()}
+                      </div>
+                    </div>
+                  </CardContent>
+                  <CardFooter className="border-t bg-muted/30 py-4 flex gap-3">
+                    <Button variant="outline" className="flex-1" asChild>
+                      <Link href={`/campaigns/${campaign.id}`}>Details</Link>
+                    </Button>
+                    <Button className="flex-1 shadow-md" asChild>
+                      <Link href={`/donate/${campaign.id}`}>Donate Now</Link>
+                    </Button>
+                  </CardFooter>
+                </Card>
               )
             })}
           </div>

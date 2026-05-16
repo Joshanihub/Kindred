@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSupabase, supabase } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
-<<<<<<< HEAD
-=======
 import { errorLogger } from '@/lib/error-logger'
->>>>>>> agents/industrial-felidae
 import Stripe from 'stripe'
 import { z } from 'zod'
 

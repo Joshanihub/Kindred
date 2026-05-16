@@ -1,323 +1,161 @@
 'use client'
 
+import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { 
-  AlertCircle, 
-  Heart, 
-  Users, 
-  Database, 
-  Lock,
-  Globe,
-  Zap,
-  Check,
-  BarChart3,
-  Layers
-} from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
+import { Shield, Zap, Globe, Users, Heart, ArrowRight, BarChart3, Lock, MessageSquare } from 'lucide-react'
 import Link from 'next/link'
 
 export default function PlatformPage() {
+  const t = useTranslations('platform')
+
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      {/* Hero */}
-      <section className="bg-gradient-to-r from-primary/10 via-secondary/10 to-accent/10 border-b border-border py-16">
+    <div className="min-h-screen bg-background">
+      {/* Hero Section */}
+      <section className="relative py-20 md:py-32 overflow-hidden border-b">
         <div className="container mx-auto px-4">
-          <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-3">
-            The ACCORD Platform
-          </h1>
-          <p className="text-lg text-muted-foreground max-w-2xl">
-            A comprehensive humanitarian response platform connecting verified information, actionable campaigns, and safe communities.
-          </p>
+          <div className="max-w-3xl space-y-6">
+            <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-foreground">
+              {t('hero_title') || 'The Operating System for Global Solidarity.'}
+            </h1>
+            <p className="text-xl text-muted-foreground leading-relaxed">
+              {t('hero_subtitle') || 'ACCORD is a high-integrity platform connecting awareness, action, and community in real-time. Built for impact, designed for safety.'}
+            </p>
+            <div className="flex flex-wrap gap-4 pt-4">
+              <Button size="lg" asChild>
+                <Link href="/auth/sign-up">Start Your Impact</Link>
+              </Button>
+              <Button size="lg" variant="outline" asChild>
+                <Link href="/awareness">Explore Awareness Hub</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+        <div className="absolute top-1/2 right-0 -translate-y-1/2 w-1/3 h-full bg-gradient-to-l from-primary/5 to-transparent hidden lg:block" />
+      </section>
+
+      {/* Core Technology */}
+      <section className="py-24 bg-muted/30">
+        <div className="container mx-auto px-4">
+          <div className="text-center max-w-2xl mx-auto mb-16 space-y-4">
+            <h2 className="text-3xl font-bold">Built on Trust & Transparency</h2>
+            <p className="text-muted-foreground">Our architecture ensures every action is verified and every contribution is tracked.</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <Card className="bg-background border-none shadow-sm">
+              <CardContent className="pt-6 space-y-4">
+                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <BarChart3 className="w-6 h-6 text-primary" />
+                </div>
+                <h3 className="text-xl font-bold">Verifiable Impact</h3>
+                <p className="text-sm text-muted-foreground">Every donation is logged on a private ledger and verified against real-world fulfillment data. No more wondering where your money went.</p>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-background border-none shadow-sm">
+              <CardContent className="pt-6 space-y-4">
+                <div className="w-12 h-12 rounded-lg bg-secondary/10 flex items-center justify-center">
+                  <Lock className="w-6 h-6 text-secondary" />
+                </div>
+                <h3 className="text-xl font-bold">Privacy First</h3>
+                <p className="text-sm text-muted-foreground">Advanced encryption and anonymous community identities protect activists and aid workers in sensitive regions.</p>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-background border-none shadow-sm">
+              <CardContent className="pt-6 space-y-4">
+                <div className="w-12 h-12 rounded-lg bg-accent/10 flex items-center justify-center">
+                  <Zap className="w-6 h-6 text-accent" />
+                </div>
+                <h3 className="text-xl font-bold">Real-time Awareness</h3>
+                <p className="text-sm text-muted-foreground">Aggregated data from ACLED and local trusted sources provides the world's most accurate daily humanitarian feed.</p>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </section>
 
-      <div className="flex-1 container mx-auto px-4 py-16">
-        {/* Platform Overview */}
-        <section className="mb-20">
-          <h2 className="text-3xl font-bold text-foreground mb-8">How ACCORD Works</h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Awareness Module */}
-            <Card className="border-primary/20 hover:border-primary transition-colors">
-              <CardHeader>
-                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
-                  <AlertCircle className="w-6 h-6 text-primary" />
+      {/* The Ecosystem */}
+      <section className="py-24">
+        <div className="container mx-auto px-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+            <div className="space-y-8">
+              <h2 className="text-4xl font-bold tracking-tight">A Unified Ecosystem for Change.</h2>
+              <div className="space-y-6">
+                <div className="flex gap-4">
+                  <div className="shrink-0 w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                    <Globe className="w-5 h-5 text-primary" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold">Global Reach, Local Depth</h4>
+                    <p className="text-muted-foreground text-sm">We provide global crisis maps while supporting hyper-local grassroots organizing in over 60 languages.</p>
+                  </div>
                 </div>
-                <CardTitle>Daily Awareness</CardTitle>
-                <CardDescription>
-                  Real-time humanitarian intelligence
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  Curated updates from trusted humanitarian organizations, news agencies, and on-the-ground reporters. Our verification system ensures accuracy and prevents misinformation.
-                </p>
-                <ul className="space-y-2 text-sm">
-                  <li className="flex items-start gap-2">
-                    <Check className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
-                    <span>Verified sources only</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
-                    <span>Real-time impact metrics</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
-                    <span>Theme-based filtering</span>
-                  </li>
-                </ul>
-                <Button variant="outline" className="w-full" asChild>
-                  <Link href="/awareness">Explore Updates</Link>
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Campaigns Module */}
-            <Card className="border-secondary/20 hover:border-secondary transition-colors">
-              <CardHeader>
-                <div className="w-12 h-12 rounded-lg bg-secondary/10 flex items-center justify-center mb-4">
-                  <Heart className="w-6 h-6 text-secondary" />
+                <div className="flex gap-4">
+                  <div className="shrink-0 w-10 h-10 rounded-full bg-secondary/10 flex items-center justify-center">
+                    <Heart className="w-5 h-5 text-secondary" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold">Verified Contributions</h4>
+                    <p className="text-muted-foreground text-sm">Donations, volunteer hours, and skills are all verified by ACCORD staff or trusted partner organizations.</p>
+                  </div>
                 </div>
-                <CardTitle>Action Campaigns</CardTitle>
-                <CardDescription>
-                  Support causes that matter
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  Verified fundraising and volunteer campaigns. Every donation is tracked from source to impact. Campaigns are vettted for legitimacy and aligned with humanitarian principles.
-                </p>
-                <ul className="space-y-2 text-sm">
-                  <li className="flex items-start gap-2">
-                    <Check className="w-4 h-4 text-secondary flex-shrink-0 mt-0.5" />
-                    <span>Transparent fund tracking</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="w-4 h-4 text-secondary flex-shrink-0 mt-0.5" />
-                    <span>Secure donations</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="w-4 h-4 text-secondary flex-shrink-0 mt-0.5" />
-                    <span>Progress tracking</span>
-                  </li>
-                </ul>
-                <Button variant="outline" className="w-full" asChild>
-                  <Link href="/campaigns">Browse Campaigns</Link>
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Community Module */}
-            <Card className="border-accent/20 hover:border-accent transition-colors">
-              <CardHeader>
-                <div className="w-12 h-12 rounded-lg bg-accent/10 flex items-center justify-center mb-4">
-                  <Users className="w-6 h-6 text-accent" />
-                </div>
-                <CardTitle>Safe Communities</CardTitle>
-                <CardDescription>
-                  Organize locally, safely
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  Moderated community spaces for local organizing. Anonymous posting available. Multilingual support ensures global accessibility and cultural sensitivity.
-                </p>
-                <ul className="space-y-2 text-sm">
-                  <li className="flex items-start gap-2">
-                    <Check className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
-                    <span>Anonymous participation</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
-                    <span>AI-assisted moderation</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check className="w-4 h-4 text-accent flex-shrink-0 mt-0.5" />
-                    <span>Multilingual support</span>
-                  </li>
-                </ul>
-                <Button variant="outline" className="w-full" asChild>
-                  <Link href="/community">Join Communities</Link>
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-        </section>
-
-        {/* Technical Architecture */}
-        <section className="mb-20">
-          <h2 className="text-3xl font-bold text-foreground mb-8">Technical Foundation</h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2 mb-4">
-                  <Database className="w-5 h-5 text-primary" />
-                  <CardTitle className="text-lg">Data Architecture</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm text-muted-foreground">
-                <p>
-                  ACCORD uses a secure, scalable database architecture built on PostgreSQL with Supabase for real-time capabilities.
-                </p>
-                <ul className="space-y-2">
-                  <li>• Encrypted storage for sensitive user data</li>
-                  <li>• Real-time sync for community updates</li>
-                  <li>• Row-level security for privacy</li>
-                  <li>• Audit logs for compliance</li>
-                </ul>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2 mb-4">
-                  <Lock className="w-5 h-5 text-secondary" />
-                  <CardTitle className="text-lg">Security & Privacy</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm text-muted-foreground">
-                <p>
-                  Security-first design protects user data and ensures safe community participation.
-                </p>
-                <ul className="space-y-2">
-                  <li>• End-to-end encryption for sensitive content</li>
-                  <li>• Anonymous posting with IP masking</li>
-                  <li>• OAuth for secure authentication</li>
-                  <li>• GDPR-compliant data handling</li>
-                </ul>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2 mb-4">
-                  <BarChart3 className="w-5 h-5 text-accent" />
-                  <CardTitle className="text-lg">Impact Analytics</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm text-muted-foreground">
-                <p>
-                  Track and verify the real-world impact of campaigns and volunteer efforts.
-                </p>
-                <ul className="space-y-2">
-                  <li>• Donation tracking and verification</li>
-                  <li>• Volunteer hour metrics</li>
-                  <li>• Campaign progress visualization</li>
-                  <li>• Impact reporting dashboards</li>
-                </ul>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2 mb-4">
-                  <Zap className="w-5 h-5 text-primary" />
-                  <CardTitle className="text-lg">Performance</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm text-muted-foreground">
-                <p>
-                  Built for speed and reliability at global scale.
-                </p>
-                <ul className="space-y-2">
-                  <li>• CDN delivery for instant loads</li>
-                  <li>• Optimized search and filtering</li>
-                  <li>• Real-time notifications</li>
-                  <li>• 99.9% uptime SLA</li>
-                </ul>
-              </CardContent>
-            </Card>
-          </div>
-        </section>
-
-        {/* Key Features */}
-        <section className="mb-20">
-          <h2 className="text-3xl font-bold text-foreground mb-8">Platform Features</h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {[
-              { icon: AlertCircle, title: 'Verification System', desc: 'All campaigns and sources are manually verified by our team.' },
-              { icon: Globe, title: 'Multilingual', desc: 'Platform available in 15+ languages with cultural localization.' },
-              { icon: Layers, title: 'Modular Design', desc: 'Use individual modules or the full platform integration.' },
-              { icon: BarChart3, title: 'Impact Reporting', desc: 'Transparent metrics on donations, volunteers, and outcomes.' },
-              { icon: Lock, title: 'Privacy First', desc: 'Anonymous participation available. Data minimization by design.' },
-              { icon: Zap, title: 'Real-time Updates', desc: 'Live notifications for campaign progress and community activity.' },
-            ].map((feature, idx) => {
-              const Icon = feature.icon
-              return (
-                <Card key={idx}>
-                  <CardContent className="pt-6">
-                    <div className="flex gap-4">
-                      <Icon className="w-5 h-5 text-primary flex-shrink-0 mt-1" />
-                      <div>
-                        <h4 className="font-semibold text-foreground mb-1">{feature.title}</h4>
-                        <p className="text-sm text-muted-foreground">{feature.desc}</p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              )
-            })}
-          </div>
-        </section>
-
-        {/* Developer API */}
-        <section className="mb-20">
-          <Card className="bg-gradient-to-r from-primary/5 to-secondary/5">
-            <CardHeader>
-              <CardTitle>Developer API</CardTitle>
-              <CardDescription>
-                Build on top of ACCORD with our REST and GraphQL APIs
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                ACCORD provides comprehensive APIs for developers and organizations to integrate awareness data, manage campaigns, and participate in communities.
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="p-4 rounded-lg bg-background border border-border">
-                  <h4 className="font-semibold text-foreground mb-2">REST API</h4>
-                  <p className="text-xs text-muted-foreground">Standard REST endpoints for all platform operations</p>
-                </div>
-                <div className="p-4 rounded-lg bg-background border border-border">
-                  <h4 className="font-semibold text-foreground mb-2">GraphQL</h4>
-                  <p className="text-xs text-muted-foreground">Efficient queries for complex data relationships</p>
-                </div>
-                <div className="p-4 rounded-lg bg-background border border-border">
-                  <h4 className="font-semibold text-foreground mb-2">WebSocket</h4>
-                  <p className="text-xs text-muted-foreground">Real-time subscriptions for live data</p>
+                <div className="flex gap-4">
+                  <div className="shrink-0 w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center">
+                    <MessageSquare className="w-5 h-5 text-accent" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold">Safe Communication</h4>
+                    <p className="text-muted-foreground text-sm">End-to-end encrypted messaging and moderated forums ensure information flows safely without surveillance.</p>
+                  </div>
                 </div>
               </div>
-              <Button variant="outline" asChild>
-                <a href="https://docs.accord.local" target="_blank" rel="noopener noreferrer">
-                  View Documentation →
-                </a>
-              </Button>
-            </CardContent>
-          </Card>
-        </section>
+            </div>
+            <div className="relative">
+              <div className="aspect-square rounded-3xl bg-gradient-to-br from-primary/20 via-secondary/20 to-accent/20 p-8 flex items-center justify-center">
+                <div className="grid grid-cols-2 gap-4 w-full">
+                  <div className="bg-background rounded-2xl p-6 shadow-xl space-y-2">
+                    <Users className="w-8 h-8 text-primary" />
+                    <p className="text-2xl font-bold">2.4M+</p>
+                    <p className="text-xs text-muted-foreground">Community Members</p>
+                  </div>
+                  <div className="bg-background rounded-2xl p-6 shadow-xl space-y-2 translate-y-8">
+                    <Globe className="h-8 w-8 text-secondary" />
+                    <p className="text-2xl font-bold">140+</p>
+                    <p className="text-xs text-muted-foreground">Countries Impacted</p>
+                  </div>
+                  <div className="bg-background rounded-2xl p-6 shadow-xl space-y-2">
+                    <Shield className="h-8 w-8 text-accent" />
+                    <p className="text-2xl font-bold">100%</p>
+                    <p className="text-xs text-muted-foreground">Verified Campaigns</p>
+                  </div>
+                  <div className="bg-background rounded-2xl p-6 shadow-xl space-y-2 translate-y-8">
+                    <Zap className="h-8 w-8 text-primary" />
+                    <p className="text-2xl font-bold">$180M</p>
+                    <p className="text-xs text-muted-foreground">Direct Aid Facilitated</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-        {/* Call to Action */}
-        <section className="text-center space-y-6">
-          <h2 className="text-3xl font-bold text-foreground">Ready to Use ACCORD?</h2>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Join organizations and individuals worldwide making informed decisions and taking action on humanitarian issues.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Button size="lg" asChild>
-              <Link href="/auth/sign-up">
-                Get Started
-              </Link>
+      {/* CTA */}
+      <section className="bg-primary text-primary-foreground py-24">
+        <div className="container mx-auto px-4 text-center space-y-8">
+          <h2 className="text-3xl md:text-5xl font-bold">Join the future of humanitarian action.</h2>
+          <div className="flex justify-center gap-4">
+            <Button size="lg" variant="secondary" asChild>
+              <Link href="/auth/sign-up">Get Started Now</Link>
             </Button>
-            <Button size="lg" variant="outline" asChild>
-              <Link href="/contact">
-                Contact Sales
-              </Link>
+            <Button size="lg" variant="outline" className="bg-transparent text-primary-foreground border-primary-foreground hover:bg-primary-foreground hover:text-primary" asChild>
+              <Link href="/contact">Partner with Us</Link>
             </Button>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </div>
   )
 }

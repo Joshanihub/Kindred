@@ -1,125 +1,162 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useTranslations } from 'next-intl'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Calendar, MapPin, Clock, Users } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Calendar, MapPin, Users, Search, Filter, Loader2, Clock, Globe } from 'lucide-react'
+import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
-import { VolunteerEvent, Cause } from '@/lib/types'
-import { format } from 'date-fns'
+
+interface VolunteerEvent {
+  id: string
+  title: string
+  description: string
+  location: string
+  event_date: string
+  slots_available: number
+  category: string
+  skills_required: string[]
+  organization?: {
+    name: string
+  }
+  created_at: string
+}
 
 export default function VolunteerPage() {
-  const [events, setEvents] = useState<(VolunteerEvent & { cause?: Cause })[]>([])
+  const t = useTranslations('volunteer')
+  const [events, setEvents] = useState<VolunteerEvent[]>([])
   const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
 
   useEffect(() => {
-    async function loadEvents() {
+    async function fetchEvents() {
       try {
-        const { data: eventsData } = await supabase
+        setLoading(true)
+        const { data, error } = await supabase
           .from('volunteer_events')
-          .select('*, cause:causes(*)')
+          .select('*, organization:organizations(name)')
           .order('event_date', { ascending: true })
 
-        if (eventsData) {
-          setEvents(eventsData)
-        }
-      } catch (error) {
-        console.error('Failed to load events:', error)
+        if (error) throw error
+        setEvents(data || [])
+      } catch (err) {
+        console.error('Failed to fetch volunteer events:', err)
       } finally {
         setLoading(false)
       }
     }
-
-    loadEvents()
+    fetchEvents()
   }, [])
 
+  const filteredEvents = events.filter(e => 
+    e.title?.toLowerCase().includes(search.toLowerCase()) || 
+    e.location?.toLowerCase().includes(search.toLowerCase()) ||
+    e.skills_required?.some(s => s.toLowerCase().includes(search.toLowerCase()))
+  )
+
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-
-      {/* Hero */}
-      <section className="bg-gradient-to-r from-secondary/10 to-primary/10 border-b border-border py-12">
-        <div className="container mx-auto px-4">
-          <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-3">
-            Volunteer Opportunities
-          </h1>
-          <p className="text-lg text-muted-foreground max-w-2xl">
-            Find ways to contribute your time and skills to meaningful causes.
-          </p>
-        </div>
-      </section>
-
-      <div className="flex-1 container mx-auto px-4 py-12">
-        {/* Events List */}
-        {loading ? (
-          <div className="text-center py-12">
-            <p className="text-muted-foreground">Loading opportunities...</p>
+    <div className="min-h-screen bg-background">
+      <div className="container mx-auto px-4 py-12">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+          <div className="space-y-2">
+            <h1 className="text-4xl font-bold text-foreground flex items-center gap-3">
+              <Users className="w-8 h-8 text-primary" />
+              Volunteer Opportunities
+            </h1>
+            <p className="text-muted-foreground">Join local and global efforts to make a tangible difference.</p>
           </div>
-        ) : events.length === 0 ? (
-          <div className="text-center py-12">
-            <Calendar className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <p className="text-muted-foreground">No volunteer opportunities available yet.</p>
+          <div className="flex items-center gap-3">
+            <Button variant="outline" size="sm">
+              <Filter className="w-4 h-4 mr-2" />
+              Filter
+            </Button>
+            <Button size="sm">
+              <Globe className="w-4 h-4 mr-2" />
+              Remote Support
+            </Button>
+          </div>
+        </div>
+
+        {/* Search */}
+        <div className="relative mb-12 max-w-2xl">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+          <Input 
+            className="pl-10 h-12 text-lg bg-card border-border shadow-sm focus:ring-primary"
+            placeholder="Search by skills, location, or cause..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-32 space-y-4">
+            <Loader2 className="w-10 h-10 animate-spin text-primary" />
+            <p className="text-muted-foreground">Finding opportunities near you...</p>
+          </div>
+        ) : filteredEvents.length === 0 ? (
+          <div className="text-center py-32 border-2 border-dashed rounded-2xl">
+            <Users className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+            <h3 className="text-xl font-bold">No opportunities found</h3>
+            <p className="text-muted-foreground mt-2">Check back soon or update your skills to find better matches.</p>
           </div>
         ) : (
-          <div className="space-y-6 max-w-3xl">
-            {events.map(event => (
-              <Card key={event.id} className="hover:border-secondary transition-colors">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {filteredEvents.map((event) => (
+              <Card key={event.id} className="hover:shadow-lg transition-all flex flex-col group">
                 <CardHeader>
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1">
-                      <Badge variant="outline" className="mb-2">
-                        {event.cause?.name || 'General'}
-                      </Badge>
-                      <CardTitle className="text-xl">{event.title}</CardTitle>
-                      <CardDescription>{event.description}</CardDescription>
-                    </div>
+                  <div className="flex items-center justify-between mb-2">
+                    <Badge variant="outline">{event.category}</Badge>
+                    <Badge variant="secondary" className="bg-primary/5 text-primary border-primary/20">
+                      {event.slots_available} slots left
+                    </Badge>
+                  </div>
+                  <CardTitle className="group-hover:text-primary transition-colors leading-tight">
+                    {event.title}
+                  </CardTitle>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                    <Users className="w-3 h-3" />
+                    {event.organization?.name || 'Verified Partner'}
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {event.event_date && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Calendar className="w-4 h-4" />
-                        <span>{format(new Date(event.event_date), 'MMM d, yyyy h:mm a')}</span>
-                      </div>
-                    )}
-
-                    {event.duration_minutes && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Clock className="w-4 h-4" />
-                        <span>{event.duration_minutes} minutes</span>
-                      </div>
-                    )}
-
-                    {event.location && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <MapPin className="w-4 h-4" />
-                        <span>{event.location}</span>
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Users className="w-4 h-4" />
-                      <span>
-                        {event.confirmed_volunteers}/{event.needed_volunteers} volunteers
-                      </span>
+                <CardContent className="flex-grow space-y-4">
+                  <p className="text-sm text-muted-foreground line-clamp-3">
+                    {event.description}
+                  </p>
+                  
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-sm">
+                      <MapPin className="w-4 h-4 text-muted-foreground" />
+                      <span>{event.location}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm">
+                      <Calendar className="w-4 h-4 text-muted-foreground" />
+                      <span>{new Date(event.event_date).toLocaleDateString()}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm">
+                      <Clock className="w-4 h-4 text-muted-foreground" />
+                      <span>{new Date(event.event_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                   </div>
 
-                  {event.impact_description && (
-                    <div className="p-3 rounded-lg bg-secondary/5 border border-secondary/20">
-                      <p className="text-sm">
-                        <span className="font-semibold text-foreground">Expected Impact: </span>
-                        <span className="text-muted-foreground">{event.impact_description}</span>
-                      </p>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Required Skills</p>
+                    <div className="flex flex-wrap gap-1">
+                      {event.skills_required?.map(skill => (
+                        <Badge key={skill} variant="secondary" className="text-[10px]">
+                          {skill}
+                        </Badge>
+                      ))}
                     </div>
-                  )}
-
-                  <Button className="w-full">
-                    Sign Up to Volunteer
-                  </Button>
+                  </div>
                 </CardContent>
+                <CardFooter className="border-t bg-muted/30 py-4">
+                  <Button className="w-full shadow-sm" asChild>
+                    <Link href={`/volunteer/${event.id}`}>Register to Help</Link>
+                  </Button>
+                </CardFooter>
               </Card>
             ))}
           </div>
