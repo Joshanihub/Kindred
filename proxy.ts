@@ -66,9 +66,10 @@ export default async function proxy(request: NextRequest) {
   finalResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
 
   // Content Security Policy
+  const isDev = process.env.NODE_ENV === 'development'
   const cspHeader = `
     default-src 'self';
-    script-src 'self' 'nonce-${nonce}' https://cdn.jsdelivr.net https://js.stripe.com;
+    script-src 'self' 'nonce-${nonce}' https://cdn.jsdelivr.net https://js.stripe.com ${isDev ? "'unsafe-eval'" : ""};
     style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
     img-src 'self' data: https:;
     font-src 'self' https://fonts.gstatic.com;
