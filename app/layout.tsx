@@ -56,10 +56,9 @@ export default async function RootLayout({
   const messages = await getMessages()
   const timeZone = await getTimeZone()
 
-return (
+  return (
     <html lang={locale} className="bg-background">
       <head>
-        {/* Service Worker registration for offline support */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -75,23 +74,21 @@ return (
       <body className="font-sans antialiased">
         <SkipToMain />
         <ErrorBoundary>
-          <ConnectivityProvider>
-            <div className="min-h-screen flex flex-col bg-background">
-              <Header />
-              <div className="flex-1">
-                <NextIntlClientProvider 
-                  messages={messages} 
-                  locale={locale}
-                  timeZone={timeZone}
-                >
-                  <main id="main-content">
-                    {children}
-                  </main>
-                </NextIntlClientProvider>
+          <NextIntlClientProvider 
+            messages={messages} 
+            locale={locale}
+            timeZone={timeZone}
+          >
+            <ConnectivityProvider>
+              <div className="min-h-screen flex flex-col bg-background">
+                <Header />
+                <main id="main-content" className="flex-1">
+                  {children}
+                </main>
+                <Footer />
               </div>
-              <Footer />
-            </div>
-          </ConnectivityProvider>
+            </ConnectivityProvider>
+          </NextIntlClientProvider>
         </ErrorBoundary>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>

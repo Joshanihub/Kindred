@@ -1,16 +1,21 @@
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+import { updateSession } from '@/lib/supabase/middleware'
 import createMiddleware from 'next-intl/middleware'
-import { type NextRequest, NextResponse } from 'next/server'
 import { locales, defaultLocale } from './i18n'
-import { updateSession } from './lib/supabase/middleware'
 
+/**
+ * Locale middleware from next-intl
+ */
 const intlMiddleware = createMiddleware({
   locales,
   defaultLocale,
-  localePrefix: 'as-needed',
-  localeDetection: true,
+  localePrefix: 'as-needed' // Only show locale in URL if not default or if explicitly requested
 })
 
-// Map of non-prefixed routes to their locale-prefixed equivalents (lowercase for case-insensitive matching)
+/**
+ * Map of non-prefixed routes to their locale-prefixed equivalents (lowercase for case-insensitive matching)
+ */
 const routeRedirects: Record<string, string> = {
   '/supplies': '/supply-hub',
   '/family': '/family-safety',
@@ -21,23 +26,22 @@ const routeRedirects: Record<string, string> = {
   '/orgs': '/organizations',
 }
 
+/**
+ * Combined proxy/middleware for security headers, internationalization, and Supabase session management
+ */
 export default async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
-  // Check if the pathname matches a non-prefixed route that needs redirecting
-  // Handle both exact matches and paths with trailing slashes
-  // Use lowercase for case-insensitive matching
+  // 1. Handle Legacy Route Redirects
   const pathnameLower = pathname.toLowerCase()
   const normalizedPathname = pathname.endsWith('/') && pathname.length > 1
     ? pathname.slice(0, -1)
     : pathname
 
-  // Check for exact match or path children (using lowercase for case-insensitive matching)
   const normalizedPathnameLower = normalizedPathname.toLowerCase()
   for (const [fromPath, toPath] of Object.entries(routeRedirects)) {
     if (normalizedPathnameLower === fromPath || normalizedPathnameLower.startsWith(fromPath + '/')) {
       let targetPath = toPath
-      // If it's a subpath, append the remaining path
       if (normalizedPathnameLower !== fromPath) {
         const remainingPath = normalizedPathname.slice(fromPath.length)
         targetPath = toPath + remainingPath
@@ -47,15 +51,57 @@ export default async function proxy(request: NextRequest) {
     }
   }
 
-  const intlResponse = intlMiddleware(request)
-  return updateSession(request, intlResponse)
+  // 2. Handle Locale Redirection and Response Generation
+  const response = intlMiddleware(request)
+
+  // 3. Update Supabase session
+  const finalResponse = await updateSession(request, response)
+
+  // 4. Add security headers
+  const nonce = Buffer.from(Math.random().toString()).toString('base64').slice(0, 16)
+  
+  finalResponse.headers.set('X-Frame-Options', 'SAMEORIGIN')
+  finalResponse.headers.set('X-Content-Type-Options', 'nosniff')
+  finalResponse.headers.set('X-XSS-Protection', '1; mode=block')
+  finalResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+
+  // Content Security Policy
+  const cspHeader = `
+    default-src 'self';
+    script-src 'self' 'nonce-${nonce}' https://cdn.jsdelivr.net https://js.stripe.com;
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+    img-src 'self' data: https:;
+    font-src 'self' https://fonts.gstatic.com;
+    connect-src 'self' https: wss:;
+    frame-src https://js.stripe.com;
+    object-src 'none';
+    base-uri 'self';
+    form-action 'self';
+    upgrade-insecure-requests;
+  `.replace(/\n/g, ' ').replace(/  +/g, ' ')
+
+  finalResponse.headers.set('Content-Security-Policy', cspHeader)
+  finalResponse.headers.set('X-Nonce', nonce)
+
+  // Permissions Policy
+  finalResponse.headers.set('Permissions-Policy', 
+    'geolocation=(self), microphone=(self), camera=(self), payment=(self)'
+  )
+
+  // HSTS - force HTTPS for 1 year
+  if (process.env.NODE_ENV === 'production') {
+    finalResponse.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload')
+  }
+
+  return finalResponse
 }
 
 export const config = {
   matcher: [
-    // Match locale-prefixed routes
-    '/((?:en|es|fr|de|it|pt|pl|nl|el|cs|sv|no|da|zh-CN|zh-TW|ja|ko|hi|bn|th|vi|id|fil|ar|ar-EG|ar-SA|ar-AE|ar-MA|he|fa|tr|ur|sw|am|so|ru|uk|ro|hu|hr|my|km|lo|si|ta|te|mr|tl|ms|pa|gu|kn|ml|ny|qu|ay|gn|eu|ca|gl)/(?:crisis|family-safety|impact|legal-aid|livelihood|maps|medical|mental-health|mentor|news|organizations|skills|supply-hub|translations|verification)(?:/.*)?)',
-    // Also match non-prefixed routes that need redirecting (case-insensitive)
-    '/((?:crisis|supplies|supply-hub|family|family-safety|verify|verification|translate|translations|skills|livelihood|news|medical|health|mental-health|legal|legal-aid|orgs|organizations|impact|maps|mentor)(?:/.*)?)',
+    // Enable a redirect to a matching locale at the root
+    '/',
+
+    // Match all paths except static assets and API routes
+    '/((?!_next/static|_next/image|favicon.ico|public|api).*)'
   ],
 }
