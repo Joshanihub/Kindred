@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+<<<<<<< HEAD
+=======
+import { errorLogger } from '@/lib/error-logger'
+>>>>>>> agents/industrial-felidae
 import { z } from 'zod'
 
 const createCampaignSchema = z.object({
@@ -44,9 +48,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(data || [])
   } catch (error) {
-    console.error('Fetch campaigns error:', error)
+    errorLogger.logServerError(error, { endpoint: 'campaigns', method: 'GET' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }
@@ -90,9 +94,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(data, { status: 201 })
   } catch (error) {
-    console.error('Create campaign error:', error)
+    errorLogger.logServerError(error, { endpoint: 'campaigns', method: 'POST', userId: 'auth.user.id' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }

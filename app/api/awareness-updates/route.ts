@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseJson, rateLimit, requireRole } from '@/lib/api-security'
+<<<<<<< HEAD
+=======
+import { errorLogger } from '@/lib/error-logger'
+>>>>>>> agents/industrial-felidae
 import { z } from 'zod'
 
 const createAwarenessSchema = z.object({
@@ -46,9 +50,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(data || [])
   } catch (error) {
-    console.error('Fetch updates error:', error)
+    errorLogger.logServerError(error, { endpoint: 'awareness-updates', method: 'GET' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }
@@ -91,9 +95,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(data, { status: 201 })
   } catch (error) {
-    console.error('Create update error:', error)
+    errorLogger.logServerError(error, { endpoint: 'awareness-updates', method: 'POST' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }

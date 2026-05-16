@@ -11,11 +11,8 @@ create table if not exists public.stripe_webhook_events (
 );
 
 -- Create donations table if it doesn't exist (for when migrating from fresh db)
--- Note: FK constraints are commented out to allow migration without pre-existing tables
 create table if not exists public.donations (
   id uuid primary key default gen_random_uuid(),
-  -- user_id uuid references public.users(id) on delete set null,
-  -- campaign_id uuid not null references public.campaigns(id) on delete cascade,
   user_id uuid,
   campaign_id uuid not null,
   amount bigint not null,
@@ -70,8 +67,18 @@ as $$
   );
 $$;
 
--- Note: increment_raised_amount function removed - use direct SQL in API layer instead
--- This avoids issues with missing tables on fresh database setups
+-- Function for campaign totals
+create or replace function public.increment_raised_amount(campaign_id uuid, amount bigint)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.campaigns
+  set raised_amount = coalesce(raised_amount, 0) + amount,
+      updated_at = now()
+  where id = campaign_id;
+$$;
 
 do $$
 declare
@@ -85,96 +92,58 @@ begin
   end loop;
 end $$;
 
--- Public read-only reference/content tables (wrapped in existence checks for idempotency).
--- Using perform to avoid issues with to_regclass in conditional statements
+-- Public read-only reference/content tables.
 do $$
 begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'causes';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'causes') then
     drop policy if exists "public_read_causes" on public.causes;
     create policy "public_read_causes" on public.causes for select using (active = true);
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'campaigns';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'campaigns') then
     drop policy if exists "public_read_campaigns" on public.campaigns;
     create policy "public_read_campaigns" on public.campaigns for select using (status <> 'archived');
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'awareness_updates';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'awareness_updates') then
     drop policy if exists "public_read_awareness_updates" on public.awareness_updates;
     create policy "public_read_awareness_updates" on public.awareness_updates for select using (verified = true or public.is_moderator());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'crisis_alerts';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'crisis_alerts') then
     drop policy if exists "public_read_active_crisis_alerts" on public.crisis_alerts;
     create policy "public_read_active_crisis_alerts" on public.crisis_alerts for select using (status = 'active' or public.is_moderator());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'organizations';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'organizations') then
     drop policy if exists "public_read_organizations" on public.organizations;
     create policy "public_read_organizations" on public.organizations for select using (verified = true or public.is_moderator());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'org_services';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'org_services') then
     drop policy if exists "public_read_org_services" on public.org_services;
     create policy "public_read_org_services" on public.org_services for select using (
       exists (select 1 from public.organizations o where o.id = org_services.org_id and (o.verified = true or public.is_moderator()))
     );
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'legal_resources';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'legal_resources') then
     drop policy if exists "public_read_legal_resources" on public.legal_resources;
     create policy "public_read_legal_resources" on public.legal_resources for select using (true);
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'news_articles';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'news_articles') then
     drop policy if exists "public_read_news_articles" on public.news_articles;
     create policy "public_read_news_articles" on public.news_articles for select using (misinformation_flag = false or public.is_moderator());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'news_sources';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'news_sources') then
     drop policy if exists "public_read_news_sources" on public.news_sources;
     create policy "public_read_news_sources" on public.news_sources for select using (verified = true or public.is_moderator());
   end if;
-end $$;
 
--- User profile ownership.
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'users';
-  if found then
+  -- User profile ownership.
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'users') then
     drop policy if exists "users_public_read" on public.users;
     create policy "users_public_read" on public.users for select using (true);
 
@@ -184,50 +153,30 @@ begin
     drop policy if exists "users_self_update" on public.users;
     create policy "users_self_update" on public.users for update using (auth.uid() = id or public.is_admin()) with check (auth.uid() = id or public.is_admin());
   end if;
-end $$;
 
--- Admin/moderator managed content.
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'campaigns';
-  if found then
+  -- Admin/moderator managed content.
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'campaigns') then
     drop policy if exists "moderators_manage_campaigns" on public.campaigns;
     create policy "moderators_manage_campaigns" on public.campaigns for all using (public.is_moderator()) with check (public.is_moderator());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'awareness_updates';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'awareness_updates') then
     drop policy if exists "moderators_manage_awareness_updates" on public.awareness_updates;
     create policy "moderators_manage_awareness_updates" on public.awareness_updates for all using (public.is_moderator()) with check (public.is_moderator());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'crisis_alerts';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'crisis_alerts') then
     drop policy if exists "moderators_manage_crisis_alerts" on public.crisis_alerts;
     create policy "moderators_manage_crisis_alerts" on public.crisis_alerts for all using (public.is_moderator()) with check (public.is_moderator());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'stripe_webhook_events';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'stripe_webhook_events') then
     drop policy if exists "admins_view_webhook_events" on public.stripe_webhook_events;
     create policy "admins_view_webhook_events" on public.stripe_webhook_events for select using (public.is_admin());
   end if;
-end $$;
 
--- Donations: users see their own; public can see succeeded anonymous-safe campaign totals through app APIs.
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'donations';
-  if found then
+  -- Donations.
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'donations') then
     drop policy if exists "donations_owner_or_admin_read" on public.donations;
     create policy "donations_owner_or_admin_read" on public.donations for select using (auth.uid() = user_id or public.is_admin());
 
@@ -242,50 +191,33 @@ end $$;
 -- Volunteer/community ownership and moderation.
 do $$
 begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'volunteer_events';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'volunteer_events') then
     drop policy if exists "public_read_volunteer_events" on public.volunteer_events;
     create policy "public_read_volunteer_events" on public.volunteer_events for select using (true);
 
     drop policy if exists "volunteer_events_owner_or_moderator" on public.volunteer_events;
     create policy "volunteer_events_owner_or_moderator" on public.volunteer_events for all using (created_by = auth.uid() or public.is_moderator()) with check (created_by = auth.uid() or public.is_moderator());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'volunteer_registrations';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'volunteer_registrations') then
     drop policy if exists "volunteer_registrations_owner" on public.volunteer_registrations;
     create policy "volunteer_registrations_owner" on public.volunteer_registrations for all using (user_id = auth.uid() or public.is_moderator()) with check (user_id = auth.uid() or public.is_moderator());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'community_groups';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'community_groups') then
     drop policy if exists "public_read_community_groups" on public.community_groups;
     create policy "public_read_community_groups" on public.community_groups for select using (active = true or public.is_moderator());
 
     drop policy if exists "community_groups_owner_or_moderator" on public.community_groups;
     create policy "community_groups_owner_or_moderator" on public.community_groups for all using (created_by = auth.uid() or public.is_moderator()) with check (created_by = auth.uid() or public.is_moderator());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'community_memberships';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'community_memberships') then
     drop policy if exists "community_memberships_self" on public.community_memberships;
     create policy "community_memberships_self" on public.community_memberships for all using (user_id = auth.uid() or public.is_moderator()) with check (user_id = auth.uid() or public.is_moderator());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'community_posts';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'community_posts') then
     drop policy if exists "community_posts_visible" on public.community_posts;
     create policy "community_posts_visible" on public.community_posts for select using (status = 'approved' or user_id = auth.uid() or public.is_moderator());
 
@@ -295,24 +227,16 @@ begin
     drop policy if exists "community_posts_author_or_moderator_update" on public.community_posts;
     create policy "community_posts_author_or_moderator_update" on public.community_posts for update using (user_id = auth.uid() or public.is_moderator()) with check (user_id = auth.uid() or public.is_moderator());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'community_replies';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'community_replies') then
     drop policy if exists "community_replies_visible" on public.community_replies;
     create policy "community_replies_visible" on public.community_replies for select using (status = 'approved' or user_id = auth.uid() or public.is_moderator());
 
     drop policy if exists "community_replies_author_insert" on public.community_replies;
     create policy "community_replies_author_insert" on public.community_replies for insert with check (user_id = auth.uid());
   end if;
-end $$;
 
-do $$
-begin
-  perform * from pg_tables where schemaname = 'public' and tablename = 'moderation_flags';
-  if found then
+  if exists (select 1 from pg_tables where schemaname = 'public' and tablename = 'moderation_flags') then
     drop policy if exists "moderation_flags_reporter_or_moderator" on public.moderation_flags;
     create policy "moderation_flags_reporter_or_moderator" on public.moderation_flags for all using (reported_by = auth.uid() or public.is_moderator()) with check (reported_by = auth.uid() or public.is_moderator());
   end if;
@@ -322,7 +246,6 @@ end $$;
 do $$
 declare
   item record;
-  table_exists boolean;
 begin
   for item in
     select * from (values
@@ -363,8 +286,7 @@ begin
       ('beneficiary_impact_stories', 'created_by_id')
     ) as t(table_name, owner_column)
   loop
-    perform * from pg_tables where schemaname = 'public' and tablename = item.table_name;
-    if found then
+    if exists (select 1 from pg_tables where schemaname = 'public' and tablename = item.table_name) then
       execute format('drop policy if exists %I on public.%I', item.table_name || '_owner_or_staff', item.table_name);
       execute format(
         'create policy %I on public.%I for all using (%I = auth.uid() or public.is_moderator()) with check (%I = auth.uid() or public.is_moderator())',
@@ -373,36 +295,6 @@ begin
         item.owner_column,
         item.owner_column
       );
-    end if;
-  end loop;
-end $$;
-
--- Staff-only operational tables without a single owner.
-do $$
-declare
-  table_name text;
-begin
-  foreach table_name in array array[
-    'update_sources',
-    'supply_matches',
-    'skill_resources',
-    'microfinance_requests',
-    'equipment_lending_library',
-    'news_translations',
-    'checkpoint_data',
-    'medical_access_grants',
-    'medical_history_events',
-    'therapist_profiles',
-    'peer_support_groups',
-    'supply_impact_reports',
-    'mentor_escalations',
-    'campaign_outcome_metrics'
-  ]
-  loop
-    perform * from pg_tables where schemaname = 'public' and tablename = table_name;
-    if found then
-      execute format('drop policy if exists %I on public.%I', table_name || '_staff_only', table_name);
-      execute format('create policy %I on public.%I for all using (public.is_moderator()) with check (public.is_moderator())', table_name || '_staff_only', table_name);
     end if;
   end loop;
 end $$;

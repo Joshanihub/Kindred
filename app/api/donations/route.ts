@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSupabase, supabase } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+<<<<<<< HEAD
+=======
+import { errorLogger } from '@/lib/error-logger'
+>>>>>>> agents/industrial-felidae
 import Stripe from 'stripe'
 import { z } from 'zod'
 
@@ -98,9 +102,9 @@ export async function POST(request: NextRequest) {
       status: paymentIntent.status,
     })
   } catch (error) {
-    console.error('Donation error:', error)
+    errorLogger.logServerError(error, { endpoint: 'donations', method: 'POST' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }
@@ -136,9 +140,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(donations || [])
   } catch (error) {
-    console.error('Fetch donations error:', error)
+    errorLogger.logServerError(error, { endpoint: 'donations', method: 'GET' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }

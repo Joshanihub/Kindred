@@ -165,7 +165,7 @@ alter table public.missing_persons enable row level security;
 alter table public.family_connections enable row level security;
 alter table public.safety_checkins enable row level security;
 
--- Function to check if user is moderator (checks auth.users metadata - works on fresh db)
+-- Function to check if user is moderator
 create or replace function public.is_moderator()
 returns boolean
 language sql

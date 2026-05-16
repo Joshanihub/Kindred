@@ -1,5 +1,5 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
-import { createClient as createBrowserSupabaseClient } from '@/utils/supabase/client'
+import { createClient as createBrowserSupabaseClient } from '@/lib/supabase/client'
 
 // Supabase credentials - must be set in environment variables
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL

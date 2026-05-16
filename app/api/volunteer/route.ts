@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { errorLogger } from '@/lib/error-logger'
 import { z } from 'zod'
 
 const volunteerActionSchema = z.discriminatedUnion('action', [
@@ -78,9 +79,9 @@ export async function GET(request: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json(data)
   } catch (error) {
-    console.error('Volunteer API error:', error)
+    errorLogger.logServerError(error, { endpoint: 'volunteer', method: 'GET' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }
@@ -169,9 +170,9 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     )
   } catch (error) {
-    console.error('Volunteer POST error:', error)
+    errorLogger.logServerError(error, { endpoint: 'volunteer', method: 'POST' })
     return NextResponse.json(
-      { error: 'Internal server error' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }

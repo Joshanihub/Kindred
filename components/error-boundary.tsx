@@ -23,7 +23,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('[ErrorBoundary] Error caught:', error, errorInfo);
+    // Never expose error details in production
+    if (process.env.NODE_ENV === 'development') {
+      console.error('[ErrorBoundary] Error caught:', error, errorInfo);
+    } else {
+      // In production, just log that an error occurred without details
+      console.error('[ErrorBoundary] Application error occurred');
+    }
   }
 
   render() {

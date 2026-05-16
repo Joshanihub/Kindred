@@ -84,8 +84,11 @@ yarn-error.log*
 *.log
 .DS_Store
 Thumbs.db
+<<<<<<< HEAD
 
 # Local project files
 nvn
 .agents/
 skills-lock.json
+=======
+>>>>>>> agents/industrial-felidae

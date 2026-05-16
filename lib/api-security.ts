@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z, ZodSchema } from 'zod'
+import { errorLogger } from './error-logger'
 
 type SupabaseClientLike = {
   auth: {
@@ -113,7 +114,7 @@ export async function rateLimit(request: NextRequest, key: string, limit = 60, w
 
     return devRateLimit(storeKey, limit, windowMs) ? jsonError('Too many requests', 429) : null
   } catch (error) {
-    console.error('[RateLimit] Durable limiter failed:', error)
+    errorLogger.logServerError(error, { endpoint: key, context: 'rate-limit' })
     return jsonError('Rate limiter unavailable', 503)
   }
 }

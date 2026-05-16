@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSupabase } from '@/lib/supabase'
 import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
+<<<<<<< HEAD
+=======
+import { errorLogger } from '@/lib/error-logger'
+>>>>>>> agents/industrial-felidae
 import { z } from 'zod'
 
 const supabase = getServerSupabase()
@@ -44,9 +48,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ articles: data || [] })
   } catch (error) {
-    console.error('Error fetching news:', error)
+    errorLogger.logServerError(error, { endpoint: 'news', method: 'GET' })
     return NextResponse.json(
-      { error: 'Failed to fetch news' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }
@@ -100,9 +104,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in news:', error)
+    errorLogger.logServerError(error, { endpoint: 'news', method: 'POST' })
     return NextResponse.json(
-      { error: 'Failed to process news request' },
+      { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }
     )
   }
