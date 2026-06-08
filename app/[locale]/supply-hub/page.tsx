@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { Handshake, MapPin, Package, Plus } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -29,6 +30,7 @@ async function getAccessToken() {
 }
 
 export default function SupplyHubPage() {
+  const t = useTranslations('supply_hub')
   const [requests, setRequests] = useState<SupplyItem[]>([])
   const [offers, setOffers] = useState<SupplyItem[]>([])
   const [tab, setTab] = useState<'requests' | 'offers'>('requests')

@@ -2,13 +2,13 @@
 
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ArrowLeft, Heart } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
 import { Campaign } from '@/lib/types'
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
 import { loadStripe } from '@stripe/stripe-js'
@@ -17,10 +17,8 @@ const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
   : null
 
-
-const supabase = createClient()
-
 export default function DonatePage() {
+  const t = useTranslations('donate')
   const params = useParams()
   const router = useRouter()
   const campaignId = params.id as string
@@ -41,15 +39,11 @@ export default function DonatePage() {
   useEffect(() => {
     async function loadCampaign() {
       try {
-        const { data } = await supabase
-          .from('campaigns')
-          .select('*')
-          .eq('id', campaignId)
-          .single()
+        const response = await fetch(`/api/campaigns?id=${campaignId}`)
 
-        if (data) {
-          setCampaign(data)
-        }
+        if (!response.ok) throw new Error('Failed to load campaign')
+        const data = await response.json()
+        setCampaign(data)
       } catch (error) {
         console.error('Failed to load campaign:', error)
       } finally {

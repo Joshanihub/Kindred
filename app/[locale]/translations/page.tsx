@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { FileText, Languages, Send, UserCheck } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -46,6 +47,7 @@ function splitList(value: FormDataEntryValue | null) {
 }
 
 export default function TranslationsPage() {
+  const t = useTranslations('translations')
   const [tab, setTab] = useState<'request' | 'volunteer' | 'queue'>('request')
   const [requests, setRequests] = useState<TranslationRequest[]>([])
   const [myRequests, setMyRequests] = useState<TranslationRequest[]>([])

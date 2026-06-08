@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Search, Loader2, BookOpen, Shield, Heart, FileText, Globe, Download } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Link } from '@/lib/navigation'
-import { createClient } from '@/lib/supabase/client'
 
 interface Resource {
   id: string
@@ -18,9 +17,6 @@ interface Resource {
   type: string
   url?: string
 }
-
-
-const supabase = createClient()
 
 export default function ResourcesPage() {
   const t = useTranslations('resources')
@@ -32,13 +28,10 @@ export default function ResourcesPage() {
     async function fetchResources() {
       try {
         setLoading(true)
-        // Fetching from legal_resources as a primary source for now
-        const { data, error } = await supabase
-          .from('legal_resources')
-          .select('*')
-          .order('title', { ascending: true })
+        const response = await fetch('/api/resources')
 
-        if (error) throw error
+        if (!response.ok) throw new Error('Failed to fetch resources')
+        const data = await response.json()
         setResources(data || [])
       } catch (err) {
         console.error('Failed to fetch resources:', err)
@@ -49,8 +42,8 @@ export default function ResourcesPage() {
     fetchResources()
   }, [])
 
-  const filteredResources = resources.filter(r => 
-    r.title?.toLowerCase().includes(search.toLowerCase()) || 
+  const filteredResources = resources.filter(r =>
+    r.title?.toLowerCase().includes(search.toLowerCase()) ||
     r.description?.toLowerCase().includes(search.toLowerCase())
   )
 
@@ -64,7 +57,7 @@ export default function ResourcesPage() {
           </p>
           <div className="relative max-w-xl mx-auto pt-4">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-            <Input 
+            <Input
               className="pl-10 h-12 bg-card shadow-sm"
               placeholder={t('search_placeholder')}
               value={search}
@@ -105,7 +98,7 @@ export default function ResourcesPage() {
                 </CardContent>
               </Card>
             ))}
-            
+
             {/* Hard-coded operational categories that are always relevant */}
             <Card className="bg-primary/5 border-primary/20">
               <CardHeader>
