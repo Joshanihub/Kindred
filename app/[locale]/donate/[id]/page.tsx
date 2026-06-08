@@ -12,6 +12,7 @@ import { ArrowLeft, Heart } from 'lucide-react'
 import { Campaign } from '@/lib/types'
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
 import { loadStripe } from '@stripe/stripe-js'
+import { ScreenReaderAnnouncer } from '@/components/sr-announcer'
 
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
@@ -19,6 +20,7 @@ const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
 
 export default function DonatePage() {
   const t = useTranslations('donate')
+  const common = useTranslations('common')
   const params = useParams()
   const router = useRouter()
   const campaignId = params.id as string
@@ -83,7 +85,7 @@ export default function DonatePage() {
       setClientSecret(result.clientSecret)
     } catch (error) {
       console.error('Donation error:', error)
-      setDonationError(error instanceof Error ? error.message : 'Failed to process donation. Please try again.')
+      setDonationError(error instanceof Error ? error.message : t('payment_failed'))
     } finally {
       setSubmitting(false)
     }
@@ -93,7 +95,7 @@ export default function DonatePage() {
     return (
       <div className="min-h-screen flex flex-col bg-background">
         <div className="flex-1 flex items-center justify-center">
-          <p className="text-muted-foreground">Loading...</p>
+          <p className="text-muted-foreground">{common('loading')}</p>
         </div>
       </div>
     )
@@ -104,9 +106,9 @@ export default function DonatePage() {
       <div className="min-h-screen flex flex-col bg-background">
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center space-y-4">
-            <p className="text-muted-foreground">Campaign not found</p>
+            <p className="text-muted-foreground">{common('error')}</p>
             <Button asChild>
-              <Link href="/campaigns">Back to Campaigns</Link>
+              <Link href="/campaigns">{t('back')}</Link>
             </Button>
           </div>
         </div>
@@ -120,7 +122,7 @@ export default function DonatePage() {
         <Button variant="ghost" asChild className="mb-8">
           <Link href={`/campaigns/${campaign.slug}`}>
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
+            {t('back')}
           </Link>
         </Button>
 
@@ -129,15 +131,17 @@ export default function DonatePage() {
           <div className="lg:col-span-2">
             <Card>
               <CardHeader>
-                <CardTitle>Make a Donation</CardTitle>
+                <CardTitle>{t('make_a_donation')}</CardTitle>
                 <CardDescription>
-                  Support {campaign.title} and make a real difference
+                  {t('support_campaign', { title: campaign.title })}
                 </CardDescription>
               </CardHeader>
               <CardContent>
+                <ScreenReaderAnnouncer message={donationError || ''} priority="assertive" />
+                
                 {!stripePromise && (
                   <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-                    Stripe is not configured. Set NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY to enable checkout.
+                    {t('stripe_not_configured')}
                   </div>
                 )}
 
@@ -150,7 +154,7 @@ export default function DonatePage() {
                 {!clientSecret ? (
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="space-y-2">
-                    <Label htmlFor="amount">Donation Amount (USD)</Label>
+                    <Label htmlFor="amount">{t('donation_amount_usd')}</Label>
                     <div className="flex gap-2">
                       <Input
                         id="amount"
@@ -161,42 +165,42 @@ export default function DonatePage() {
                         onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                         placeholder="50"
                       />
-                      <span className="flex items-center text-muted-foreground">USD</span>
+                      <span className="flex items-center text-muted-foreground">{t('usd')}</span>
                     </div>
                   </div>
 
                   {!formData.anonymous && (
                     <>
                       <div className="space-y-2">
-                        <Label htmlFor="name">Full Name</Label>
+                        <Label htmlFor="name">{t('full_name')}</Label>
                         <Input
                           id="name"
                           value={formData.donor_name}
                           onChange={(e) => setFormData({ ...formData, donor_name: e.target.value })}
-                          placeholder="Your name"
+                          placeholder={t('your_name')}
                         />
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="email">Email Address</Label>
+                        <Label htmlFor="email">{t('email_address')}</Label>
                         <Input
                           id="email"
                           type="email"
                           value={formData.donor_email}
                           onChange={(e) => setFormData({ ...formData, donor_email: e.target.value })}
-                          placeholder="your@email.com"
+                          placeholder={t('your_email')}
                         />
                       </div>
                     </>
                   )}
 
                   <div className="space-y-2">
-                    <Label htmlFor="message">Message (Optional)</Label>
+                    <Label htmlFor="message">{t('message_optional')}</Label>
                     <Input
                       id="message"
                       value={formData.message}
                       onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                      placeholder="Share why you support this cause..."
+                      placeholder={t('share_why')}
                     />
                   </div>
 
@@ -209,7 +213,7 @@ export default function DonatePage() {
                       className="rounded border border-input"
                     />
                     <Label htmlFor="anonymous" className="font-normal cursor-pointer">
-                      Make this donation anonymous
+                      {t('make_anonymous')}
                     </Label>
                   </div>
 
@@ -220,17 +224,18 @@ export default function DonatePage() {
                     size="lg"
                   >
                     <Heart className="w-4 h-4 mr-2" />
-                    {submitting ? 'Processing...' : `Donate $${formData.amount}`}
+                    {submitting ? t('processing') : t('donate_amount', { amount: formData.amount })}
                   </Button>
 
                   <p className="text-xs text-muted-foreground text-center">
-                    Your donation is secure and encrypted. We never share your information.
+                    {t('secure_encryption')}
                   </p>
                 </form>
                 ) : (
                   <Elements stripe={stripePromise} options={{ clientSecret }}>
                     <StripeCheckoutForm
                       returnUrl={`${window.location.origin}/campaigns/${campaign.slug}?donated=true`}
+                      t={t}
                     />
                   </Elements>
                 )}
@@ -259,10 +264,10 @@ export default function DonatePage() {
                 </p>
                 <div className="pt-4 border-t border-border space-y-2">
                   <p className="text-sm text-muted-foreground">
-                    Goal: ${((campaign.goal_amount || 0) / 100).toLocaleString()}
+                    {t('goal')} ${((campaign.goal_amount || 0) / 100).toLocaleString()}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    Raised: ${(campaign.raised_amount / 100).toLocaleString()}
+                    {t('raised')} ${(campaign.raised_amount / 100).toLocaleString()}
                   </p>
                 </div>
               </CardContent>
@@ -274,7 +279,7 @@ export default function DonatePage() {
   )
 }
 
-function StripeCheckoutForm({ returnUrl }: { returnUrl: string }) {
+function StripeCheckoutForm({ returnUrl, t }: { returnUrl: string, t: any }) {
   const stripe = useStripe()
   const elements = useElements()
   const [paying, setPaying] = useState(false)
@@ -296,7 +301,7 @@ function StripeCheckoutForm({ returnUrl }: { returnUrl: string }) {
     })
 
     if (result.error) {
-      setError(result.error.message || 'Payment failed')
+      setError(result.error.message || t('payment_failed'))
       setPaying(false)
     }
   }
@@ -304,6 +309,7 @@ function StripeCheckoutForm({ returnUrl }: { returnUrl: string }) {
   return (
     <form onSubmit={handlePayment} className="space-y-6">
       <PaymentElement />
+      <ScreenReaderAnnouncer message={error || ''} priority="assertive" />
       {error && (
         <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
           {error}
@@ -311,7 +317,7 @@ function StripeCheckoutForm({ returnUrl }: { returnUrl: string }) {
       )}
       <Button type="submit" disabled={!stripe || !elements || paying} className="w-full" size="lg">
         <Heart className="w-4 h-4 mr-2" />
-        {paying ? 'Confirming...' : 'Confirm Payment'}
+        {paying ? t('confirming') : t('confirm_payment')}
       </Button>
     </form>
   )

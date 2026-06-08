@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Heart, Search, ShieldAlert, Users } from 'lucide-react'
+import { ScreenReaderAnnouncer } from '@/components/sr-announcer'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -200,36 +201,37 @@ export default function FamilySafetyPage() {
         <div>
           <h1 className="mb-2 flex items-center gap-3 text-4xl font-bold text-foreground">
             <Heart className="h-8 w-8 text-red-500" />
-            Family Safety & Reunification
+            {t('title')}
           </h1>
           <p className="text-muted-foreground">
-            Record safety check-ins, search active missing-person reports, and maintain a private family network.
+            {t('description')}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setTab('checkin')} variant={tab === 'checkin' ? 'default' : 'outline'}>Safety Check-In</Button>
-          <Button onClick={() => setTab('missing')} variant={tab === 'missing' ? 'default' : 'outline'}>Missing Persons</Button>
-          <Button onClick={() => setTab('family')} variant={tab === 'family' ? 'default' : 'outline'}>Family Network</Button>
+          <Button onClick={() => setTab('checkin')} variant={tab === 'checkin' ? 'default' : 'outline'}>{t('check_in_tab')}</Button>
+          <Button onClick={() => setTab('missing')} variant={tab === 'missing' ? 'default' : 'outline'}>{t('missing_tab')}</Button>
+          <Button onClick={() => setTab('family')} variant={tab === 'family' ? 'default' : 'outline'}>{t('family_tab')}</Button>
         </div>
 
+        <ScreenReaderAnnouncer message={message} />
         {message && <Card className="border-primary/20 bg-primary/5 p-4 text-sm">{message}</Card>}
 
         {tab === 'checkin' && (
           <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
             <div className="space-y-4">
               <Card className="border-green-300 bg-green-50 p-6">
-                <h2 className="mb-2 text-2xl font-bold text-green-950">I am safe</h2>
-                <p className="mb-4 text-sm text-green-900">Record a timestamped check-in visible to your family network.</p>
+                <h2 className="mb-2 text-2xl font-bold text-green-950">{t('i_am_safe')}</h2>
+                <p className="mb-4 text-sm text-green-900">{t('i_am_safe_desc')}</p>
                 <Button className="w-full bg-green-700 hover:bg-green-800" disabled={submitting} onClick={() => submitCheckin('safe')}>
-                  Send Safety Signal
+                  {t('send_safety_signal')}
                 </Button>
               </Card>
               <Card className="border-orange-300 bg-orange-50 p-6">
-                <h2 className="mb-2 text-2xl font-bold text-orange-950">Need help</h2>
-                <p className="mb-4 text-sm text-orange-900">Record an urgent check-in that can be routed through SMS/USSD integrations.</p>
+                <h2 className="mb-2 text-2xl font-bold text-orange-950">{t('need_help')}</h2>
+                <p className="mb-4 text-sm text-orange-900">{t('need_help_desc')}</p>
                 <Button className="w-full bg-orange-700 hover:bg-orange-800" disabled={submitting} onClick={() => submitCheckin('needs_help')}>
-                  Send Distress Check-In
+                  {t('send_distress')}
                 </Button>
               </Card>
             </div>
@@ -237,10 +239,10 @@ export default function FamilySafetyPage() {
             <Card className="p-6">
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
                 <ShieldAlert className="h-5 w-5" />
-                Recent Check-Ins
+                {t('recent_checkins')}
               </h2>
               {checkins.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Sign in to view your private check-in history.</p>
+                <p className="text-sm text-muted-foreground">{t('sign_in_view')}</p>
               ) : (
                 <div className="space-y-3">
                   {checkins.map((checkin) => (
@@ -264,42 +266,42 @@ export default function FamilySafetyPage() {
             <Card className="p-6">
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
                 <Users className="h-5 w-5" />
-                Report Missing Person
+                {t('report_missing')}
               </h2>
               <form onSubmit={reportMissing} className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="first_name">First name</Label>
+                    <Label htmlFor="first_name">{t('first_name_label')}</Label>
                     <Input id="first_name" name="first_name" required />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="last_name">Last name</Label>
+                    <Label htmlFor="last_name">{t('last_name_label')}</Label>
                     <Input id="last_name" name="last_name" required />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="age">Age</Label>
+                    <Label htmlFor="age">{t('age_label')}</Label>
                     <Input id="age" name="age" type="number" min="0" max="130" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="gender">Gender</Label>
+                    <Label htmlFor="gender">{t('gender_label')}</Label>
                     <Input id="gender" name="gender" />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="last_seen_location">Last seen location</Label>
+                  <Label htmlFor="last_seen_location">{t('last_seen_label')}</Label>
                   <Input id="last_seen_location" name="last_seen_location" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="photo_url">Photo URL</Label>
+                  <Label htmlFor="photo_url">{t('photo_url_label')}</Label>
                   <Input id="photo_url" name="photo_url" type="url" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="description">Description</Label>
+                  <Label htmlFor="description">{t('desc_label')}</Label>
                   <Textarea id="description" name="description" />
                 </div>
-                <Button type="submit" className="w-full" disabled={submitting}>Submit Report</Button>
+                <Button type="submit" className="w-full" disabled={submitting}>{t('submit_report')}</Button>
               </form>
             </Card>
 
@@ -307,25 +309,25 @@ export default function FamilySafetyPage() {
               <Card className="p-4">
                 <Label htmlFor="search" className="mb-2 flex items-center gap-2">
                   <Search className="h-4 w-4" />
-                  Search active missing-person reports
+                  {t('search_missing')}
                 </Label>
                 <Input id="search" value={query} onChange={(event) => setQuery(event.target.value)} />
               </Card>
 
               {loading ? (
-                <Card className="p-8 text-center text-muted-foreground">Loading reports...</Card>
+                <Card className="p-8 text-center text-muted-foreground">{t('loading_reports')}</Card>
               ) : filteredMissing.length === 0 ? (
-                <Card className="p-8 text-center text-muted-foreground">No matching active reports.</Card>
+                <Card className="p-8 text-center text-muted-foreground">{t('no_matching')}</Card>
               ) : (
                 <div className="grid gap-3">
                   {filteredMissing.map((person) => (
                     <Card key={person.id} className="p-4">
                       <h3 className="font-bold">{person.first_name} {person.last_name}</h3>
                       <p className="text-sm text-muted-foreground">
-                        {[person.age ? `Age ${person.age}` : null, person.gender, person.last_seen_location].filter(Boolean).join(' | ')}
+                        {[person.age ? `${t('age_prefix')} ${person.age}` : null, person.gender, person.last_seen_location].filter(Boolean).join(' | ')}
                       </p>
                       {person.description && <p className="mt-2 text-sm">{person.description}</p>}
-                      <p className="mt-2 text-xs text-muted-foreground">Reported {new Date(person.created_at).toLocaleString()}</p>
+                      <p className="mt-2 text-xs text-muted-foreground">{t('reported_at')} {new Date(person.created_at).toLocaleString()}</p>
                     </Card>
                   ))}
                 </div>
@@ -337,30 +339,30 @@ export default function FamilySafetyPage() {
         {tab === 'family' && (
           <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
             <Card className="p-6">
-              <h2 className="mb-4 text-xl font-bold">Add Family Member</h2>
+              <h2 className="mb-4 text-xl font-bold">{t('add_family')}</h2>
               <form onSubmit={addFamily} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="family_member_id">Family member user ID</Label>
+                  <Label htmlFor="family_member_id">{t('family_id_label')}</Label>
                   <Input id="family_member_id" name="family_member_id" required />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="relation">Relation</Label>
+                  <Label htmlFor="relation">{t('relation_label')}</Label>
                   <Input id="relation" name="relation" required />
                 </div>
-                <Button type="submit" className="w-full" disabled={submitting}>Save Connection</Button>
+                <Button type="submit" className="w-full" disabled={submitting}>{t('save_connection')}</Button>
               </form>
             </Card>
 
             <Card className="p-6">
-              <h2 className="mb-4 text-xl font-bold">Your Family Network</h2>
+              <h2 className="mb-4 text-xl font-bold">{t('your_network')}</h2>
               {family.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Sign in to view or create private family connections.</p>
+                <p className="text-sm text-muted-foreground">{t('sign_in_family')}</p>
               ) : (
                 <div className="space-y-3">
                   {family.map((connection) => (
                     <div key={connection.id} className="rounded-md border p-3">
                       <p className="font-semibold">{connection.relation}</p>
-                      <p className="text-sm text-muted-foreground">Member ID: {connection.family_member_id}</p>
+                      <p className="text-sm text-muted-foreground">{t('member_id')} {connection.family_member_id}</p>
                       <p className="text-xs uppercase text-muted-foreground">{connection.status}</p>
                     </div>
                   ))}

@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Handshake, MapPin, Package, Plus } from 'lucide-react'
+import { ScreenReaderAnnouncer } from '@/components/sr-announcer'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -89,12 +90,12 @@ export default function SupplyHubPage() {
         requestResponse.json(),
         offerResponse.json(),
       ])
-      if (!requestResponse.ok) throw new Error(requestData.error || 'Failed to load requests')
+      if (!requestResponse.ok) throw new Error(t('failed_load_campaign'))
       if (!offerResponse.ok) throw new Error(offerData.error || 'Failed to load offers')
       setRequests(requestData.requests || [])
       setOffers(offerData.offers || [])
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Failed to load supplies')
+      setMessage(error instanceof Error ? error.message : t('failed_load_supplies'))
     } finally {
       setLoading(false)
     }
@@ -129,10 +130,10 @@ export default function SupplyHubPage() {
         }),
       })
       const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Failed to create listing')
+      if (!response.ok) throw new Error(data.error || t('failed_start_donation'))
 
       event.currentTarget.reset()
-      setMessage(formType === 'request' ? 'Supply request posted.' : 'Supply offer posted.')
+      setMessage(formType === 'request' ? t('supply_request_posted') : t('supply_offer_posted'))
       await fetchSupplies()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Failed to create listing')
@@ -169,7 +170,7 @@ export default function SupplyHubPage() {
       setSelectedRequest('')
       setSelectedOffer('')
       setMatchQuantity('')
-      setMessage('Supply match recorded and ready for confirmation.')
+      setMessage(t('match_recorded'))
       await fetchSupplies()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Failed to create match')
@@ -184,13 +185,14 @@ export default function SupplyHubPage() {
         <div>
           <h1 className="mb-2 flex items-center gap-3 text-4xl font-bold text-foreground">
             <Package className="h-8 w-8" />
-            Supply Coordination Hub
+            {t('title')}
           </h1>
           <p className="text-muted-foreground">
-            Post verified needs, publish available supplies, and create auditable matches.
+            {t('description')}
           </p>
         </div>
 
+        <ScreenReaderAnnouncer message={message} />
         {message && <Card className="border-primary/20 bg-primary/5 p-4 text-sm">{message}</Card>}
 
         <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
@@ -198,19 +200,19 @@ export default function SupplyHubPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex gap-2">
                 <Button onClick={() => setTab('requests')} variant={tab === 'requests' ? 'default' : 'outline'}>
-                  Requests ({requests.length})
+                  {t('requests_tab')} ({requests.length})
                 </Button>
                 <Button onClick={() => setTab('offers')} variant={tab === 'offers' ? 'default' : 'outline'}>
-                  Offers ({offers.length})
+                  {t('offers_tab')} ({offers.length})
                 </Button>
               </div>
-              <Button onClick={fetchSupplies} variant="outline">Refresh</Button>
+              <Button onClick={fetchSupplies} variant="outline">{t('refresh')}</Button>
             </div>
 
             {loading ? (
-              <Card className="p-8 text-center text-muted-foreground">Loading supply data...</Card>
+              <Card className="p-8 text-center text-muted-foreground">{t('loading_data')}</Card>
             ) : items.length === 0 ? (
-              <Card className="p-8 text-center text-muted-foreground">No {tab} are currently open.</Card>
+              <Card className="p-8 text-center text-muted-foreground">{t('no_open', { tab: tab === 'requests' ? t('requests_tab').toLowerCase() : t('offers_tab').toLowerCase() })}</Card>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
                 {items.map((item) => (
@@ -223,7 +225,7 @@ export default function SupplyHubPage() {
                       <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold uppercase">{item.status}</span>
                     </div>
                     {item.urgency_level && (
-                      <p className="mb-3 text-sm font-semibold text-orange-700">Urgency: {item.urgency_level}</p>
+                      <p className="mb-3 text-sm font-semibold text-orange-700">{t('urgency_label')}: {t(item.urgency_level as 'low' | 'medium' | 'high' | 'critical')}</p>
                     )}
                     <p className="mb-3 flex items-center gap-2 text-sm">
                       <MapPin className="h-4 w-4" />
@@ -240,67 +242,67 @@ export default function SupplyHubPage() {
             <Card className="p-5">
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
                 <Plus className="h-5 w-5" />
-                Post supply listing
+                {t('post_listing')}
               </h2>
               <form onSubmit={createListing} className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Listing type</Label>
+                  <Label>{t('listing_type')}</Label>
                   <Select value={formType} onValueChange={(value: 'request' | 'offer') => setFormType(value)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="request">Request supplies</SelectItem>
-                      <SelectItem value="offer">Offer supplies</SelectItem>
+                      <SelectItem value="request">{t('request_supplies')}</SelectItem>
+                      <SelectItem value="offer">{t('offer_supplies')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="supply_type">Supply</Label>
+                    <Label htmlFor="supply_type">{t('supply_label')}</Label>
                     <Input id="supply_type" name="supply_type" required />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="unit">Unit</Label>
+                    <Label htmlFor="unit">{t('unit')}</Label>
                     <Input id="unit" name="unit" required />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="quantity">Quantity</Label>
+                    <Label htmlFor="quantity">{t('quantity')}</Label>
                     <Input id="quantity" name="quantity" type="number" min="1" step="any" required />
                   </div>
                   <div className="space-y-2">
-                    <Label>Urgency</Label>
+                    <Label>{t('urgency_label')}</Label>
                     <Select name="urgency_level" defaultValue="medium" disabled={formType === 'offer'}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="low">Low</SelectItem>
-                        <SelectItem value="medium">Medium</SelectItem>
-                        <SelectItem value="high">High</SelectItem>
-                        <SelectItem value="critical">Critical</SelectItem>
+                        <SelectItem value="low">{t('low')}</SelectItem>
+                        <SelectItem value="medium">{t('medium')}</SelectItem>
+                        <SelectItem value="high">{t('high')}</SelectItem>
+                        <SelectItem value="critical">{t('critical')}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="location_name">Location</Label>
+                  <Label htmlFor="location_name">{t('location_label')}</Label>
                   <Input id="location_name" name="location_name" required />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="latitude">Latitude</Label>
+                    <Label htmlFor="latitude">{t('latitude_label')}</Label>
                     <Input id="latitude" name="latitude" type="number" step="any" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="longitude">Longitude</Label>
+                    <Label htmlFor="longitude">{t('longitude_label')}</Label>
                     <Input id="longitude" name="longitude" type="number" step="any" />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="description">Details</Label>
+                  <Label htmlFor="description">{t('details_label')}</Label>
                   <Textarea id="description" name="description" />
                 </div>
                 <Button type="submit" className="w-full" disabled={submitting}>
-                  {submitting ? 'Saving...' : 'Save Listing'}
+                  {submitting ? t('saving') : t('save_listing')}
                 </Button>
               </form>
             </Card>
@@ -308,13 +310,13 @@ export default function SupplyHubPage() {
             <Card className="p-5">
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
                 <Handshake className="h-5 w-5" />
-                Record match
+                {t('record_match')}
               </h2>
               <form onSubmit={createMatch} className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Open request</Label>
+                  <Label>{t('open_request')}</Label>
                   <Select value={selectedRequest} onValueChange={setSelectedRequest}>
-                    <SelectTrigger><SelectValue placeholder="Choose request" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t('choose_request')} /></SelectTrigger>
                     <SelectContent>
                       {requests.map((request) => (
                         <SelectItem key={request.id} value={request.id}>
@@ -325,9 +327,9 @@ export default function SupplyHubPage() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Available offer</Label>
+                  <Label>{t('available_offer')}</Label>
                   <Select value={selectedOffer} onValueChange={setSelectedOffer}>
-                    <SelectTrigger><SelectValue placeholder="Choose offer" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t('choose_offer')} /></SelectTrigger>
                     <SelectContent>
                       {compatibleOffers.map((offer) => (
                         <SelectItem key={offer.id} value={offer.id}>
@@ -338,7 +340,7 @@ export default function SupplyHubPage() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="match_quantity">Quantity matched</Label>
+                  <Label htmlFor="match_quantity">{t('quantity_matched')}</Label>
                   <Input
                     id="match_quantity"
                     type="number"
@@ -350,7 +352,7 @@ export default function SupplyHubPage() {
                   />
                 </div>
                 <Button type="submit" className="w-full" disabled={submitting}>
-                  {submitting ? 'Matching...' : 'Create Match'}
+                  {submitting ? t('matching') : t('create_match')}
                 </Button>
               </form>
             </Card>
