@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { TrendingUp, Users, Heart, MapPin, Loader2 } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
 import { getCurrentUser } from '@/lib/auth'
 import Link from 'next/link'
 
@@ -20,6 +20,9 @@ interface Story {
   story_text: string
   impact_type: string
 }
+
+
+const supabase = createClient()
 
 export default function ImpactPage() {
   const t = useTranslations()

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Users, Search, Loader2, MessageSquare, ShieldCheck, Heart, ArrowRight, Plus } from 'lucide-react'
 import { Link } from '@/lib/navigation'
-import { supabase } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
 import { CommunityPost } from '@/components/community-post'
 
 interface CommunityGroup {
@@ -30,6 +30,9 @@ interface Post {
     display_name: string
   }
 }
+
+
+const supabase = createClient()
 
 export default function CommunityPage() {
   const t = useTranslations('community')

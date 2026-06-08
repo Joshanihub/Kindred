@@ -9,7 +9,10 @@ import { Badge } from '@/components/ui/badge'
 import { BarChart3, AlertTriangle, Users, FileText, Settings } from 'lucide-react'
 import { getCurrentUser, signOut } from '@/lib/auth'
 import { User } from '@/lib/types'
-import { supabase } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
+
+
+const supabase = createClient()
 
 export default function AdminPage() {
   const router = useRouter()

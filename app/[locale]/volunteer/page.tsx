@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Calendar, MapPin, Users, Search, Filter, Loader2, Clock, Globe } from 'lucide-react'
 import { Link, usePathname, useRouter } from '@/lib/navigation'
-import { supabase } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
 
 interface VolunteerEvent {
   id: string
@@ -22,6 +22,9 @@ interface VolunteerEvent {
   skills_required: string[]
   created_at: string
 }
+
+
+const supabase = createClient()
 
 export default function VolunteerPage() {
   const t = useTranslations('volunteer')

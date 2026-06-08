@@ -8,7 +8,10 @@ import { Badge } from '@/components/ui/badge'
 import { Heart, BarChart3, Users, LogOut, Loader2, Calendar } from 'lucide-react'
 import { getCurrentUser, signOut } from '@/lib/auth'
 import { User } from '@/lib/types'
-import { supabase } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
+
+
+const supabase = createClient()
 
 export default function DashboardPage() {
   const router = useRouter()

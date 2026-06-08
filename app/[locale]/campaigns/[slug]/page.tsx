@@ -7,8 +7,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Heart, Share2, MapPin, Calendar, Users, ArrowLeft, TrendingUp } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
 import { Campaign, Cause } from '@/lib/types'
+
+
+const supabase = createClient()
 
 export default function CampaignDetailPage() {
   const params = useParams()

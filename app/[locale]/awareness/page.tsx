@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AlertCircle, Globe, Search, Filter, Share2, ArrowUpRight, Loader2, MapPin } from 'lucide-react'
 import { Link } from '@/lib/navigation'
-import { supabase } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
 
 interface AwarenessUpdate {
   id: string
@@ -22,6 +22,9 @@ interface AwarenessUpdate {
   impact_count?: number
   created_at: string
 }
+
+
+const supabase = createClient()
 
 export default function AwarenessPage() {
   const t = useTranslations('awareness')

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Search, Loader2, BookOpen, Shield, Heart, FileText, Globe, Download } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Link } from '@/lib/navigation'
-import { supabase } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
 
 interface Resource {
   id: string
@@ -18,6 +18,9 @@ interface Resource {
   type: string
   url?: string
 }
+
+
+const supabase = createClient()
 
 export default function ResourcesPage() {
   const t = useTranslations('resources')

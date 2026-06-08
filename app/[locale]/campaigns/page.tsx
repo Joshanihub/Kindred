@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Heart, Search, Filter, Loader2, Users, Target, Calendar } from 'lucide-react'
 import { Link } from '@/lib/navigation'
-import { supabase } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
 
 interface Campaign {
   id: string
@@ -25,6 +25,9 @@ interface Campaign {
   end_date: string
   created_at: string
 }
+
+
+const supabase = createClient()
 
 export default function CampaignsPage() {
   const t = useTranslations('campaigns')
