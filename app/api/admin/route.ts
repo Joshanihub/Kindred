@@ -35,6 +35,17 @@ const adminActionSchema = z.discriminatedUnion('action', [
   }),
 ])
 
+const adminUpdateSchema = z.object({
+  campaign_id: z.string().uuid().optional(),
+  flag_id: z.string().uuid().optional(),
+  post_id: z.string().uuid().optional(),
+  status: z.string().optional(),
+  title: z.string().trim().min(3).max(200).optional(),
+  description: z.string().trim().max(5000).optional(),
+  resolved: z.boolean().optional(),
+  moderation_action: z.enum(['approve', 'reject', 'flag', 'remove']).optional(),
+})
+
 export async function GET(request: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
   console.log(JSON.stringify({
@@ -204,5 +215,133 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
     return NextResponse.json({ error: 'Failed to process request' }, { status: 500 })
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+
+  try {
+    const limited = await rateLimit(request, 'admin:patch', 20)
+    if (limited) return limited
+
+    const auth = await requireRole(request, supabase, ['admin'])
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, adminUpdateSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { campaign_id, flag_id, post_id, status, title, description, resolved, moderation_action } = parsed.data
+
+    if (campaign_id) {
+      const updateData: Record<string, any> = {}
+      if (status) updateData.status = status
+      if (title) updateData.title = title
+      if (description) updateData.description = description
+
+      const { data, error } = await supabase
+        .from('campaigns')
+        .update(updateData)
+        .eq('id', campaign_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ campaign: data })
+    }
+
+    if (flag_id) {
+      const updateData: Record<string, any> = {}
+      if (resolved !== undefined) updateData.resolved = resolved
+      if (status) updateData.status = status
+
+      const { data, error } = await supabase
+        .from('moderation_flags')
+        .update(updateData)
+        .eq('id', flag_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ flag: data })
+    }
+
+    if (post_id) {
+      const updateData: Record<string, any> = {}
+      if (moderation_action) updateData.moderation_status = moderation_action
+
+      const { data, error } = await supabase
+        .from('community_posts')
+        .update(updateData)
+        .eq('id', post_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ post: data })
+    }
+
+    return NextResponse.json({ error: 'Missing required ID parameter' }, { status: 400 })
+  } catch (error) {
+    console.error('Error updating admin resources:', error)
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
+    }
+    return NextResponse.json({ error: 'Failed to update admin resources' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+
+  try {
+    const limited = await rateLimit(request, 'admin:delete', 10)
+    if (limited) return limited
+
+    const auth = await requireRole(request, supabase, ['admin'])
+    if (auth.error || !auth.user) return auth.error
+
+    const { searchParams } = new URL(request.url)
+    const type = searchParams.get('type') // campaign, flag, post
+    const id = searchParams.get('id')
+
+    if (!type || !id) {
+      return NextResponse.json({ error: 'Missing type or id parameter' }, { status: 400 })
+    }
+
+    if (type === 'campaign') {
+      const { error } = await supabase
+        .from('campaigns')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'flag') {
+      const { error } = await supabase
+        .from('moderation_flags')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'post') {
+      const { error } = await supabase
+        .from('community_posts')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
+  } catch (error) {
+    console.error('Error deleting admin resources:', error)
+    return NextResponse.json({ error: 'Failed to delete admin resources' }, { status: 500 })
   }
 }

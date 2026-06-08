@@ -32,6 +32,20 @@ const medicalActionSchema = z.discriminatedUnion('action', [
   }),
 ])
 
+const medicalUpdateSchema = z.object({
+  record_id: z.string().uuid().optional(),
+  event_id: z.string().uuid().optional(),
+  grant_id: z.string().uuid().optional(),
+  blood_type: z.string().trim().max(12).optional(),
+  allergies: z.any().optional(),
+  chronic_conditions: z.any().optional(),
+  medications: z.any().optional(),
+  emergency_contacts: z.any().optional(),
+  event_type: z.string().trim().min(2).max(120).optional(),
+  description: z.string().trim().max(3000).optional(),
+  access_level: z.string().trim().min(2).max(80).optional(),
+})
+
 export async function GET(request: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
   console.log(JSON.stringify({
@@ -212,5 +226,250 @@ export async function POST(request: NextRequest) {
       { error: 'Failed to process medical request' },
       { status: 500 }
     )
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'medical:patch', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, medicalUpdateSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { record_id, event_id, grant_id, blood_type, allergies, chronic_conditions, medications, emergency_contacts, event_type, description, access_level } = parsed.data
+
+    if (record_id) {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('medical_records')
+        .select('user_id')
+        .eq('id', record_id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const encrypted = encryptJsonPayload({
+        blood_type,
+        allergies,
+        chronic_conditions,
+        medications,
+        emergency_contacts,
+      })
+
+      const updateData: Record<string, any> = {}
+      if (blood_type) updateData.blood_type = blood_type
+      if (allergies) updateData.allergies = allergies
+      if (chronic_conditions) updateData.chronic_conditions = chronic_conditions
+      if (medications) updateData.medications = medications
+      if (emergency_contacts) updateData.emergency_contacts = emergency_contacts
+      if (encrypted.encryptedPayload) updateData.encrypted_payload = encrypted.encryptedPayload
+      if (encrypted.hash) updateData.encrypted_payload_hash = encrypted.hash
+
+      const { data, error } = await supabase
+        .from('medical_records')
+        .update(updateData)
+        .eq('id', record_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ record: data })
+    }
+
+    if (event_id) {
+      // Verify through record ownership
+      const { data: event, error: eventError } = await supabase
+        .from('medical_history_events')
+        .select('record_id')
+        .eq('id', event_id)
+        .single()
+
+      if (eventError) throw eventError
+
+      const { data: record, error: recordError } = await supabase
+        .from('medical_records')
+        .select('user_id')
+        .eq('id', (event as any).record_id)
+        .single()
+
+      if (recordError || record?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const encrypted = encryptJsonPayload({
+        event_type,
+        description,
+      })
+
+      const updateData: Record<string, any> = {}
+      if (event_type) updateData.event_type = event_type
+      if (description) updateData.description = description
+      if (encrypted.encryptedPayload) updateData.encrypted_payload = encrypted.encryptedPayload
+      if (encrypted.hash) updateData.encrypted_payload_hash = encrypted.hash
+
+      const { data, error } = await supabase
+        .from('medical_history_events')
+        .update(updateData)
+        .eq('id', event_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ event: data })
+    }
+
+    if (grant_id) {
+      // Verify through record ownership
+      const { data: grant, error: grantError } = await supabase
+        .from('medical_access_grants')
+        .select('record_id')
+        .eq('id', grant_id)
+        .single()
+
+      if (grantError) throw grantError
+
+      const { data: record, error: recordError } = await supabase
+        .from('medical_records')
+        .select('user_id')
+        .eq('id', (grant as any).record_id)
+        .single()
+
+      if (recordError || record?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (access_level) updateData.access_level = access_level
+
+      const { data, error } = await supabase
+        .from('medical_access_grants')
+        .update(updateData)
+        .eq('id', grant_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ grant: data })
+    }
+
+    return NextResponse.json({ error: 'Missing required ID parameter' }, { status: 400 })
+  } catch (error) {
+    console.error('Error updating medical:', error)
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
+    }
+    return NextResponse.json({ error: 'Failed to update medical' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'medical:delete', 10)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const { searchParams } = new URL(request.url)
+    const type = searchParams.get('type') // record, event, grant
+    const id = searchParams.get('id')
+
+    if (!type || !id) {
+      return NextResponse.json({ error: 'Missing type or id parameter' }, { status: 400 })
+    }
+
+    if (type === 'record') {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('medical_records')
+        .select('user_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('medical_records')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'event') {
+      // Verify through record ownership
+      const { data: event, error: eventError } = await supabase
+        .from('medical_history_events')
+        .select('record_id')
+        .eq('id', id)
+        .single()
+
+      if (eventError) throw eventError
+
+      const { data: record, error: recordError } = await supabase
+        .from('medical_records')
+        .select('user_id')
+        .eq('id', (event as any).record_id)
+        .single()
+
+      if (recordError || record?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('medical_history_events')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'grant') {
+      // Verify through record ownership
+      const { data: grant, error: grantError } = await supabase
+        .from('medical_access_grants')
+        .select('record_id')
+        .eq('id', id)
+        .single()
+
+      if (grantError) throw grantError
+
+      const { data: record, error: recordError } = await supabase
+        .from('medical_records')
+        .select('user_id')
+        .eq('id', (grant as any).record_id)
+        .single()
+
+      if (recordError || record?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('medical_access_grants')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
+  } catch (error) {
+    console.error('Error deleting medical:', error)
+    return NextResponse.json({ error: 'Failed to delete medical' }, { status: 500 })
   }
 }

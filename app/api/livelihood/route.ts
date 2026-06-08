@@ -34,6 +34,17 @@ const livelihoodActionSchema = z.discriminatedUnion('action', [
   }),
 ])
 
+const livelihoodUpdateSchema = z.object({
+  business_id: z.string().uuid().optional(),
+  microfinance_id: z.string().uuid().optional(),
+  loan_id: z.string().uuid().optional(),
+  mentor_id: z.string().uuid().optional(),
+  relationship_id: z.string().uuid().optional(),
+  status: z.string().optional(),
+  description: z.string().trim().max(3000).optional(),
+  location: z.string().trim().max(180).optional(),
+})
+
 export async function GET(request: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
   console.log(JSON.stringify({
@@ -220,5 +231,271 @@ export async function POST(request: NextRequest) {
       { error: 'Failed to process livelihood request' },
       { status: 500 }
     )
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'livelihood:patch', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, livelihoodUpdateSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { business_id, microfinance_id, loan_id, mentor_id, relationship_id, status, description, location } = parsed.data
+
+    if (business_id) {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('business_profiles')
+        .select('user_id')
+        .eq('id', business_id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (status) updateData.status = status
+      if (description) updateData.description = description
+      if (location) updateData.location = location
+
+      const { data, error } = await supabase
+        .from('business_profiles')
+        .update(updateData)
+        .eq('id', business_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ business: data })
+    }
+
+    if (microfinance_id) {
+      // Verify through business ownership
+      const { data: loan, error: loanError } = await supabase
+        .from('microfinance_requests')
+        .select('business_profiles!inner(user_id)')
+        .eq('id', microfinance_id)
+        .single()
+
+      if (loanError || (loan as any)?.business_profiles?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (status) updateData.status = status
+
+      const { data, error } = await supabase
+        .from('microfinance_requests')
+        .update(updateData)
+        .eq('id', microfinance_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ request: data })
+    }
+
+    if (loan_id) {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('equipment_loans')
+        .select('user_id')
+        .eq('id', loan_id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (status) updateData.status = status
+
+      const { data, error } = await supabase
+        .from('equipment_loans')
+        .update(updateData)
+        .eq('id', loan_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ loan: data })
+    }
+
+    if (mentor_id) {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('business_mentors')
+        .select('user_id')
+        .eq('id', mentor_id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (status) updateData.status = status
+
+      const { data, error } = await supabase
+        .from('business_mentors')
+        .update(updateData)
+        .eq('id', mentor_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ mentor: data })
+    }
+
+    if (relationship_id) {
+      // Verify ownership (either mentor or mentee)
+      const { data: existing, error: fetchError } = await supabase
+        .from('mentorship_relationships')
+        .select('mentor_id, mentee_id')
+        .eq('id', relationship_id)
+        .single()
+
+      if (fetchError || (existing?.mentor_id !== auth.user.id && existing?.mentee_id !== auth.user.id)) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (status) updateData.status = status
+
+      const { data, error } = await supabase
+        .from('mentorship_relationships')
+        .update(updateData)
+        .eq('id', relationship_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ relationship: data })
+    }
+
+    return NextResponse.json({ error: 'Missing required ID parameter' }, { status: 400 })
+  } catch (error) {
+    console.error('Error updating livelihood:', error)
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
+    }
+    return NextResponse.json({ error: 'Failed to update livelihood' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'livelihood:delete', 10)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const { searchParams } = new URL(request.url)
+    const type = searchParams.get('type') // business, loan, mentor, relationship
+    const id = searchParams.get('id')
+
+    if (!type || !id) {
+      return NextResponse.json({ error: 'Missing type or id parameter' }, { status: 400 })
+    }
+
+    if (type === 'business') {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('business_profiles')
+        .select('user_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('business_profiles')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'loan') {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('equipment_loans')
+        .select('user_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('equipment_loans')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'mentor') {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('business_mentors')
+        .select('user_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('business_mentors')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'relationship') {
+      // Verify ownership (mentor can end relationship)
+      const { data: existing, error: fetchError } = await supabase
+        .from('mentorship_relationships')
+        .select('mentor_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.mentor_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('mentorship_relationships')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
+  } catch (error) {
+    console.error('Error deleting livelihood:', error)
+    return NextResponse.json({ error: 'Failed to delete livelihood' }, { status: 500 })
   }
 }

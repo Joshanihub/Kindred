@@ -32,6 +32,19 @@ const mentalHealthActionSchema = z.discriminatedUnion('action', [
   }),
 ])
 
+const mentalHealthUpdateSchema = z.object({
+  therapist_id: z.string().uuid().optional(),
+  session_id: z.string().uuid().optional(),
+  group_id: z.string().uuid().optional(),
+  membership_id: z.string().uuid().optional(),
+  specializations: z.array(z.string().trim().min(2).max(120)).optional(),
+  languages_spoken: z.array(z.string().trim().min(2).max(40)).optional(),
+  provides_crisis_support: z.boolean().optional(),
+  status: z.string().optional(),
+  session_type: z.string().trim().min(2).max(80).optional(),
+  duration_minutes: z.coerce.number().int().positive().max(240).optional(),
+})
+
 export async function GET(request: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
   console.log(JSON.stringify({
@@ -187,5 +200,247 @@ export async function POST(request: NextRequest) {
       { error: 'Failed to process mental health request' },
       { status: 500 }
     )
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'mental-health:patch', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, mentalHealthUpdateSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { therapist_id, session_id, group_id, membership_id, specializations, languages_spoken, provides_crisis_support, status, session_type, duration_minutes } = parsed.data
+
+    if (therapist_id) {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('therapist_profiles')
+        .select('user_id')
+        .eq('id', therapist_id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (specializations) updateData.specializations = specializations
+      if (languages_spoken) updateData.languages_spoken = languages_spoken
+      if (provides_crisis_support !== undefined) updateData.provides_crisis_support = provides_crisis_support
+
+      const { data, error } = await supabase
+        .from('therapist_profiles')
+        .update(updateData)
+        .eq('id', therapist_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ therapist: data })
+    }
+
+    if (session_id) {
+      // Verify ownership (client)
+      const { data: existing, error: fetchError } = await supabase
+        .from('therapy_sessions')
+        .select('client_id')
+        .eq('id', session_id)
+        .single()
+
+      if (fetchError || existing?.client_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (status) updateData.status = status
+      if (session_type) updateData.session_type = session_type
+      if (duration_minutes) updateData.duration_minutes = duration_minutes
+
+      const { data, error } = await supabase
+        .from('therapy_sessions')
+        .update(updateData)
+        .eq('id', session_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ session: data })
+    }
+
+    if (group_id) {
+      // Verify facilitator ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('peer_support_groups')
+        .select('facilitator_id')
+        .eq('id', group_id)
+        .single()
+
+      if (fetchError || existing?.facilitator_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (status) updateData.status = status
+
+      const { data, error } = await supabase
+        .from('peer_support_groups')
+        .update(updateData)
+        .eq('id', group_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ group: data })
+    }
+
+    if (membership_id) {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('support_group_memberships')
+        .select('user_id')
+        .eq('id', membership_id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (status) updateData.status = status
+
+      const { data, error } = await supabase
+        .from('support_group_memberships')
+        .update(updateData)
+        .eq('id', membership_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ membership: data })
+    }
+
+    return NextResponse.json({ error: 'Missing required ID parameter' }, { status: 400 })
+  } catch (error) {
+    console.error('Error updating mental health:', error)
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
+    }
+    return NextResponse.json({ error: 'Failed to update mental health' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'mental-health:delete', 10)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const { searchParams } = new URL(request.url)
+    const type = searchParams.get('type') // therapist, session, group, membership
+    const id = searchParams.get('id')
+
+    if (!type || !id) {
+      return NextResponse.json({ error: 'Missing type or id parameter' }, { status: 400 })
+    }
+
+    if (type === 'therapist') {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('therapist_profiles')
+        .select('user_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('therapist_profiles')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'session') {
+      // Verify client ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('therapy_sessions')
+        .select('client_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.client_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('therapy_sessions')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'group') {
+      // Verify facilitator ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('peer_support_groups')
+        .select('facilitator_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.facilitator_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('peer_support_groups')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'membership') {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('support_group_memberships')
+        .select('user_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('support_group_memberships')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
+  } catch (error) {
+    console.error('Error deleting mental health:', error)
+    return NextResponse.json({ error: 'Failed to delete mental health' }, { status: 500 })
   }
 }
