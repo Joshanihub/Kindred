@@ -19,6 +19,9 @@ const communityActionSchema = z.discriminatedUnion('action', [
 
 export async function GET(request: NextRequest) {
   try {
+    const limited = await rateLimit(request, 'community:get', 30)
+    if (limited) return limited
+
     const groupId = request.nextUrl.searchParams.get('groupId')
     const userId = request.nextUrl.searchParams.get('userId')
 
@@ -124,6 +127,89 @@ export async function POST(request: NextRequest) {
     )
   } catch (error) {
     console.error('Community POST error:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}
+
+const updateCommunitySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().trim().min(2).max(120).optional(),
+  description: z.string().trim().max(2000).optional().nullable(),
+  location: z.string().trim().max(180).optional().nullable(),
+  active: z.boolean().optional(),
+});
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const limited = await rateLimit(request, 'community:patch', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, updateCommunitySchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { id, ...updateData } = parsed.data;
+
+    const { data, error } = await supabase
+      .from('community_groups')
+      .update(updateData)
+      .eq('id', id)
+      .eq('created_by', auth.user.id) // Security: only creator can update
+      .select()
+
+    if (error) {
+      return NextResponse.json(
+        { error: 'Failed to update community group' },
+        { status: 500 }
+      )
+    }
+
+    return NextResponse.json(data?.[0] || {})
+  } catch (error) {
+    console.error('Community PATCH error:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}
+
+const deleteCommunitySchema = z.object({
+  id: z.string().uuid()
+});
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const limited = await rateLimit(request, 'community:delete', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, deleteCommunitySchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { error } = await supabase
+      .from('community_groups')
+      .delete()
+      .eq('id', parsed.data.id)
+      .eq('created_by', auth.user.id) // Security: only creator can delete
+
+    if (error) {
+      return NextResponse.json(
+        { error: 'Failed to delete community group' },
+        { status: 500 }
+      )
+    }
+
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('Community DELETE error:', error)
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

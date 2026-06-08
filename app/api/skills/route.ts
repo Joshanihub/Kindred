@@ -33,6 +33,9 @@ export async function GET(request: NextRequest) {
   }));
 
   try {
+    const limited = await rateLimit(request, 'skills:get', 30)
+    if (limited) return limited
+
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // classes or enrollments
     const category = searchParams.get('category')

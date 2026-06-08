@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { BookOpen, GraduationCap, Plus, Trophy } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -46,6 +47,8 @@ function splitLanguages(value: FormDataEntryValue | null) {
 }
 
 export default function SkillsPage() {
+  const t = useTranslations('skills')
+  const common = useTranslations('common')
   const [classes, setClasses] = useState<SkillClass[]>([])
   const [enrollments, setEnrollments] = useState<Enrollment[]>([])
   const [selectedCategory, setSelectedCategory] = useState('all')

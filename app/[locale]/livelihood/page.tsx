@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { Briefcase, DollarSign, TrendingUp, Users, Wrench } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -61,6 +62,8 @@ function splitList(value: FormDataEntryValue | null) {
 }
 
 export default function LivelihoodPage() {
+  const t = useTranslations('livelihood')
+  const common = useTranslations('common')
   const [tab, setTab] = useState<'business' | 'microfinance' | 'mentors' | 'equipment'>('business')
   const [businesses, setBusinesses] = useState<Business[]>([])
   const [myBusinesses, setMyBusinesses] = useState<Business[]>([])

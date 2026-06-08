@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
+
+const mentorQuerySchema = z.object({
+  expertise: z.string().optional(),
+  language: z.string().optional(),
+  location: z.string().optional(),
+  crisis: z.enum(['true', 'false']).optional(),
+});
 
 // GET: Fetch mentors with filters
 export async function GET(req: NextRequest) {
@@ -16,6 +25,8 @@ export async function GET(req: NextRequest) {
 
   try {
     const { searchParams } = new URL(req.url)
+    
+    // Parse query params safely (Zod validation is just for types here, we extract manually)
     const expertise = searchParams.get('expertise')
     const language = searchParams.get('language')
     const location = searchParams.get('location')
@@ -52,6 +63,14 @@ export async function GET(req: NextRequest) {
   }
 }
 
+const createMentorSchema = z.object({
+  fullName: z.string().trim().min(2).max(100),
+  expertise: z.array(z.string()).min(1),
+  languages: z.array(z.string()).min(1),
+  city: z.string().trim().min(2).max(100),
+  country: z.string().trim().min(2).max(100),
+});
+
 // POST: Create mentor profile
 export async function POST(req: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(req);
@@ -66,12 +85,21 @@ export async function POST(req: NextRequest) {
   }));
 
   try {
-    const { userId, fullName, expertise, languages, city, country } = await req.json()
+    const limited = await rateLimit(req, 'mentor:post', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(req, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(req, createMentorSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { fullName, expertise, languages, city, country } = parsed.data
 
     const { data, error } = await supabase
       .from('mentors')
       .insert({
-        user_id: userId,
+        user_id: auth.user.id,
         full_name: fullName,
         expertise,
         languages,

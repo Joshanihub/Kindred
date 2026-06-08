@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { FilePlus2, KeyRound, Stethoscope } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -44,6 +45,8 @@ function splitList(value: FormDataEntryValue | null) {
 }
 
 export default function MedicalPage() {
+  const t = useTranslations('medical')
+  const common = useTranslations('common')
   const [record, setRecord] = useState<MedicalRecord | null>(null)
   const [history, setHistory] = useState<HistoryEvent[]>([])
   const [message, setMessage] = useState('')

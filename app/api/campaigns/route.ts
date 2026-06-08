@@ -14,6 +14,9 @@ const createCampaignSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
+    const limited = await rateLimit(request, 'campaigns:get', 30)
+    if (limited) return limited
+
     const status = request.nextUrl.searchParams.get('status') || 'active'
     const causeId = request.nextUrl.searchParams.get('causeId')
     const featured = request.nextUrl.searchParams.get('featured')
@@ -92,6 +95,90 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(data, { status: 201 })
   } catch (error) {
     errorLogger.logServerError(error, { endpoint: 'campaigns', method: 'POST', userId: 'auth.user.id' })
+    return NextResponse.json(
+      { error: errorLogger.getClientErrorMessage(error, 500) },
+      { status: 500 }
+    )
+  }
+}
+
+const updateCampaignSchema = createCampaignSchema.partial().extend({
+  id: z.string().uuid()
+});
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const limited = await rateLimit(request, 'campaigns:patch', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, updateCampaignSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { id, goalAmount, ...updateData } = parsed.data;
+
+    const dbUpdate: any = { ...updateData };
+    if (goalAmount !== undefined) {
+      dbUpdate.goal_amount = goalAmount ? Math.round(goalAmount * 100) : null;
+    }
+
+    const { data, error } = await supabase
+      .from('campaigns')
+      .update(dbUpdate)
+      .eq('id', id)
+      .eq('created_by', auth.user.id) // Security: only creator can update
+      .select()
+
+    if (error) {
+      return NextResponse.json(
+        { error: 'Failed to update campaign' },
+        { status: 500 }
+      )
+    }
+
+    return NextResponse.json(data?.[0] || {})
+  } catch (error) {
+    errorLogger.logServerError(error, { endpoint: 'campaigns', method: 'PATCH' })
+    return NextResponse.json(
+      { error: errorLogger.getClientErrorMessage(error, 500) },
+      { status: 500 }
+    )
+  }
+}
+
+const deleteCampaignSchema = z.object({
+  id: z.string().uuid()
+});
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const limited = await rateLimit(request, 'campaigns:delete', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, deleteCampaignSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { error } = await supabase
+      .from('campaigns')
+      .delete()
+      .eq('id', parsed.data.id)
+      .eq('created_by', auth.user.id) // Security: only creator can delete
+
+    if (error) {
+      return NextResponse.json(
+        { error: 'Failed to delete campaign' },
+        { status: 500 }
+      )
+    }
+
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    errorLogger.logServerError(error, { endpoint: 'campaigns', method: 'DELETE' })
     return NextResponse.json(
       { error: errorLogger.getClientErrorMessage(error, 500) },
       { status: 500 }

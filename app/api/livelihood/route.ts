@@ -47,6 +47,9 @@ export async function GET(request: NextRequest) {
   }));
 
   try {
+    const limited = await rateLimit(request, 'livelihood:get', 30)
+    if (limited) return limited
+
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // businesses, mentors, equipment
     if (endpoint === 'businesses') {

@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { BadgeCheck, FileCheck2, ShieldCheck } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -35,6 +36,8 @@ async function getSession() {
 }
 
 export default function VerificationPage() {
+  const t = useTranslations('verification')
+  const common = useTranslations('common')
   const [userId, setUserId] = useState<string | null>(null)
   const [requests, setRequests] = useState<VerificationRequest[]>([])
   const [badges, setBadges] = useState<HelperBadge[]>([])

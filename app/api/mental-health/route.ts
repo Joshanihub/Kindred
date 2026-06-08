@@ -45,6 +45,9 @@ export async function GET(request: NextRequest) {
   }));
 
   try {
+    const limited = await rateLimit(request, 'mental-health:get', 30)
+    if (limited) return limited
+
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // therapists, groups, sessions
     if (endpoint === 'therapists') {

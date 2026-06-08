@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { parseJson, rateLimit, requireRole } from '@/lib/api-security'
+import { z } from 'zod'
 
 // GET: Fetch aid centers with filters
 export async function GET(req: NextRequest) {
@@ -56,6 +58,20 @@ export async function GET(req: NextRequest) {
   }
 }
 
+const createAidCenterSchema = z.object({
+  name: z.string().trim().min(3).max(180),
+  description: z.string().trim().min(10).max(2000),
+  centerType: z.string().trim().min(2).max(100),
+  address: z.string().trim().min(5).max(300),
+  city: z.string().trim().min(2).max(100),
+  country: z.string().trim().min(2).max(100),
+  phoneNumber: z.string().trim().max(30).optional().nullable(),
+  email: z.string().email().optional().nullable(),
+  hoursOfOperation: z.string().trim().max(300).optional().nullable(),
+  services: z.array(z.string()).min(1),
+  languagesSpoken: z.array(z.string()).min(1),
+});
+
 // POST: Create/register aid center (admin only)
 export async function POST(req: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(req);
@@ -70,6 +86,15 @@ export async function POST(req: NextRequest) {
   }));
 
   try {
+    const limited = await rateLimit(req, 'aid-centers:post', 20)
+    if (limited) return limited
+
+    const auth = await requireRole(req, supabase, ['admin', 'moderator'])
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(req, createAidCenterSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
     const {
       name,
       description,
@@ -82,7 +107,7 @@ export async function POST(req: NextRequest) {
       hoursOfOperation,
       services,
       languagesSpoken
-    } = await req.json()
+    } = parsed.data
 
     const { data, error } = await supabase
       .from('aid_centers')
@@ -98,7 +123,7 @@ export async function POST(req: NextRequest) {
         hours_of_operation: hoursOfOperation,
         services,
         languages_spoken: languagesSpoken,
-        is_verified: false,
+        is_verified: true, // Auto verify since admin is creating
       })
       .select()
 

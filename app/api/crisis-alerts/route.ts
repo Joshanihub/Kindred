@@ -156,3 +156,74 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+const updateCrisisAlertSchema = createCrisisAlertSchema.partial().extend({
+  id: z.string().uuid()
+});
+
+export async function PATCH(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  
+  try {
+    const limited = await rateLimit(request, 'crisis-alerts:patch', 20)
+    if (limited) return limited
+
+    const parsed = await parseJson(request, updateCrisisAlertSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const auth = await requireRole(request, supabase, ['admin', 'moderator'])
+    if (auth.error || !auth.user) return auth.error
+
+    const { id, ...updateData } = parsed.data;
+
+    const { data, error } = await supabase
+      .from('crisis_alerts')
+      .update(updateData)
+      .eq('id', id)
+      .select()
+
+    if (error) throw error
+
+    return NextResponse.json({ alert: data?.[0] })
+  } catch (error) {
+    console.error('Error updating crisis alert:', error)
+    return NextResponse.json(
+      { error: 'Failed to update crisis alert' },
+      { status: 500 }
+    )
+  }
+}
+
+const deleteCrisisAlertSchema = z.object({
+  id: z.string().uuid()
+});
+
+export async function DELETE(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  
+  try {
+    const limited = await rateLimit(request, 'crisis-alerts:delete', 20)
+    if (limited) return limited
+
+    const parsed = await parseJson(request, deleteCrisisAlertSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const auth = await requireRole(request, supabase, ['admin', 'moderator'])
+    if (auth.error || !auth.user) return auth.error
+
+    const { error } = await supabase
+      .from('crisis_alerts')
+      .delete()
+      .eq('id', parsed.data.id)
+
+    if (error) throw error
+
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('Error deleting crisis alert:', error)
+    return NextResponse.json(
+      { error: 'Failed to delete crisis alert' },
+      { status: 500 }
+    )
+  }
+}

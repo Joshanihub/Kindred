@@ -9,11 +9,13 @@ import { Heart, BarChart3, Users, LogOut, Loader2, Calendar } from 'lucide-react
 import { getCurrentUser, signOut } from '@/lib/auth'
 import { User } from '@/lib/types'
 import { createClient } from '@/lib/supabase/client'
+import { useTranslations } from 'next-intl'
 
 
 const supabase = createClient()
 
 export default function DashboardPage() {
+  const t = useTranslations('dashboard')
   const router = useRouter()
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
@@ -101,7 +103,7 @@ export default function DashboardPage() {
       <div className="min-h-screen flex flex-col bg-background">
         <div className="flex-1 container mx-auto px-4 py-12 flex flex-col items-center justify-center space-y-4">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
-          <p className="text-muted-foreground">Loading your dashboard...</p>
+          <p className="text-muted-foreground">{t('loading')}</p>
         </div>
       </div>
     )
@@ -118,19 +120,19 @@ export default function DashboardPage() {
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-8 gap-4">
           <div>
             <h1 className="text-3xl font-bold text-foreground">
-              Welcome back, {user.display_name || user.email?.split('@')[0]}
+              {t('welcome_back', { name: user.display_name || user.email?.split('@')[0] })}
             </h1>
-            <p className="text-muted-foreground mt-1">Here is what is happening with your impact.</p>
+            <p className="text-muted-foreground mt-1">{t('impact_desc')}</p>
           </div>
           <div className="flex items-center gap-2">
             {user.role === 'admin' && (
               <Button variant="outline" asChild>
-                <Link href="/admin">Admin Panel</Link>
+                <Link href="/admin">{t('admin_panel')}</Link>
               </Button>
             )}
             <Button variant="ghost" onClick={handleSignOut} className="text-destructive hover:text-destructive hover:bg-destructive/10">
               <LogOut className="w-4 h-4 mr-2" />
-              Sign Out
+              {t('sign_out')}
             </Button>
           </div>
         </div>
@@ -140,39 +142,39 @@ export default function DashboardPage() {
           <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
-                Total Donated
+                {t('total_donated')}
                 <Heart className="w-4 h-4 text-primary" />
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold text-foreground">${stats.totalDonated.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground mt-1">Verified contributions</p>
+              <p className="text-xs text-muted-foreground mt-1">{t('verified_contributions')}</p>
             </CardContent>
           </Card>
 
           <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
-                Volunteer Activities
+                {t('volunteer_activities')}
                 <Calendar className="w-4 h-4 text-secondary" />
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold text-foreground">{stats.volunteerCount}</div>
-              <p className="text-xs text-muted-foreground mt-1">Registrations & hours</p>
+              <p className="text-xs text-muted-foreground mt-1">{t('registrations_hours')}</p>
             </CardContent>
           </Card>
 
           <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
-                Communities Joined
+                {t('communities_joined')}
                 <Users className="h-4 w-4 text-accent" />
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold text-foreground">{stats.communityCount}</div>
-              <p className="text-xs text-muted-foreground mt-1">Active safe spaces</p>
+              <p className="text-xs text-muted-foreground mt-1">{t('active_spaces')}</p>
             </CardContent>
           </Card>
         </div>
@@ -183,15 +185,15 @@ export default function DashboardPage() {
             {/* Recent Activity */}
             <Card>
               <CardHeader>
-                <CardTitle>Recent Activity</CardTitle>
-                <CardDescription>Your latest actions on the platform</CardDescription>
+                <CardTitle>{t('recent_activity')}</CardTitle>
+                <CardDescription>{t('latest_actions')}</CardDescription>
               </CardHeader>
               <CardContent>
                 {recentActivity.length === 0 ? (
                   <div className="text-center py-12 border-2 border-dashed rounded-lg">
-                    <p className="text-muted-foreground">No recent activity found.</p>
+                    <p className="text-muted-foreground">{t('no_activity')}</p>
                     <Button variant="link" asChild>
-                      <Link href="/campaigns">Browse campaigns to get started</Link>
+                      <Link href="/campaigns">{t('browse_campaigns')}</Link>
                     </Button>
                   </div>
                 ) : (
@@ -205,8 +207,8 @@ export default function DashboardPage() {
                           <div>
                             <p className="text-sm font-medium">
                               {item.type === 'donation' 
-                                ? `Donated $${(item.amount / 100).toLocaleString()} to ${item.campaign?.title}`
-                                : `Safety Check-in: ${item.status}`
+                                ? t('donated_to', { amount: '$' + (item.amount / 100).toLocaleString(), campaign: item.campaign?.title })
+                                : t('safety_checkin', { status: item.status })
                               }
                             </p>
                             <p className="text-xs text-muted-foreground">
@@ -229,13 +231,13 @@ export default function DashboardPage() {
               <Button className="h-24 flex-col gap-2 bg-primary/5 border-primary/20 text-foreground hover:bg-primary/10" variant="outline" asChild>
                 <Link href="/campaigns">
                   <Heart className="w-6 h-6 text-primary" />
-                  <span>Donate to Campaign</span>
+                  <span>{t('donate_campaign')}</span>
                 </Link>
               </Button>
               <Button className="h-24 flex-col gap-2 bg-secondary/5 border-secondary/20 text-foreground hover:bg-secondary/10" variant="outline" asChild>
                 <Link href="/volunteer">
                   <Calendar className="w-6 h-6 text-secondary" />
-                  <span>Volunteer Locally</span>
+                  <span>{t('volunteer_locally')}</span>
                 </Link>
               </Button>
             </div>
@@ -246,22 +248,22 @@ export default function DashboardPage() {
             {/* Profile Info */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Your Profile</CardTitle>
+                <CardTitle className="text-lg">{t('your_profile')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex flex-col gap-1">
-                  <span className="text-xs text-muted-foreground uppercase font-semibold">Account Email</span>
+                  <span className="text-xs text-muted-foreground uppercase font-semibold">{t('account_email')}</span>
                   <span className="text-sm font-medium">{user.email}</span>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <span className="text-xs text-muted-foreground uppercase font-semibold">User Role</span>
+                  <span className="text-xs text-muted-foreground uppercase font-semibold">{t('user_role')}</span>
                   <div className="flex items-center gap-2">
                     <Badge variant="secondary" className="capitalize">{user.role}</Badge>
-                    {user.role === 'admin' && <Badge variant="default" className="bg-red-500">System Admin</Badge>}
+                    {user.role === 'admin' && <Badge variant="default" className="bg-red-500">{t('system_admin')}</Badge>}
                   </div>
                 </div>
                 <Button variant="outline" className="w-full mt-2" size="sm">
-                  Update Settings
+                  {t('update_settings')}
                 </Button>
               </CardContent>
             </Card>
@@ -269,15 +271,15 @@ export default function DashboardPage() {
             {/* Support */}
             <Card className="bg-accent/5 border-accent/20">
               <CardHeader>
-                <CardTitle className="text-lg">Need Support?</CardTitle>
+                <CardTitle className="text-lg">{t('need_support')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <p className="text-xs text-muted-foreground">Our team is here to help you with any platform issues.</p>
+                <p className="text-xs text-muted-foreground">{t('support_desc')}</p>
                 <Button variant="outline" className="w-full justify-start text-xs h-9">
-                  Knowledge Base
+                  {t('knowledge_base')}
                 </Button>
                 <Button variant="outline" className="w-full justify-start text-xs h-9">
-                  Open Support Ticket
+                  {t('open_ticket')}
                 </Button>
               </CardContent>
             </Card>

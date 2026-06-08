@@ -28,6 +28,9 @@ const volunteerActionSchema = z.discriminatedUnion('action', [
 
 export async function GET(request: NextRequest) {
   try {
+    const limited = await rateLimit(request, 'volunteer:get', 30)
+    if (limited) return limited
+
     const eventId = request.nextUrl.searchParams.get('eventId')
     const userId = request.nextUrl.searchParams.get('userId')
     const causeId = request.nextUrl.searchParams.get('causeId')

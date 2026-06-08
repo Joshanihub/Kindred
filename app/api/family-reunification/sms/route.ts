@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { rateLimit } from '@/lib/api-security'
+import { z } from 'zod'
 
 function normalizePhone(phone: string) {
   return phone.replace(/[^\d+]/g, '')
@@ -61,6 +62,12 @@ function verifyTwilioSignature(request: NextRequest, params: Record<string, stri
   return actualBuffer.length === expectedBuffer.length && timingSafeEqual(actualBuffer, expectedBuffer)
 }
 
+const smsPayloadSchema = z.object({
+  from: z.string().min(1),
+  message: z.string().min(1),
+  params: z.record(z.string()),
+});
+
 export async function POST(request: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
   console.log(JSON.stringify({
@@ -77,7 +84,14 @@ export async function POST(request: NextRequest) {
     const limited = await rateLimit(request, 'family-sms-checkin', 60)
     if (limited) return limited
 
-    const payload = await readPayload(request)
+    const rawPayload = await readPayload(request)
+    const parsed = smsPayloadSchema.safeParse(rawPayload)
+    
+    if (!parsed.success) {
+      return twiml('ACCORD could not read your phone number or message.', 400)
+    }
+
+    const payload = parsed.data
     const phone = normalizePhone(payload.from)
     const body = payload.message.trim()
 

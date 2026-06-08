@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { Heart, MessageSquare, Users } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -23,6 +24,8 @@ function splitList(value: FormDataEntryValue | null) {
 }
 
 export default function MentalHealthPage() {
+  const t = useTranslations('mental_health')
+  const common = useTranslations('common')
   const [tab, setTab] = useState<'therapists' | 'groups' | 'register'>('therapists')
   const [therapists, setTherapists] = useState<Therapist[]>([])
   const [groups, setGroups] = useState<SupportGroup[]>([])

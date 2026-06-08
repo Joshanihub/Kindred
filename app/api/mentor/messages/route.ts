@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { z } from 'zod'
 
 // GET: Fetch messages for a connection
 export async function GET(req: NextRequest) {
@@ -15,6 +17,9 @@ export async function GET(req: NextRequest) {
   }));
 
   try {
+    const auth = await requireUser(req, supabase)
+    if (auth.error || !auth.user) return auth.error
+
     const { searchParams } = new URL(req.url)
     const connectionId = searchParams.get('connectionId')
 
@@ -43,6 +48,12 @@ export async function GET(req: NextRequest) {
   }
 }
 
+const sendMessageSchema = z.object({
+  connectionId: z.string().uuid(),
+  message: z.string().trim().min(1).max(5000),
+  messageType: z.enum(['text', 'image', 'system']).default('text'),
+});
+
 // POST: Send a message
 export async function POST(req: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(req);
@@ -57,13 +68,22 @@ export async function POST(req: NextRequest) {
   }));
 
   try {
-    const { connectionId, senderUserId, message, messageType = 'text' } = await req.json()
+    const limited = await rateLimit(req, 'mentor-messages:post', 60)
+    if (limited) return limited
+
+    const auth = await requireUser(req, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(req, sendMessageSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { connectionId, message, messageType } = parsed.data
 
     const { data, error } = await supabase
       .from('mentor_messages')
       .insert({
         connection_id: connectionId,
-        sender_user_id: senderUserId,
+        sender_user_id: auth.user.id,
         message,
         message_type: messageType,
       })

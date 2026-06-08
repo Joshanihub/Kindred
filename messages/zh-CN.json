@@ -501,5 +501,59 @@
     "section4_title": "您的权利",
     "section4_content": "您可以要求删除数据。",
     "questions_footer": "如有问题，请联系我们。"
+  },
+  "dashboard": {
+    "title": "Your Dashboard",
+    "welcome": "Welcome back",
+    "donations_total": "Total Donations",
+    "volunteer_hours": "Volunteer Hours",
+    "communities_joined": "Communities Joined",
+    "mentors_helped": "Mentors You've Helped",
+    "recent_activity": "Recent Activity",
+    "my_campaigns": "My Campaigns",
+    "my_donations": "My Donations",
+    "my_events": "My Events",
+    "my_groups": "My Groups",
+    "impact_score": "Your Impact Score",
+    "edit_profile": "Edit Profile"
+  },
+  "donations": {
+    "title": "Make a Donation",
+    "select_amount": "Select Amount",
+    "custom_amount": "Custom Amount",
+    "currency": "Currency",
+    "continue": "Continue",
+    "processing": "Processing...",
+    "success_title": "Donation Successful",
+    "success_message": "Thank you for your contribution. Your donation will help save lives.",
+    "recurring_monthly": "Monthly Recurring",
+    "one_time": "One Time",
+    "impact_description": "Your donation will help",
+    "donors_count": "Donors",
+    "total_raised": "Total Raised"
+  },
+  "errors": {
+    "page_not_found": "Page Not Found",
+    "server_error": "Server Error",
+    "access_denied": "Access Denied",
+    "something_wrong": "Something went wrong",
+    "try_again": "Try Again",
+    "go_home": "Go Home"
+  },
+  "admin": {
+    "title": "Admin Dashboard",
+    "subtitle": "Manage campaigns, content, and moderators",
+    "campaigns_management": "Campaigns Management",
+    "content_moderation": "Content Moderation",
+    "user_management": "User Management",
+    "mentor_management": "Mentor Management",
+    "analytics": "Analytics",
+    "create_campaign": "Create Campaign",
+    "create_update": "Create Awareness Update",
+    "flag_content": "Flag Content",
+    "approve_mentor": "Approve Mentor",
+    "pending_approval": "Pending Approval",
+    "verified": "Verified",
+    "stats": "Statistics"
   }
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { Heart, Search, ShieldAlert, Users } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -44,6 +45,8 @@ async function getAccessToken() {
 }
 
 export default function FamilySafetyPage() {
+  const t = useTranslations('family_safety')
+  const common = useTranslations('common')
   const [tab, setTab] = useState<'checkin' | 'missing' | 'family'>('checkin')
   const [missingPeople, setMissingPeople] = useState<MissingPerson[]>([])
   const [checkins, setCheckins] = useState<SafetyCheckin[]>([])

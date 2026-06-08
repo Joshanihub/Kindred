@@ -26,6 +26,9 @@ export async function GET(request: NextRequest) {
   }));
 
   try {
+    const limited = await rateLimit(request, 'verification:get', 30)
+    if (limited) return limited
+
     const { searchParams } = new URL(request.url)
     const user_id = searchParams.get('user_id')
 

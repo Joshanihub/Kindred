@@ -45,6 +45,9 @@ export async function GET(request: NextRequest) {
   }));
 
   try {
+    const limited = await rateLimit(request, 'medical:get', 30)
+    if (limited) return limited
+
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // records, history
     if (endpoint === 'records') {
