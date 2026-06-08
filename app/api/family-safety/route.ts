@@ -5,25 +5,26 @@ import { z } from 'zod'
 
 const familySafetyActionSchema = z.discriminatedUnion('action', [
   z.object({
-    action: z.literal('create_connection'),
-    family_member_id: z.string().uuid().optional(),
-    relation_type: z.string().trim().min(2).max(80),
-    member_name: z.string().trim().min(1).max(160),
-    contact_info: z.string().trim().max(200).optional().nullable(),
+    action: z.literal('add_family'),
+    family_member_id: z.string().trim().max(200),
+    relation: z.string().trim().min(1).max(80),
   }),
   z.object({
-    action: z.literal('create_checkin'),
-    safety_level: z.enum(['safe', 'caution', 'danger', 'unknown']),
-    location_name: z.string().trim().max(200).optional().nullable(),
-    notes: z.string().trim().max(1000).optional().nullable(),
+    action: z.literal('checkin'),
+    status: z.enum(['safe', 'needs_help']),
+    location: z.string().trim().max(200).optional(),
+    message: z.string().trim().max(500),
+    sent_via: z.enum(['web', 'sms', 'ussd']).default('web'),
   }),
   z.object({
     action: z.literal('report_missing'),
-    person_name: z.string().trim().min(2).max(160),
-    last_seen_location: z.string().trim().max(200),
-    last_seen_date: z.string().datetime().optional(),
+    first_name: z.string().trim().min(1).max(100),
+    last_name: z.string().trim().min(1).max(100),
+    age: z.number().int().positive().max(150).optional().nullable(),
+    gender: z.string().trim().max(50).optional(),
     description: z.string().trim().max(2000),
-    contact_person: z.string().trim().max(160),
+    last_seen_location: z.string().trim().max(200),
+    photo_url: z.string().url().optional().nullable(),
   }),
 ])
 
@@ -44,26 +45,26 @@ export async function GET(request: NextRequest) {
     if (limited) return limited
 
     const { searchParams } = new URL(request.url)
-    const endpoint = searchParams.get('endpoint') // connections, checkins, missing
+    const endpoint = searchParams.get('endpoint') // missing, safety, family
 
-    if (endpoint === 'connections') {
-      const auth = await requireUser(request, supabase)
-      if (auth.error || !auth.user) return auth.error
-
+    if (endpoint === 'missing') {
+      // Public endpoint - no auth required
       const { data, error } = await supabase
-        .from('family_connections')
+        .from('missing_persons')
         .select('*')
-        .eq('user_id', auth.user.id)
+        .eq('status', 'active')
         .order('created_at', { ascending: false })
+        .limit(100)
 
       if (error) throw error
-      return NextResponse.json({ connections: data || [] })
+      return NextResponse.json({ missing_persons: data || [] })
     }
 
-    if (endpoint === 'checkins') {
-      const auth = await requireUser(request, supabase)
-      if (auth.error || !auth.user) return auth.error
+    // Private endpoints - require auth
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
 
+    if (endpoint === 'safety') {
       const { data, error } = await supabase
         .from('safety_checkins')
         .select('*')
@@ -73,6 +74,17 @@ export async function GET(request: NextRequest) {
 
       if (error) throw error
       return NextResponse.json({ checkins: data || [] })
+    }
+
+    if (endpoint === 'family') {
+      const { data, error } = await supabase
+        .from('family_connections')
+        .select('*')
+        .eq('user_id', auth.user.id)
+        .order('created_at', { ascending: false })
+
+      if (error) throw error
+      return NextResponse.json({ family_members: data || [] })
     }
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
@@ -95,34 +107,35 @@ export async function POST(request: NextRequest) {
     const auth = await requireUser(request, supabase)
     if (auth.error || !auth.user) return auth.error
 
-    const body = await parseJson(request, familySafetyActionSchema)
-    const payload = familySafetyActionSchema.parse(body)
+    const parsed = await parseJson(request, familySafetyActionSchema)
+    if (parsed.error || !parsed.data) return parsed.error
 
-    if (payload.action === 'create_connection') {
+    const payload = parsed.data
+
+    if (payload.action === 'add_family') {
       const { data, error } = await supabase
         .from('family_connections')
         .insert({
           user_id: auth.user.id,
           family_member_id: payload.family_member_id || null,
-          relation_type: payload.relation_type,
-          member_name: payload.member_name,
-          contact_info: payload.contact_info || null,
+          relation: payload.relation,
         })
         .select()
         .single()
 
       if (error) throw error
-      return NextResponse.json({ connection: data }, { status: 201 })
+      return NextResponse.json({ family_connection: data }, { status: 201 })
     }
 
-    if (payload.action === 'create_checkin') {
+    if (payload.action === 'checkin') {
       const { data, error } = await supabase
         .from('safety_checkins')
         .insert({
           user_id: auth.user.id,
-          safety_level: payload.safety_level,
-          location_name: payload.location_name || null,
-          notes: payload.notes || null,
+          status: payload.status,
+          location: payload.location || null,
+          message: payload.message,
+          sent_via: payload.sent_via,
         })
         .select()
         .single()
@@ -133,21 +146,23 @@ export async function POST(request: NextRequest) {
 
     if (payload.action === 'report_missing') {
       const { data, error } = await supabase
-        .from('missing_person_reports')
+        .from('missing_persons')
         .insert({
           reported_by_user_id: auth.user.id,
-          person_name: payload.person_name,
-          last_seen_location: payload.last_seen_location,
-          last_seen_date: payload.last_seen_date || null,
+          first_name: payload.first_name,
+          last_name: payload.last_name,
+          age: payload.age || null,
+          gender: payload.gender || null,
           description: payload.description,
-          contact_person: payload.contact_person,
+          last_seen_location: payload.last_seen_location,
+          photo_url: payload.photo_url || null,
           status: 'active',
         })
         .select()
         .single()
 
       if (error) throw error
-      return NextResponse.json({ report: data }, { status: 201 })
+      return NextResponse.json({ missing_person: data }, { status: 201 })
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })

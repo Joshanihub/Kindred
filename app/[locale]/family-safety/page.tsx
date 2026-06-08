@@ -98,7 +98,7 @@ export default function FamilySafetyPage() {
 
   async function fetchMissingPeople() {
     try {
-      const response = await fetch('/api/family-reunification?endpoint=missing', { cache: 'no-store' })
+      const response = await fetch('/api/family-safety?endpoint=missing', { cache: 'no-store' })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Failed to load missing persons')
       setMissingPeople(data.missing_persons || [])
@@ -115,8 +115,8 @@ export default function FamilySafetyPage() {
 
     const headers = { Authorization: `Bearer ${token}` }
     const [checkinsResponse, familyResponse] = await Promise.all([
-      fetch('/api/family-reunification?endpoint=safety', { headers, cache: 'no-store' }),
-      fetch('/api/family-reunification?endpoint=family', { headers, cache: 'no-store' }),
+      fetch('/api/family-safety?endpoint=safety', { headers, cache: 'no-store' }),
+      fetch('/api/family-safety?endpoint=family', { headers, cache: 'no-store' }),
     ])
     const [checkinsData, familyData] = await Promise.all([
       checkinsResponse.json(),
@@ -135,7 +135,7 @@ export default function FamilySafetyPage() {
       const token = await getAccessToken()
       if (!token) throw new Error('Sign in before saving family safety information.')
 
-      const response = await fetch('/api/family-reunification', {
+      const response = await fetch('/api/family-safety', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
