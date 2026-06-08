@@ -13,6 +13,12 @@ const badgeSchema = z.object({
   badge_type: z.string().trim().min(2).max(80),
 })
 
+const verificationUpdateSchema = z.object({
+  verification_id: z.string().uuid().optional(),
+  badge_id: z.string().uuid().optional(),
+  status: z.enum(['pending', 'approved', 'rejected']).optional(),
+})
+
 export async function GET(request: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
   console.log(JSON.stringify({
@@ -162,5 +168,87 @@ export async function PUT(request: NextRequest) {
       { error: 'Failed to award badge' },
       { status: 500 }
     )
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'verification:patch', 20)
+    if (limited) return limited
+
+    const auth = await requireRole(request, supabase, ['admin', 'moderator'])
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, verificationUpdateSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { verification_id, status } = parsed.data
+
+    if (!verification_id || !status) {
+      return NextResponse.json({ error: 'Missing verification_id or status' }, { status: 400 })
+    }
+
+    const { data, error } = await supabase
+      .from('helper_verification')
+      .update({ status, reviewed_at: new Date(), reviewed_by: auth.user.id })
+      .eq('id', verification_id)
+      .select()
+      .single()
+
+    if (error) throw error
+    return NextResponse.json({ verification: data })
+  } catch (error) {
+    console.error('Error updating verification:', error)
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
+    }
+    return NextResponse.json({ error: 'Failed to update verification' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'verification:delete', 10)
+    if (limited) return limited
+
+    const auth = await requireRole(request, supabase, ['admin'])
+    if (auth.error || !auth.user) return auth.error
+
+    const { searchParams } = new URL(request.url)
+    const type = searchParams.get('type') // verification or badge
+    const id = searchParams.get('id')
+
+    if (!type || !id) {
+      return NextResponse.json({ error: 'Missing type or id parameter' }, { status: 400 })
+    }
+
+    if (type === 'verification') {
+      const { error } = await supabase
+        .from('helper_verification')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'badge') {
+      const { error } = await supabase
+        .from('helper_badges')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
+  } catch (error) {
+    console.error('Error deleting verification:', error)
+    return NextResponse.json({ error: 'Failed to delete verification' }, { status: 500 })
   }
 }

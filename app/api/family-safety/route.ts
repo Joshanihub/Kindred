@@ -28,6 +28,20 @@ const familySafetyActionSchema = z.discriminatedUnion('action', [
   }),
 ])
 
+const familySafetyUpdateSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('update_family'),
+    connection_id: z.string().uuid(),
+    relation: z.string().trim().min(1).max(80).optional(),
+  }),
+  z.object({
+    action: z.literal('update_missing'),
+    missing_person_id: z.string().uuid(),
+    status: z.enum(['active', 'found', 'resolved']).optional(),
+    description: z.string().trim().max(2000).optional(),
+  }),
+])
+
 export async function GET(request: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
   console.log(JSON.stringify({
@@ -172,5 +186,147 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
     return NextResponse.json({ error: 'Failed to process request' }, { status: 500 })
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+
+  try {
+    const limited = await rateLimit(request, 'family-safety:patch', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, familySafetyUpdateSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const payload = parsed.data
+
+    if (payload.action === 'update_family') {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('family_connections')
+        .select('user_id')
+        .eq('id', payload.connection_id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { data, error } = await supabase
+        .from('family_connections')
+        .update({ relation: payload.relation })
+        .eq('id', payload.connection_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ family_connection: data })
+    }
+
+    if (payload.action === 'update_missing') {
+      // Verify ownership or admin
+      const { data: existing, error: fetchError } = await supabase
+        .from('missing_persons')
+        .select('reported_by_user_id')
+        .eq('id', payload.missing_person_id)
+        .single()
+
+      if (fetchError || existing?.reported_by_user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (payload.status) updateData.status = payload.status
+      if (payload.description) updateData.description = payload.description
+
+      const { data, error } = await supabase
+        .from('missing_persons')
+        .update(updateData)
+        .eq('id', payload.missing_person_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ missing_person: data })
+    }
+
+    return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
+  } catch (error) {
+    console.error('Error in family safety PATCH:', error)
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
+    }
+    return NextResponse.json({ error: 'Failed to update' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+
+  try {
+    const limited = await rateLimit(request, 'family-safety:delete', 10)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const { searchParams } = new URL(request.url)
+    const type = searchParams.get('type') // connection or missing
+    const id = searchParams.get('id')
+
+    if (!type || !id) {
+      return NextResponse.json({ error: 'Missing type or id parameter' }, { status: 400 })
+    }
+
+    if (type === 'connection') {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('family_connections')
+        .select('user_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('family_connections')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'missing') {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('missing_persons')
+        .select('reported_by_user_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.reported_by_user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('missing_persons')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
+  } catch (error) {
+    console.error('Error in family safety DELETE:', error)
+    return NextResponse.json({ error: 'Failed to delete' }, { status: 500 })
   }
 }

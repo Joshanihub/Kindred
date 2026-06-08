@@ -22,6 +22,13 @@ const matchSchema = z.object({
   quantity_matched: z.coerce.number().positive(),
 })
 
+const supplyUpdateSchema = z.object({
+  supply_id: z.string().uuid(),
+  status: z.enum(['open', 'available', 'matched', 'completed', 'cancelled']).optional(),
+  quantity: z.coerce.number().positive().optional(),
+  description: z.string().trim().max(2000).optional(),
+})
+
 export async function GET(request: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
   console.log(JSON.stringify({
@@ -166,5 +173,111 @@ export async function PUT(request: NextRequest) {
       { error: 'Failed to match supplies' },
       { status: 500 }
     )
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'supply-matching:patch', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, supplyUpdateSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { supply_id, status, quantity, description } = parsed.data
+
+    // Verify ownership (check both request and offer tables)
+    const { data: requestData } = await supabase
+      .from('supply_requests')
+      .select('user_id')
+      .eq('id', supply_id)
+      .single()
+
+    const { data: offerData } = await supabase
+      .from('supply_offers')
+      .select('supplier_id')
+      .eq('id', supply_id)
+      .single()
+
+    const owner = requestData?.user_id || offerData?.supplier_id
+    if (owner !== auth.user.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+    }
+
+    const updateData: Record<string, any> = {}
+    if (status) updateData.status = status
+    if (quantity) updateData.quantity = quantity
+    if (description) updateData.description = description
+
+    const table = requestData ? 'supply_requests' : 'supply_offers'
+    const { data, error } = await supabase
+      .from(table)
+      .update(updateData)
+      .eq('id', supply_id)
+      .select()
+      .single()
+
+    if (error) throw error
+    return NextResponse.json({ item: data })
+  } catch (error) {
+    console.error('Error updating supply:', error)
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
+    }
+    return NextResponse.json({ error: 'Failed to update supply' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'supply-matching:delete', 10)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const { searchParams } = new URL(request.url)
+    const supply_id = searchParams.get('id')
+
+    if (!supply_id) {
+      return NextResponse.json({ error: 'Missing id parameter' }, { status: 400 })
+    }
+
+    // Verify ownership
+    const { data: requestData } = await supabase
+      .from('supply_requests')
+      .select('user_id')
+      .eq('id', supply_id)
+      .single()
+
+    const { data: offerData } = await supabase
+      .from('supply_offers')
+      .select('supplier_id')
+      .eq('id', supply_id)
+      .single()
+
+    const owner = requestData?.user_id || offerData?.supplier_id
+    if (owner !== auth.user.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+    }
+
+    const table = requestData ? 'supply_requests' : 'supply_offers'
+    const { error } = await supabase
+      .from(table)
+      .delete()
+      .eq('id', supply_id)
+
+    if (error) throw error
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('Error deleting supply:', error)
+    return NextResponse.json({ error: 'Failed to delete supply' }, { status: 500 })
   }
 }

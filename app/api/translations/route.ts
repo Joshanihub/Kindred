@@ -25,6 +25,12 @@ const translationActionSchema = z.discriminatedUnion('action', [
   }),
 ])
 
+const translationUpdateSchema = z.object({
+  request_id: z.string().uuid(),
+  is_urgent: z.boolean().optional(),
+  status: z.enum(['pending', 'in_progress', 'completed', 'cancelled']).optional(),
+})
+
 export async function GET(request: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
   console.log(JSON.stringify({
@@ -170,5 +176,94 @@ export async function POST(request: NextRequest) {
       { error: 'Failed to process translation request' },
       { status: 500 }
     )
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'translations:patch', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, translationUpdateSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { request_id, is_urgent, status } = parsed.data
+
+    // Verify ownership
+    const { data: existing, error: fetchError } = await supabase
+      .from('translation_requests')
+      .select('user_id')
+      .eq('id', request_id)
+      .single()
+
+    if (fetchError || existing?.user_id !== auth.user.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+    }
+
+    const updateData: Record<string, any> = {}
+    if (is_urgent !== undefined) updateData.is_urgent = is_urgent
+    if (status) updateData.status = status
+
+    const { data, error } = await supabase
+      .from('translation_requests')
+      .update(updateData)
+      .eq('id', request_id)
+      .select()
+      .single()
+
+    if (error) throw error
+    return NextResponse.json({ request: data })
+  } catch (error) {
+    console.error('Error updating translation:', error)
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
+    }
+    return NextResponse.json({ error: 'Failed to update translation' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'translations:delete', 10)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const { searchParams } = new URL(request.url)
+    const request_id = searchParams.get('id')
+
+    if (!request_id) {
+      return NextResponse.json({ error: 'Missing id parameter' }, { status: 400 })
+    }
+
+    // Verify ownership
+    const { data: existing, error: fetchError } = await supabase
+      .from('translation_requests')
+      .select('user_id')
+      .eq('id', request_id)
+      .single()
+
+    if (fetchError || existing?.user_id !== auth.user.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+    }
+
+    const { error } = await supabase
+      .from('translation_requests')
+      .delete()
+      .eq('id', request_id)
+
+    if (error) throw error
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('Error deleting translation:', error)
+    return NextResponse.json({ error: 'Failed to delete translation' }, { status: 500 })
   }
 }

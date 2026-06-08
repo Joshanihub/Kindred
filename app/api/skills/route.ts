@@ -20,6 +20,14 @@ const skillsActionSchema = z.discriminatedUnion('action', [
   }),
 ])
 
+const skillsUpdateSchema = z.object({
+  class_id: z.string().uuid().optional(),
+  enrollment_id: z.string().uuid().optional(),
+  description: z.string().trim().max(3000).optional(),
+  max_participants: z.coerce.number().int().positive().max(1000).optional(),
+  completion_status: z.enum(['enrolled', 'in_progress', 'completed', 'dropped']).optional(),
+})
+
 export async function GET(request: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
   console.log(JSON.stringify({
@@ -143,5 +151,150 @@ export async function POST(request: NextRequest) {
       { error: 'Failed to process skills request' },
       { status: 500 }
     )
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'skills:patch', 20)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const parsed = await parseJson(request, skillsUpdateSchema)
+    if (parsed.error || !parsed.data) return parsed.error
+
+    const { class_id, enrollment_id, description, max_participants, completion_status } = parsed.data
+
+    if (class_id) {
+      // Update class - verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('skill_classes')
+        .select('instructor_id')
+        .eq('id', class_id)
+        .single()
+
+      if (fetchError || existing?.instructor_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (description) updateData.description = description
+      if (max_participants) updateData.max_participants = max_participants
+
+      const { data, error } = await supabase
+        .from('skill_classes')
+        .update(updateData)
+        .eq('id', class_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ class: data })
+    }
+
+    if (enrollment_id) {
+      // Update enrollment - verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('skill_enrollments')
+        .select('user_id')
+        .eq('id', enrollment_id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const updateData: Record<string, any> = {}
+      if (completion_status) updateData.completion_status = completion_status
+
+      const { data, error } = await supabase
+        .from('skill_enrollments')
+        .update(updateData)
+        .eq('id', enrollment_id)
+        .select()
+        .single()
+
+      if (error) throw error
+      return NextResponse.json({ enrollment: data })
+    }
+
+    return NextResponse.json({ error: 'Missing class_id or enrollment_id' }, { status: 400 })
+  } catch (error) {
+    console.error('Error updating skills:', error)
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
+    }
+    return NextResponse.json({ error: 'Failed to update skills' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+
+  try {
+    const limited = await rateLimit(request, 'skills:delete', 10)
+    if (limited) return limited
+
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+
+    const { searchParams } = new URL(request.url)
+    const type = searchParams.get('type') // class or enrollment
+    const id = searchParams.get('id')
+
+    if (!type || !id) {
+      return NextResponse.json({ error: 'Missing type or id parameter' }, { status: 400 })
+    }
+
+    if (type === 'class') {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('skill_classes')
+        .select('instructor_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.instructor_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('skill_classes')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    if (type === 'enrollment') {
+      // Verify ownership
+      const { data: existing, error: fetchError } = await supabase
+        .from('skill_enrollments')
+        .select('user_id')
+        .eq('id', id)
+        .single()
+
+      if (fetchError || existing?.user_id !== auth.user.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
+      }
+
+      const { error } = await supabase
+        .from('skill_enrollments')
+        .delete()
+        .eq('id', id)
+
+      if (error) throw error
+      return NextResponse.json({ success: true })
+    }
+
+    return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
+  } catch (error) {
+    console.error('Error deleting skills:', error)
+    return NextResponse.json({ error: 'Failed to delete skills' }, { status: 500 })
   }
 }
