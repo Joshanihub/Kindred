@@ -38,6 +38,9 @@ export async function GET(request: NextRequest) {
   }));
 
   try {
+    const limited = await rateLimit(request, 'translations:get', 30)
+    if (limited) return limited
+
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // requests or translators
     if (endpoint === 'requests') {

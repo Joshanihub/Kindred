@@ -35,6 +35,9 @@ export async function GET(request: NextRequest) {
   }));
 
   try {
+    const limited = await rateLimit(request, 'news:get', 30)
+    if (limited) return limited
+
     const { searchParams } = new URL(request.url)
     const crisis_id = searchParams.get('crisis_id')
     const language = searchParams.get('language') || 'en'
