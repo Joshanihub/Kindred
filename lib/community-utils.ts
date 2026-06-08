@@ -1,4 +1,5 @@
-import { supabase } from './supabase'
+import { createClient } from '@/lib/supabase/client'
+const supabase = createClient()
 
 /**
  * Get all active community groups

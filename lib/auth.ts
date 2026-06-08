@@ -1,4 +1,5 @@
-import { supabase } from './supabase'
+import { createClient } from '@/lib/supabase/client'
+const supabase = createClient()
 import { User } from './types'
 
 export async function signUp(email: string, password: string, displayName: string) {
