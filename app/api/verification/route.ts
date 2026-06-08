@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
       .eq('user_id', user_id)
       .order('created_at', { ascending: false })
 
-    return NextResponse.json({ 
+    return NextResponse.json({
       verifications: data || [],
       badges: badges || []
     })
