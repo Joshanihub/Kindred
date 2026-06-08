@@ -7,6 +7,12 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // Compress responses
+  compress: true,
+  // Disable powered-by header
+  poweredByHeader: false,
+  // Production source maps disabled for security
+  productionBrowserSourceMaps: false,
 }
 
 export default withNextIntl(nextConfig)

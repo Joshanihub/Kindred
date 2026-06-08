@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSupabase } from '@/lib/supabase'
+import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireRole } from '@/lib/api-security'
 import { z } from 'zod'
-
-const supabase = getServerSupabase()
 
 const supplyChainSchema = z.object({
   donation_id: z.string().uuid(),
@@ -18,6 +16,17 @@ const supplyChainSchema = z.object({
 })
 
 export async function GET(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: request.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'GET',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const { searchParams } = new URL(request.url)
     const donation_id = searchParams.get('donation_id')
@@ -41,6 +50,17 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: request.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'POST',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const limited = await rateLimit(request, 'supply-chain:post', 30)
     if (limited) return limited

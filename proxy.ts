@@ -53,6 +53,9 @@ export default async function proxy(request: NextRequest) {
   }
 
   // 2. Handle Locale Redirection and Response Generation
+  const requestId = crypto.randomUUID()
+  request.headers.set('x-request-id', requestId)
+  
   const response = intlMiddleware(request)
   
   // DEBUG LOG
@@ -66,6 +69,7 @@ export default async function proxy(request: NextRequest) {
 
   // 3. Update Supabase session
   const finalResponse = await updateSession(request, response)
+  finalResponse.headers.set('X-Request-Id', requestId)
 
   // 4. Add security headers
   const nonce = Buffer.from(Math.random().toString()).toString('base64').slice(0, 16)

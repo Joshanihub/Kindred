@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { getAdminClient } from '@/lib/supabase'
 
-const supabase = getServerSupabase()
+const supabase = getAdminClient()
 
 export interface SMSMessage {
   phoneNumber: string

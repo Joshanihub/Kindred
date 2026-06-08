@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSupabase } from '@/lib/supabase'
+import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { inngest } from '@/inngest/client'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
-
-const supabase = getServerSupabase()
 
 const supplyListingSchema = z.object({
   supply_type: z.string().trim().min(2).max(80),
@@ -24,6 +23,17 @@ const matchSchema = z.object({
 })
 
 export async function GET(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: request.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'GET',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const { searchParams } = new URL(request.url)
     const type = searchParams.get('type') || 'requests' // requests or offers
@@ -50,6 +60,17 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: request.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'POST',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const limited = await rateLimit(request, 'supply-matching:post', 30)
     if (limited) return limited
@@ -76,13 +97,19 @@ export async function POST(request: NextRequest) {
       ...(isRequest && { user_id: auth.user.id, urgency_level, status: 'open' }),
       ...(!isRequest && { supplier_id: auth.user.id, status: 'available' })
     }
-
+    
     const { data, error } = await supabase
       .from(table)
       .insert([payload])
       .select()
 
     if (error) throw error
+
+    // Phase 2: Trigger async matching job
+    await inngest.send({
+      name: 'supply.created',
+      data: { crisis_id: data?.[0]?.crisis_id || 'global', supply_id: data?.[0]?.id }
+    })
 
     return NextResponse.json({ item: data?.[0] }, { status: 201 })
   } catch (error) {
@@ -96,6 +123,17 @@ export async function POST(request: NextRequest) {
 
 // Match supplies endpoint
 export async function PUT(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: request.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'PUT',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const limited = await rateLimit(request, 'supply-matching:put', 30)
     if (limited) return limited

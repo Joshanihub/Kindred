@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSupabase } from '@/lib/supabase'
-
-const supabase = getServerSupabase()
+import { getAuthenticatedServerClient } from '@/lib/supabase'
 
 // GET: Fetch mentors with filters
 export async function GET(req: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(req);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: req.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'GET',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const { searchParams } = new URL(req.url)
     const expertise = searchParams.get('expertise')
@@ -45,6 +54,17 @@ export async function GET(req: NextRequest) {
 
 // POST: Create mentor profile
 export async function POST(req: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(req);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: req.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'POST',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const { userId, fullName, expertise, languages, city, country } = await req.json()
 

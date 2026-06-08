@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSupabase } from '@/lib/supabase'
+import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
-
-const supabase = getServerSupabase()
 
 const legalAidActionSchema = z.discriminatedUnion('action', [
   z.object({
@@ -26,6 +24,17 @@ const legalAidActionSchema = z.discriminatedUnion('action', [
 ])
 
 export async function GET(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: request.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'GET',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // lawyers, resources, cases
@@ -80,6 +89,17 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: request.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'POST',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const limited = await rateLimit(request, 'legal-aid:post', 20)
     if (limited) return limited

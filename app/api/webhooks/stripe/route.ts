@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSupabase } from '@/lib/supabase'
+import { getAdminClient } from '@/lib/supabase'
 import Stripe from 'stripe'
 
 function getStripe() {
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const supabaseAdmin = getServerSupabase()
+  const supabaseAdmin = getAdminClient()
 
   try {
     const { error: eventInsertError } = await supabaseAdmin

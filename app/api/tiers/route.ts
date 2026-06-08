@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSupabase } from '@/lib/supabase'
+import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
 import { sendSMS, createUSSDSession } from '@/lib/sms-ussd-service'
+import { inngest } from '@/inngest/client'
 import { processVoiceCommand } from '@/lib/voice-interface'
 import { findMatches } from '@/lib/ai-matching-engine'
 import { monitorCrisisSources } from '@/lib/crisis-detection'
@@ -17,8 +18,7 @@ import { submitPeerReview } from '@/lib/peer-review'
 import { getDashboardData } from '@/lib/admin-analytics'
 import { activateEmergencyMode, queueMessage } from '@/lib/emergency-mode'
 import { predictDisplacementFlows, registerDisplacementFlow } from '@/lib/displacement-tracking'
-
-const supabase = getServerSupabase()
+import { isFeatureEnabled } from '@/lib/feature-flags'
 
 const tierActionSchema = z.object({
   action: z.string().trim().min(2).max(80),
@@ -39,8 +39,18 @@ const adminActions = new Set([
   'predict-displacement',
 ])
 
-// TIER 5: SMS/USSD
 export async function POST(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: request.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'POST',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const limited = await rateLimit(request, 'tiers:post', 30)
     if (limited) return limited
@@ -62,26 +72,69 @@ export async function POST(request: NextRequest) {
     payload.reviewerId = payload.reviewerId || auth.user.id
 
     switch (action) {
+      // TIER 3
+      case 'find-matches':
+        if (!(await isFeatureEnabled(request, 'tier_3_ai_matching', payload.userId))) {
+          return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
+        }
+        return await handleMatching(payload)
+
+      // TIER 5
       case 'send-sms':
+        if (!(await isFeatureEnabled(request, 'tier_5_sms_ussd', payload.userId))) {
+          return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
+        }
         return await handleSendSMS(payload)
       case 'create-ussd-session':
+        if (!(await isFeatureEnabled(request, 'tier_5_sms_ussd', payload.userId))) {
+          return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
+        }
         return await handleUSSDSession(payload)
+      
+      // TIER 4
+      case 'blockchain-donation':
+        if (!(await isFeatureEnabled(request, 'tier_4_blockchain', payload.userId))) {
+          return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
+        }
+        return await handleBlockchainDonation(payload)
+
+      // TIER 6
+      case 'ngo-credentials':
+        if (!(await isFeatureEnabled(request, 'tier_6_ngo_ingestion', payload.userId))) {
+          return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
+        }
+        return await handleNGOCredentials(payload)
+      case 'ingest-ngo-data':
+        if (!(await isFeatureEnabled(request, 'tier_6_ngo_ingestion', payload.userId))) {
+          return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
+        }
+        return await handleNGODataIngestion(payload)
+
+      // TIER 7
+      case 'enroll-biometric':
+        if (!(await isFeatureEnabled(request, 'tier_7_biometrics', payload.userId))) {
+          return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
+        }
+        return await handleBiometricEnroll(payload)
+      case 'verify-biometric':
+        if (!(await isFeatureEnabled(request, 'tier_7_biometrics', payload.userId))) {
+          return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
+        }
+        return await handleBiometricVerify(payload)
+
+      // TIER 8
+      case 'emergency-mode':
+        if (!(await isFeatureEnabled(request, 'tier_8_emergency_mode', payload.userId))) {
+          return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
+        }
+        return await handleEmergencyMode(payload)
+
       case 'process-voice':
         return await handleVoiceCommand(payload)
-      case 'find-matches':
-        return await handleMatching(payload)
       case 'detect-crises':
         return await handleCrisisDetection()
       case 'submit-verification':
         return await handleVerification(payload)
-
-      // TIER 6
-      case 'ngo-credentials':
-        return await handleNGOCredentials(payload)
-      case 'ingest-ngo-data':
-        return await handleNGODataIngestion(payload)
-      case 'blockchain-donation':
-        return await handleBlockchainDonation(payload)
       case 'forecast-resources':
         return await handleResourceForecast(payload)
       case 'send-remittance':
@@ -90,20 +143,10 @@ export async function POST(request: NextRequest) {
         return await handleKnowledgeArticle(payload)
       case 'search-knowledge':
         return await handleKnowledgeSearch(payload)
-
-      // TIER 7
-      case 'enroll-biometric':
-        return await handleBiometricEnroll(payload)
-      case 'verify-biometric':
-        return await handleBiometricVerify(payload)
       case 'submit-review':
         return await handlePeerReview(payload)
       case 'admin-dashboard':
         return await handleAdminDashboard(payload)
-
-      // TIER 8
-      case 'emergency-mode':
-        return await handleEmergencyMode(payload)
       case 'queue-message':
         return await handleMessageQueue(payload)
       case 'predict-displacement':
@@ -122,13 +165,15 @@ export async function POST(request: NextRequest) {
 
 // Handlers
 async function handleSendSMS(payload: any) {
-  const result = await sendSMS({
-    phoneNumber: payload.phoneNumber,
-    messageText: payload.message,
-    messageType: payload.type || 'ALERT',
-    userId: payload.userId,
+  await inngest.send({
+    name: 'sms.bulk-send',
+    data: {
+      recipients: [{ phone: payload.phoneNumber }],
+      message: payload.message,
+    }
   })
-  return NextResponse.json(result)
+  
+  return NextResponse.json({ jobId: 'queued', status: 'processing' }, { status: 202 })
 }
 
 async function handleUSSDSession(payload: any) {

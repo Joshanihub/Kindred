@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSupabase } from '@/lib/supabase'
+import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
 import { fetchGdacsCrises, fetchReliefWebCrises } from '@/lib/crisis-data-providers'
 import { z } from 'zod'
-
-const supabase = getServerSupabase()
 
 const createCrisisAlertSchema = z.object({
   action: z.literal('create_alert').optional(),
@@ -30,6 +28,17 @@ const subscribeSchema = z.object({
 const crisisPostSchema = z.union([subscribeSchema, createCrisisAlertSchema])
 
 export async function GET(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: request.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'GET',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status') || 'active'
@@ -78,6 +87,17 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: request.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'POST',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const limited = await rateLimit(request, 'crisis-alerts:post', 20)
     if (limited) return limited

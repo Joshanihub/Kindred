@@ -89,3 +89,11 @@ Thumbs.db
 nvn
 .agents/
 skills-lock.json
+
+# Test coverage reports
+coverage/
+*.coverage
+.coverage
+
+# Generated documentation (if any)
+# coverage reports or build artifacts

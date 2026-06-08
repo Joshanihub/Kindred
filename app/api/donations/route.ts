@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSupabase, supabase } from '@/lib/supabase'
+import { getAuthenticatedServerClient, getAdminClient, supabase as globalSupabase } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { errorLogger } from '@/lib/error-logger'
-import Stripe from 'stripe'
+import { safeStripeCreatePaymentIntent } from '@/lib/external-apis'
+import { checkIdempotency, saveIdempotencyResult } from '@/lib/idempotency'
+import { logger } from '@/lib/logger'
 import { z } from 'zod'
 
 const createDonationSchema = z.object({
@@ -13,29 +15,38 @@ const createDonationSchema = z.object({
   donorEmail: z.string().email().optional().nullable(),
 })
 
-function getStripe() {
-  const secretKey = process.env.STRIPE_SECRET_KEY
-
-  if (!secretKey) {
-    throw new Error('STRIPE_SECRET_KEY is not configured')
-  }
-
-  return new Stripe(secretKey, {
-    apiVersion: '2026-04-22.dahlia',
-  })
-}
+// Stripe logic moved to lib/external-apis.ts
 
 export async function POST(request: NextRequest) {
+  const startTime = Date.now()
+  const requestId = request.headers.get('x-request-id') || crypto.randomUUID()
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+  const userId = authContext?.data?.user?.id
+
+  logger.apiRequest({
+    requestId,
+    endpoint: '/api/donations',
+    method: 'POST',
+    userId,
+    rlsEnforced: true,
+  })
+
   try {
     const limited = await rateLimit(request, 'donations:post', 10)
     if (limited) return limited
+
+    // Idempotency check — prevent duplicate donations
+    const auth = await requireUser(request, supabase)
+    if (auth.error || !auth.user) return auth.error
+    const idempotency = await checkIdempotency(request.headers, auth.user.id, '/api/donations')
+    if (idempotency.cached) return idempotency.response
 
     const parsed = await parseJson(request, createDonationSchema)
     if (parsed.error || !parsed.data) return parsed.error
 
     const { campaignId, amount, anonymous, message, donorEmail } = parsed.data
 
-    const supabaseAdmin = getServerSupabase()
+    const supabaseAdmin = getAdminClient()
 
     // Verify campaign exists
     const { data: campaign } = await supabaseAdmin
@@ -51,10 +62,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const stripe = getStripe()
-
-    // Create Stripe payment intent
-    const paymentIntent = await stripe.paymentIntents.create({
+    // Create Stripe payment intent via Circuit Breaker
+    const paymentIntent = await safeStripeCreatePaymentIntent({
       amount: Math.round(amount * 100), // Convert to cents
       currency: 'usd',
       receipt_email: donorEmail || undefined,
@@ -65,9 +74,7 @@ export async function POST(request: NextRequest) {
         enabled: true,
       },
       expand: ['latest_charge'],
-    }, {
-      idempotencyKey: `donation:${campaignId}:${amount}:${donorEmail || 'anonymous'}:${Date.now()}`,
-    })
+    }, `donation:${campaignId}:${amount}:${donorEmail || 'anonymous'}:${Date.now()}`)
 
     // Create donation record in database
     const { data: donation, error } = await supabaseAdmin
@@ -95,7 +102,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       donationId: donation.id,
       clientSecret: paymentIntent.client_secret,
-      amount: paymentIntent.amount / 100,
+      amount: paymentIntent.amount ? paymentIntent.amount / 100 : amount,
       status: paymentIntent.status,
     })
   } catch (error) {
@@ -108,12 +115,23 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: request.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'GET',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const userId = request.nextUrl.searchParams.get('userId')
     const campaignId = request.nextUrl.searchParams.get('campaignId')
 
     if (userId) {
-      const auth = await requireUser(request, getServerSupabase())
+      const auth = await requireUser(request, supabase)
       if (auth.error || !auth.user) return auth.error
 
       if (auth.user.id !== userId && auth.user.role !== 'admin') {

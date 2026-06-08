@@ -1,9 +1,7 @@
 import { createHmac, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSupabase } from '@/lib/supabase'
+import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { rateLimit } from '@/lib/api-security'
-
-const supabase = getServerSupabase()
 
 function normalizePhone(phone: string) {
   return phone.replace(/[^\d+]/g, '')
@@ -64,6 +62,17 @@ function verifyTwilioSignature(request: NextRequest, params: Record<string, stri
 }
 
 export async function POST(request: NextRequest) {
+  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  console.log(JSON.stringify({
+    timestamp: new Date().toISOString(),
+    route: request.nextUrl.pathname,
+    clientType: 'authenticated',
+    userId: authContext?.data?.user?.id,
+    action: 'POST',
+    status: 'attempt',
+    rlsEnforced: true,
+  }));
+
   try {
     const limited = await rateLimit(request, 'family-sms-checkin', 60)
     if (limited) return limited
