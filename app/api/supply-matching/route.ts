@@ -54,8 +54,8 @@ export async function GET(request: NextRequest) {
 
     if (error) throw error
 
-    return NextResponse.json({ 
-      [isRequestList ? 'requests' : 'offers']: data || [] 
+    return NextResponse.json({
+      [isRequestList ? 'requests' : 'offers']: data || []
     })
   } catch (error) {
     console.error('Error fetching supplies:', error)
@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
       ...(isRequest && { user_id: auth.user.id, urgency_level, status: 'open' }),
       ...(!isRequest && { supplier_id: auth.user.id, status: 'available' })
     }
-    
+
     const { data, error } = await supabase
       .from(table)
       .insert([payload])
