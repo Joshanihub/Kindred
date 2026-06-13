@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { errorLogger } from '@/lib/error-logger'
 import { z } from 'zod'
 
 const communityActionSchema = z.discriminatedUnion('action', [
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json(data)
   } catch (error) {
-    console.error('Community API error:', error)
+    errorLogger.logServerError(error, { endpoint: 'community', method: 'GET' })
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }
@@ -126,7 +127,7 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     )
   } catch (error) {
-    console.error('Community POST error:', error)
+    errorLogger.logServerError(error, { endpoint: 'community', method: 'POST' })
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }
@@ -171,7 +172,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json(data?.[0] || {})
   } catch (error) {
-    console.error('Community PATCH error:', error)
+    errorLogger.logServerError(error, { endpoint: 'community', method: 'PATCH' })
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }
@@ -209,7 +210,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Community DELETE error:', error)
+    errorLogger.logServerError(error, { endpoint: 'community', method: 'DELETE' })
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

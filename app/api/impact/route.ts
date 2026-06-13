@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
   } catch (error) {
-    console.error('Error fetching impact data:', error)
+    errorLogger.logServerError(error, { endpoint: 'impact', context: 'Error fetching impact data:' })
     return NextResponse.json(
       { error: 'Failed to fetch impact data' },
       { status: 500 }
@@ -146,7 +147,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in impact:', error)
+    errorLogger.logServerError(error, { endpoint: 'impact', context: 'Error in impact:' })
     return NextResponse.json(
       { error: 'Failed to process impact request' },
       { status: 500 }

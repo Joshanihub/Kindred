@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
@@ -103,7 +104,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
   } catch (error) {
-    console.error('Error fetching family safety data:', error)
+    errorLogger.logServerError(error, { endpoint: 'family-safety', context: 'Error fetching family safety data:' })
     return NextResponse.json(
       { error: 'Failed to fetch family safety data' },
       { status: 500 }
@@ -181,7 +182,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in family safety POST:', error)
+    errorLogger.logServerError(error, { endpoint: 'family-safety', context: 'Error in family safety POST:' })
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
@@ -256,7 +257,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in family safety PATCH:', error)
+    errorLogger.logServerError(error, { endpoint: 'family-safety', context: 'Error in family safety PATCH:' })
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
@@ -326,7 +327,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
   } catch (error) {
-    console.error('Error in family safety DELETE:', error)
+    errorLogger.logServerError(error, { endpoint: 'family-safety', context: 'Error in family safety DELETE:' })
     return NextResponse.json({ error: 'Failed to delete' }, { status: 500 })
   }
 }

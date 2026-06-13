@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
@@ -69,7 +70,7 @@ export async function GET(request: NextRequest) {
       badges: badges || []
     })
   } catch (error) {
-    console.error('Error fetching verifications:', error)
+    errorLogger.logServerError(error, { endpoint: 'verification', context: 'Error fetching verifications:' })
     return NextResponse.json(
       { error: 'Failed to fetch verifications' },
       { status: 500 }
@@ -115,7 +116,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ verification: data?.[0] }, { status: 201 })
   } catch (error) {
-    console.error('Error creating verification:', error)
+    errorLogger.logServerError(error, { endpoint: 'verification', context: 'Error creating verification:' })
     return NextResponse.json(
       { error: 'Failed to create verification request' },
       { status: 500 }
@@ -163,7 +164,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json({ badge: data?.[0] })
   } catch (error) {
-    console.error('Error awarding badge:', error)
+    errorLogger.logServerError(error, { endpoint: 'verification', context: 'Error awarding badge:' })
     return NextResponse.json(
       { error: 'Failed to award badge' },
       { status: 500 }
@@ -200,7 +201,7 @@ export async function PATCH(request: NextRequest) {
     if (error) throw error
     return NextResponse.json({ verification: data })
   } catch (error) {
-    console.error('Error updating verification:', error)
+    errorLogger.logServerError(error, { endpoint: 'verification', context: 'Error updating verification:' })
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
@@ -248,7 +249,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
   } catch (error) {
-    console.error('Error deleting verification:', error)
+    errorLogger.logServerError(error, { endpoint: 'verification', context: 'Error deleting verification:' })
     return NextResponse.json({ error: 'Failed to delete verification' }, { status: 500 })
   }
 }

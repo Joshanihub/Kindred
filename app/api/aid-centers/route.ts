@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireRole } from '@/lib/api-security'
 import { z } from 'zod'
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ centers: data }, { status: 200 })
   } catch (error) {
-    console.error('Error fetching aid centers:', error)
+    errorLogger.logServerError(error, { endpoint: 'aid-centers', context: 'Error fetching aid centers:' })
     return NextResponse.json(
       { error: 'Failed to fetch aid centers' },
       { status: 500 }
@@ -131,7 +132,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ center: data[0] }, { status: 201 })
   } catch (error) {
-    console.error('Error creating aid center:', error)
+    errorLogger.logServerError(error, { endpoint: 'aid-centers', context: 'Error creating aid center:' })
     return NextResponse.json(
       { error: 'Failed to create aid center' },
       { status: 500 }

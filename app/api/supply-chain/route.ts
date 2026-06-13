@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireRole } from '@/lib/api-security'
 import { z } from 'zod'
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ transactions: data || [] })
   } catch (error) {
-    console.error('Error fetching supply chain:', error)
+    errorLogger.logServerError(error, { endpoint: 'supply-chain', context: 'Error fetching supply chain:' })
     return NextResponse.json(
       { error: 'Failed to fetch supply chain' },
       { status: 500 }
@@ -94,7 +95,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ transaction: data?.[0] }, { status: 201 })
   } catch (error) {
-    console.error('Error in supply chain:', error)
+    errorLogger.logServerError(error, { endpoint: 'supply-chain', context: 'Error in supply chain:' })
     return NextResponse.json(
       { error: 'Failed to process supply chain' },
       { status: 500 }

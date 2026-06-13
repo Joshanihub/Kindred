@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { rateLimit, parseJson } from '@/lib/api-security'
 import { z } from 'zod'
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(data || [])
   } catch (error) {
-    console.error('resources:get error:', error)
+    errorLogger.logServerError(error, { endpoint: 'resources', context: 'resources:get error:' })
     return NextResponse.json(
       { error: 'Failed to fetch resources' },
       { status: 500 }
@@ -94,7 +95,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(data, { status: 201 })
   } catch (error) {
-    console.error('resources:post error:', error)
+    errorLogger.logServerError(error, { endpoint: 'resources', context: 'resources:post error:' })
     return NextResponse.json(
       { error: 'Failed to create resource' },
       { status: 500 }
@@ -154,7 +155,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json(data)
   } catch (error) {
-    console.error('resources:patch error:', error)
+    errorLogger.logServerError(error, { endpoint: 'resources', context: 'resources:patch error:' })
     return NextResponse.json(
       { error: 'Failed to update resource' },
       { status: 500 }
@@ -208,7 +209,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('resources:delete error:', error)
+    errorLogger.logServerError(error, { endpoint: 'resources', context: 'resources:delete error:' })
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

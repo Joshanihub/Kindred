@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { inngest } from '@/inngest/client'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
@@ -58,7 +59,7 @@ export async function GET(request: NextRequest) {
       [isRequestList ? 'requests' : 'offers']: data || []
     })
   } catch (error) {
-    console.error('Error fetching supplies:', error)
+    errorLogger.logServerError(error, { endpoint: 'supply-matching', context: 'Error fetching supplies:' })
     return NextResponse.json(
       { error: 'Failed to fetch supplies' },
       { status: 500 }
@@ -120,7 +121,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ item: data?.[0] }, { status: 201 })
   } catch (error) {
-    console.error('Error creating supply:', error)
+    errorLogger.logServerError(error, { endpoint: 'supply-matching', context: 'Error creating supply:' })
     return NextResponse.json(
       { error: 'Failed to create supply listing' },
       { status: 500 }
@@ -168,7 +169,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json({ match: data?.[0] })
   } catch (error) {
-    console.error('Error matching supplies:', error)
+    errorLogger.logServerError(error, { endpoint: 'supply-matching', context: 'Error matching supplies:' })
     return NextResponse.json(
       { error: 'Failed to match supplies' },
       { status: 500 }
@@ -225,7 +226,7 @@ export async function PATCH(request: NextRequest) {
     if (error) throw error
     return NextResponse.json({ item: data })
   } catch (error) {
-    console.error('Error updating supply:', error)
+    errorLogger.logServerError(error, { endpoint: 'supply-matching', context: 'Error updating supply:' })
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
@@ -277,7 +278,7 @@ export async function DELETE(request: NextRequest) {
     if (error) throw error
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Error deleting supply:', error)
+    errorLogger.logServerError(error, { endpoint: 'supply-matching', context: 'Error deleting supply:' })
     return NextResponse.json({ error: 'Failed to delete supply' }, { status: 500 })
   }
 }

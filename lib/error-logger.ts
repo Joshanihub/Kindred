@@ -11,6 +11,35 @@ type ErrorContext = {
   [key: string]: any
 }
 
+/**
+ * Extract a readable message from any thrown value.
+ * Supabase AuthApiError / PostgrestError store their message in
+ * non-enumerable own properties, so plain JSON.stringify gives "{}".
+ */
+export function extractErrorMessage(err: unknown): string {
+  if (!err) return 'Unknown error'
+  if (err instanceof Error) return err.message
+  if (typeof err === 'string') return err
+  if (typeof err === 'object') {
+    const obj = err as Record<string, unknown>
+    const msg =
+      obj.message ||
+      obj.error_description ||
+      obj.details ||
+      obj.hint ||
+      obj.code
+    if (msg) return String(msg)
+    // Use getOwnPropertyNames to capture non-enumerable fields
+    try {
+      const json = JSON.stringify(err, Object.getOwnPropertyNames(err))
+      if (json && json !== '{}') return json
+    } catch {
+      // ignore circular refs
+    }
+  }
+  return String(err)
+}
+
 class ErrorLogger {
   private isDev = process.env.NODE_ENV === 'development'
 
@@ -34,8 +63,8 @@ class ErrorLogger {
         timestamp: new Date().toISOString(),
       })
     } else {
-      // Development: log full error
-      console.error('[API Error - Dev]', error, context)
+      // Development: log full error with extracted message
+      console.error('[API Error - Dev]', sanitized.message, context)
     }
   }
 
@@ -53,22 +82,16 @@ class ErrorLogger {
   }
 
   private sanitizeError(error: unknown, context: ErrorContext) {
-    if (error instanceof Error) {
-      // Remove paths and internals from error message
-      let message = error.message
-        .replace(/\/[a-zA-Z0-9_\-./]+\.(ts|js|tsx|jsx)/g, '[file]')
-        .replace(/line \d+/g, '[line]')
-        .replace(/column \d+/g, '[col]')
-
-      return {
-        message,
-        name: error.name,
-        stack: this.isDev ? error.stack : undefined,
-      }
-    }
+    const rawMessage = extractErrorMessage(error)
+    // Remove paths and internals from error message
+    const message = rawMessage
+      .replace(/\/[a-zA-Z0-9_\-./]+\.(ts|js|tsx|jsx)/g, '[file]')
+      .replace(/line \d+/g, '[line]')
+      .replace(/column \d+/g, '[col]')
 
     return {
-      message: String(error),
+      message,
+      stack: this.isDev && error instanceof Error ? error.stack : undefined,
     }
   }
 }

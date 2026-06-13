@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
@@ -86,7 +87,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
   } catch (error) {
-    console.error('Error fetching translations:', error)
+    errorLogger.logServerError(error, { endpoint: 'translations', context: 'Error fetching translations:' })
     return NextResponse.json(
       { error: 'Failed to fetch translations' },
       { status: 500 }
@@ -171,7 +172,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in translations:', error)
+    errorLogger.logServerError(error, { endpoint: 'translations', context: 'Error in translations:' })
     return NextResponse.json(
       { error: 'Failed to process translation request' },
       { status: 500 }
@@ -219,7 +220,7 @@ export async function PATCH(request: NextRequest) {
     if (error) throw error
     return NextResponse.json({ request: data })
   } catch (error) {
-    console.error('Error updating translation:', error)
+    errorLogger.logServerError(error, { endpoint: 'translations', context: 'Error updating translation:' })
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
@@ -263,7 +264,7 @@ export async function DELETE(request: NextRequest) {
     if (error) throw error
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Error deleting translation:', error)
+    errorLogger.logServerError(error, { endpoint: 'translations', context: 'Error deleting translation:' })
     return NextResponse.json({ error: 'Failed to delete translation' }, { status: 500 })
   }
 }

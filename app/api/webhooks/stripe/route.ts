@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAdminClient } from '@/lib/supabase'
 import Stripe from 'stripe'
 
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
     const stripe = getStripe()
     event = stripe.webhooks.constructEvent(body, signature, webhookSecret)
   } catch (error) {
-    console.error('Webhook signature verification failed:', error)
+    errorLogger.logServerError(error, { endpoint: 'webhooks/stripe', context: 'Webhook signature verification failed:' })
     return NextResponse.json(
       { error: 'Invalid signature' },
       { status: 400 }
@@ -77,7 +78,7 @@ export async function POST(request: NextRequest) {
         .eq('stripe_payment_intent_id', paymentIntent.id)
 
       if (error) {
-        console.error('Failed to update donation:', error)
+        errorLogger.logServerError(error, { endpoint: 'webhooks/stripe', context: 'Failed to update donation:' })
       }
 
       // Update campaign raised amount
@@ -132,7 +133,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ received: true })
   } catch (error) {
-    console.error('Webhook handler error:', error)
+    errorLogger.logServerError(error, { endpoint: 'webhooks/stripe', context: 'Webhook handler error:' })
     return NextResponse.json(
       { error: 'Webhook handler failed' },
       { status: 500 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
   } catch (error) {
-    console.error('Error fetching routes:', error)
+    errorLogger.logServerError(error, { endpoint: 'safe-routes', context: 'Error fetching routes:' })
     return NextResponse.json(
       { error: 'Failed to fetch routes' },
       { status: 500 }
@@ -161,7 +162,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in routes:', error)
+    errorLogger.logServerError(error, { endpoint: 'safe-routes', context: 'Error in routes:' })
     return NextResponse.json(
       { error: 'Failed to process routes request' },
       { status: 500 }

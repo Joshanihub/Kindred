@@ -40,23 +40,44 @@ export function getAdminClient() {
 }
 
 // ✅ FOR SERVER-SIDE WITH USER CONTEXT (Most API routes)
+// Passes the user's JWT via global headers so auth.uid() resolves correctly in
+// every RLS policy — without this, all server-side queries run as anon and
+// auth.uid() returns null, causing "violates row-level security policy" errors.
 export async function getAuthenticatedServerClient(req: Request) {
-  const cookieStore = await cookies()
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  )
-
-  // Extract JWT from Authorization header
   const authHeader = req.headers.get('Authorization')
-  if (!authHeader) {
-    return { client: supabase, user: { data: { user: null }, error: new Error('Missing Authorization header') } }
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null
+
+  if (!token) {
+    // Return anon client — RLS will correctly block any user-specific operations
+    const anonClient = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { auth: { persistSession: false } }
+    )
+    return {
+      client: anonClient,
+      user: { data: { user: null }, error: new Error('Missing Authorization header') },
+    }
   }
 
-  const token = authHeader.replace('Bearer ', '')
+  // Forward the JWT in the Authorization header so PostgREST sets auth.uid()
+  // for every query made with this client, enabling RLS to evaluate correctly.
+  const authedClient = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      auth: { persistSession: false },
+      global: {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      },
+    }
+  )
+
   return {
-    client: supabase,
-    user: await supabase.auth.getUser(token),
+    client: authedClient,
+    user: await authedClient.auth.getUser(token),
   }
 }
 

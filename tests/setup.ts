@@ -1,14 +1,14 @@
 import { beforeAll, afterAll, vi } from 'vitest'
 
-// Mock standard environment variables
-process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock.supabase.co'
+// Mock standard environment variables (dummy values; do not include real secrets)
+process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock.invalid'
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'mock-anon-key'
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role'
-process.env.STRIPE_SECRET_KEY = 'sk_test_mock'
-process.env.TWILIO_ACCOUNT_SID = 'ACmock'
-process.env.TWILIO_AUTH_TOKEN = 'mocktoken'
-process.env.TWILIO_PHONE_NUMBER = '+1234567890'
-process.env.NEXT_PUBLIC_MAPBOX_TOKEN = 'pk.mock'
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key'
+process.env.STRIPE_SECRET_KEY = 'mock-stripe-secret-key'
+process.env.TWILIO_ACCOUNT_SID = 'mock-account-sid'
+process.env.TWILIO_AUTH_TOKEN = 'mock-twilio-auth-token'
+process.env.TWILIO_PHONE_NUMBER = '+10000000000'
+process.env.NEXT_PUBLIC_MAPBOX_TOKEN = 'mock-mapbox-token'
 
 // Mock next/server
 vi.mock('next/server', () => {

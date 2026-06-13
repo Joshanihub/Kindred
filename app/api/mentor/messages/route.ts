@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ messages: data }, { status: 200 })
   } catch (error) {
-    console.error('Error fetching messages:', error)
+    errorLogger.logServerError(error, { endpoint: 'mentor/messages', context: 'Error fetching messages:' })
     return NextResponse.json(
       { error: 'Failed to fetch messages' },
       { status: 500 }
@@ -93,7 +94,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ message: data[0] }, { status: 201 })
   } catch (error) {
-    console.error('Error sending message:', error)
+    errorLogger.logServerError(error, { endpoint: 'mentor/messages', context: 'Error sending message:' })
     return NextResponse.json(
       { error: 'Failed to send message' },
       { status: 500 }

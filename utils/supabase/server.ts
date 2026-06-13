@@ -1,8 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://lfhzwpsozsbwpkflzzul.supabase.co';
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_eRTueGgwxVyfeAsL4g7hwg_5BnTZ75_';
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+if (!supabaseUrl) {
+  throw new Error('NEXT_PUBLIC_SUPABASE_URL is not configured');
+}
+if (!supabaseKey) {
+  throw new Error('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is not configured');
+}
 
 export const createClient = async () => {
   const cookieStore = await cookies();

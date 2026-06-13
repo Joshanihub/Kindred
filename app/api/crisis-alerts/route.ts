@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
 import { fetchGdacsCrises, fetchReliefWebCrises } from '@/lib/crisis-data-providers'
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ alerts: data || [] })
   } catch (error) {
-    console.error('Error fetching crisis alerts:', error)
+    errorLogger.logServerError(error, { endpoint: 'crisis-alerts', context: 'Error fetching crisis alerts:' })
     return NextResponse.json(
       { error: 'Failed to fetch crisis alerts' },
       { status: 500 }
@@ -149,7 +150,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ alert: data?.[0] }, { status: 201 })
   } catch (error) {
-    console.error('Error creating crisis alert:', error)
+    errorLogger.logServerError(error, { endpoint: 'crisis-alerts', context: 'Error creating crisis alert:' })
     return NextResponse.json(
       { error: 'Failed to create crisis alert' },
       { status: 500 }
@@ -186,7 +187,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ alert: data?.[0] })
   } catch (error) {
-    console.error('Error updating crisis alert:', error)
+    errorLogger.logServerError(error, { endpoint: 'crisis-alerts', context: 'Error updating crisis alert:' })
     return NextResponse.json(
       { error: 'Failed to update crisis alert' },
       { status: 500 }
@@ -220,7 +221,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Error deleting crisis alert:', error)
+    errorLogger.logServerError(error, { endpoint: 'crisis-alerts', context: 'Error deleting crisis alert:' })
     return NextResponse.json(
       { error: 'Failed to delete crisis alert' },
       { status: 500 }

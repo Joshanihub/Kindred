@@ -34,7 +34,12 @@ export async function recordDonationOnBlockchain(
 }
 
 async function recordOnPolygon(donationId: string, amount: number): Promise<{ transactionHash: string; nftTokenId?: string }> {
-  // Set env: POLYGON_RPC_URL, SMART_CONTRACT_ADDRESS, PRIVATE_KEY
+  /**
+   * Requires these env vars:
+   * - POLYGON_RPC_URL
+   * - POLYGON_DONATION_CONTRACT_ADDRESS
+   * - POLYGON_PRIVATE_KEY
+   */
 
   try {
     const rpcUrl = process.env.POLYGON_RPC_URL

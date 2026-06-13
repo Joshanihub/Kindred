@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { decryptJsonPayload, encryptJsonPayload } from '@/lib/server-encryption'
@@ -115,7 +116,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
   } catch (error) {
-    console.error('Error fetching medical data:', error)
+    errorLogger.logServerError(error, { endpoint: 'medical', context: 'Error fetching medical data:' })
     return NextResponse.json(
       { error: 'Failed to fetch medical data' },
       { status: 500 }
@@ -221,7 +222,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in medical:', error)
+    errorLogger.logServerError(error, { endpoint: 'medical', context: 'Error in medical:' })
     return NextResponse.json(
       { error: 'Failed to process medical request' },
       { status: 500 }
@@ -362,7 +363,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ error: 'Missing required ID parameter' }, { status: 400 })
   } catch (error) {
-    console.error('Error updating medical:', error)
+    errorLogger.logServerError(error, { endpoint: 'medical', context: 'Error updating medical:' })
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
@@ -469,7 +470,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
   } catch (error) {
-    console.error('Error deleting medical:', error)
+    errorLogger.logServerError(error, { endpoint: 'medical', context: 'Error deleting medical:' })
     return NextResponse.json({ error: 'Failed to delete medical' }, { status: 500 })
   }
 }

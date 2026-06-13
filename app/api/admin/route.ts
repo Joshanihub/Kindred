@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser, requireRole } from '@/lib/api-security'
 import { z } from 'zod'
@@ -117,7 +118,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
   } catch (error) {
-    console.error('Error in admin GET:', error)
+    errorLogger.logServerError(error, { endpoint: 'admin', context: 'Error in admin GET:' })
     return NextResponse.json(
       { error: 'Failed to fetch admin data' },
       { status: 500 }
@@ -210,7 +211,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in admin POST:', error)
+    errorLogger.logServerError(error, { endpoint: 'admin', context: 'Error in admin POST:' })
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
@@ -283,7 +284,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ error: 'Missing required ID parameter' }, { status: 400 })
   } catch (error) {
-    console.error('Error updating admin resources:', error)
+    errorLogger.logServerError(error, { endpoint: 'admin', context: 'Error updating admin resources:' })
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
@@ -341,7 +342,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
   } catch (error) {
-    console.error('Error deleting admin resources:', error)
+    errorLogger.logServerError(error, { endpoint: 'admin', context: 'Error deleting admin resources:' })
     return NextResponse.json({ error: 'Failed to delete admin resources' }, { status: 500 })
   }
 }

@@ -1,6 +1,34 @@
 import { createClient } from '@/lib/supabase/client'
-const supabase = createClient()
 import { User } from './types'
+
+const supabase = createClient()
+
+/**
+ * Normalises any thrown value (including Supabase AuthApiError /
+ * PostgrestError which have non-enumerable properties) into a proper Error
+ * so callers always receive `err.message`.
+ */
+function toError(err: unknown): Error {
+  if (err instanceof Error) return err
+  if (err && typeof err === 'object') {
+    // Supabase errors store the human-readable message in `.message`
+    const msg =
+      (err as Record<string, unknown>).message ||
+      (err as Record<string, unknown>).error_description ||
+      (err as Record<string, unknown>).details ||
+      (err as Record<string, unknown>).hint
+    if (msg) return new Error(String(msg))
+    // Last-resort: try JSON serialisation with a replacer that includes
+    // non-enumerable own properties
+    try {
+      const json = JSON.stringify(err, Object.getOwnPropertyNames(err))
+      if (json && json !== '{}') return new Error(json)
+    } catch {
+      // ignore
+    }
+  }
+  return new Error(String(err))
+}
 
 export async function signUp(email: string, password: string, displayName: string) {
   try {
@@ -16,21 +44,14 @@ export async function signUp(email: string, password: string, displayName: strin
 
     if (error) throw error
 
-    // Create user profile
-    if (data.user) {
-      const { error: profileError } = await supabase.from('users').insert({
-        id: data.user.id,
-        email: data.user.email,
-        display_name: displayName,
-        role: 'user',
-      })
-
-      if (profileError) throw profileError
-    }
+    // Profile row is created automatically by the on_auth_user_created
+    // DB trigger (see migration 20260608204000_user_profile_trigger.sql).
+    // display_name is passed via raw_user_meta_data so the trigger can use it.
 
     return { success: true, user: data.user }
-  } catch (error) {
-    console.error('Sign up error:', error)
+  } catch (err) {
+    const error = toError(err)
+    console.error('Sign up error:', error.message)
     throw error
   }
 }
@@ -45,8 +66,9 @@ export async function signIn(email: string, password: string) {
     if (error) throw error
 
     return { success: true, user: data.user, session: data.session }
-  } catch (error) {
-    console.error('Sign in error:', error)
+  } catch (err) {
+    const error = toError(err)
+    console.error('Sign in error:', error.message)
     throw error
   }
 }
@@ -56,8 +78,9 @@ export async function signOut() {
     const { error } = await supabase.auth.signOut()
     if (error) throw error
     return { success: true }
-  } catch (error) {
-    console.error('Sign out error:', error)
+  } catch (err) {
+    const error = toError(err)
+    console.error('Sign out error:', error.message)
     throw error
   }
 }
@@ -76,8 +99,8 @@ export async function getCurrentUser(): Promise<User | null> {
     if (profileError) return null
 
     return profile
-  } catch (error) {
-    console.error('Get current user error:', error)
+  } catch (err) {
+    console.error('Get current user error:', toError(err).message)
     return null
   }
 }
@@ -94,8 +117,9 @@ export async function updateProfile(userId: string, updates: Partial<User>) {
     if (error) throw error
 
     return { success: true, user: data }
-  } catch (error) {
-    console.error('Update profile error:', error)
+  } catch (err) {
+    const error = toError(err)
+    console.error('Update profile error:', error.message)
     throw error
   }
 }
@@ -109,8 +133,9 @@ export async function resetPassword(email: string) {
     if (error) throw error
 
     return { success: true }
-  } catch (error) {
-    console.error('Reset password error:', error)
+  } catch (err) {
+    const error = toError(err)
+    console.error('Reset password error:', error.message)
     throw error
   }
 }
@@ -120,8 +145,8 @@ export async function getSession() {
     const { data, error } = await supabase.auth.getSession()
     if (error) throw error
     return data.session
-  } catch (error) {
-    console.error('Get session error:', error)
+  } catch (err) {
+    console.error('Get session error:', toError(err).message)
     return null
   }
 }

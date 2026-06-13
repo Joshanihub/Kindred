@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
@@ -80,7 +81,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
   } catch (error) {
-    console.error('Error fetching legal data:', error)
+    errorLogger.logServerError(error, { endpoint: 'legal-aid', context: 'Error fetching legal data:' })
     return NextResponse.json(
       { error: 'Failed to fetch legal data' },
       { status: 500 }
@@ -148,7 +149,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in legal aid:', error)
+    errorLogger.logServerError(error, { endpoint: 'legal-aid', context: 'Error in legal aid:' })
     return NextResponse.json(
       { error: 'Failed to process legal aid request' },
       { status: 500 }

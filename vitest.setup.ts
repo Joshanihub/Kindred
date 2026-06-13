@@ -1,3 +1,4 @@
-process.env.NEXT_PUBLIC_SUPABASE_URL ||= 'http://127.0.0.1:54321'
-process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||= 'test-publishable-key'
-process.env.SUPABASE_SERVICE_ROLE_KEY ||= 'test-service-role-key'
+/**
+ * Note: do not commit key-shaped placeholder values.
+ * Tests should provide required env vars via the test runner/env configuration.
+ */

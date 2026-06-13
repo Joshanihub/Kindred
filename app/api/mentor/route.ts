@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
@@ -55,7 +56,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ mentors: data }, { status: 200 })
   } catch (error) {
-    console.error('Error fetching mentors:', error)
+    errorLogger.logServerError(error, { endpoint: 'mentor', context: 'Error fetching mentors:' })
     return NextResponse.json(
       { error: 'Failed to fetch mentors' },
       { status: 500 }
@@ -112,7 +113,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ mentor: data[0] }, { status: 201 })
   } catch (error) {
-    console.error('Error creating mentor:', error)
+    errorLogger.logServerError(error, { endpoint: 'mentor', context: 'Error creating mentor:' })
     return NextResponse.json(
       { error: 'Failed to create mentor profile' },
       { status: 500 }

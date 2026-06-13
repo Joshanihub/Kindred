@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { rateLimit } from '@/lib/api-security'
 import { z } from 'zod'
@@ -124,7 +125,7 @@ export async function POST(request: NextRequest) {
 
     return twiml('ACCORD received your safety check-in.')
   } catch (error) {
-    console.error('Error processing SMS check-in:', error)
+    errorLogger.logServerError(error, { endpoint: 'family-reunification/sms', context: 'Error processing SMS check-in:' })
     return twiml('ACCORD could not process your check-in right now.', 500)
   }
 }

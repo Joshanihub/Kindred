@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
@@ -65,7 +66,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
   } catch (error) {
-    console.error('Error fetching mentor schedule:', error)
+    errorLogger.logServerError(error, { endpoint: 'mentor-scheduling', context: 'Error fetching mentor schedule:' })
     return NextResponse.json(
       { error: 'Failed to fetch mentor schedule' },
       { status: 500 }
@@ -145,7 +146,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in mentor scheduling:', error)
+    errorLogger.logServerError(error, { endpoint: 'mentor-scheduling', context: 'Error in mentor scheduling:' })
     return NextResponse.json(
       { error: 'Failed to process mentor scheduling' },
       { status: 500 }

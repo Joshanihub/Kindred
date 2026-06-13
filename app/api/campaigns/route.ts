@@ -17,6 +17,21 @@ export async function GET(request: NextRequest) {
     const limited = await rateLimit(request, 'campaigns:get', 30)
     if (limited) return limited
 
+    // Single campaign lookup (used by donate page)
+    const id = request.nextUrl.searchParams.get('id')
+    if (id) {
+      const { data, error } = await supabase
+        .from('campaigns')
+        .select('*, cause:causes(*)')
+        .eq('id', id)
+        .single()
+
+      if (error || !data) {
+        return NextResponse.json({ error: 'Campaign not found' }, { status: 404 })
+      }
+      return NextResponse.json(data)
+    }
+
     const status = request.nextUrl.searchParams.get('status') || 'active'
     const causeId = request.nextUrl.searchParams.get('causeId')
     const featured = request.nextUrl.searchParams.get('featured')

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
@@ -99,7 +100,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
   } catch (error) {
-    console.error('Error fetching mental health data:', error)
+    errorLogger.logServerError(error, { endpoint: 'mental-health', context: 'Error fetching mental health data:' })
     return NextResponse.json(
       { error: 'Failed to fetch mental health data' },
       { status: 500 }
@@ -195,7 +196,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in mental health:', error)
+    errorLogger.logServerError(error, { endpoint: 'mental-health', context: 'Error in mental health:' })
     return NextResponse.json(
       { error: 'Failed to process mental health request' },
       { status: 500 }
@@ -328,7 +329,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ error: 'Missing required ID parameter' }, { status: 400 })
   } catch (error) {
-    console.error('Error updating mental health:', error)
+    errorLogger.logServerError(error, { endpoint: 'mental-health', context: 'Error updating mental health:' })
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
@@ -440,7 +441,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
   } catch (error) {
-    console.error('Error deleting mental health:', error)
+    errorLogger.logServerError(error, { endpoint: 'mental-health', context: 'Error deleting mental health:' })
     return NextResponse.json({ error: 'Failed to delete mental health' }, { status: 500 })
   }
 }

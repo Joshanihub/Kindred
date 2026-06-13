@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
@@ -79,7 +80,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
   } catch (error) {
-    console.error('Error fetching skills:', error)
+    errorLogger.logServerError(error, { endpoint: 'skills', context: 'Error fetching skills:' })
     return NextResponse.json(
       { error: 'Failed to fetch skills' },
       { status: 500 }
@@ -146,7 +147,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
-    console.error('Error in skills:', error)
+    errorLogger.logServerError(error, { endpoint: 'skills', context: 'Error in skills:' })
     return NextResponse.json(
       { error: 'Failed to process skills request' },
       { status: 500 }
@@ -224,7 +225,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ error: 'Missing class_id or enrollment_id' }, { status: 400 })
   } catch (error) {
-    console.error('Error updating skills:', error)
+    errorLogger.logServerError(error, { endpoint: 'skills', context: 'Error updating skills:' })
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
@@ -294,7 +295,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
   } catch (error) {
-    console.error('Error deleting skills:', error)
+    errorLogger.logServerError(error, { endpoint: 'skills', context: 'Error deleting skills:' })
     return NextResponse.json({ error: 'Failed to delete skills' }, { status: 500 })
   }
 }
