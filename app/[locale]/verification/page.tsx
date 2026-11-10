@@ -1,16 +1,14 @@
 'use client'
 
-import { FormEvent, useEffect, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { type FormEvent, useEffect, useState } from 'react'
 import { BadgeCheck, FileCheck2, ShieldCheck } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
-import { createClient } from '@/lib/supabase/client'
+import { getSession } from '@/lib/auth'
 
 type VerificationRequest = {
   id: string
@@ -29,15 +27,7 @@ type HelperBadge = {
   created_at: string
 }
 
-async function getSession() {
-  const supabase = createClient()
-  const { data } = await supabase.auth.getSession()
-  return data.session
-}
-
 export default function VerificationPage() {
-  const t = useTranslations('verification')
-  const common = useTranslations('common')
   const [userId, setUserId] = useState<string | null>(null)
   const [requests, setRequests] = useState<VerificationRequest[]>([])
   const [badges, setBadges] = useState<HelperBadge[]>([])

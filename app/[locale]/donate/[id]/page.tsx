@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useState, useEffect, useRef, type FormEvent } from 'react'
+import { useParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -22,7 +22,6 @@ export default function DonatePage() {
   const t = useTranslations('donate')
   const common = useTranslations('common')
   const params = useParams()
-  const router = useRouter()
   const campaignId = params.id as string
 
   const [campaign, setCampaign] = useState<Campaign | null>(null)
@@ -30,6 +29,7 @@ export default function DonatePage() {
   const [submitting, setSubmitting] = useState(false)
   const [clientSecret, setClientSecret] = useState<string | null>(null)
   const [donationError, setDonationError] = useState<string | null>(null)
+  const idempotencyKeyRef = useRef<string | null>(null)
   const [formData, setFormData] = useState({
     amount: '50',
     donor_name: '',
@@ -56,16 +56,19 @@ export default function DonatePage() {
     loadCampaign()
   }, [campaignId])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setSubmitting(true)
     setDonationError(null)
+    const idempotencyKey = idempotencyKeyRef.current ?? crypto.randomUUID()
+    idempotencyKeyRef.current = idempotencyKey
 
     try {
       const response = await fetch('/api/donations', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
         },
         body: JSON.stringify({
           campaignId,
@@ -83,6 +86,7 @@ export default function DonatePage() {
       }
 
       setClientSecret(result.clientSecret)
+      idempotencyKeyRef.current = null
     } catch (error) {
       console.error('Donation error:', error)
       setDonationError(error instanceof Error ? error.message : t('payment_failed'))
@@ -162,7 +166,10 @@ export default function DonatePage() {
                         min="1"
                         step="0.01"
                         value={formData.amount}
-                        onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                        onChange={(e) => {
+                          idempotencyKeyRef.current = null
+                          setFormData({ ...formData, amount: e.target.value })
+                        }}
                         placeholder="50"
                       />
                       <span className="flex items-center text-muted-foreground">{t('usd')}</span>
@@ -176,7 +183,10 @@ export default function DonatePage() {
                         <Input
                           id="name"
                           value={formData.donor_name}
-                          onChange={(e) => setFormData({ ...formData, donor_name: e.target.value })}
+                          onChange={(e) => {
+                            idempotencyKeyRef.current = null
+                            setFormData({ ...formData, donor_name: e.target.value })
+                          }}
                           placeholder={t('your_name')}
                         />
                       </div>
@@ -187,7 +197,10 @@ export default function DonatePage() {
                           id="email"
                           type="email"
                           value={formData.donor_email}
-                          onChange={(e) => setFormData({ ...formData, donor_email: e.target.value })}
+                          onChange={(e) => {
+                            idempotencyKeyRef.current = null
+                            setFormData({ ...formData, donor_email: e.target.value })
+                          }}
                           placeholder={t('your_email')}
                         />
                       </div>
@@ -199,7 +212,10 @@ export default function DonatePage() {
                     <Input
                       id="message"
                       value={formData.message}
-                      onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                      onChange={(e) => {
+                        idempotencyKeyRef.current = null
+                        setFormData({ ...formData, message: e.target.value })
+                      }}
                       placeholder={t('share_why')}
                     />
                   </div>
@@ -209,7 +225,10 @@ export default function DonatePage() {
                       type="checkbox"
                       id="anonymous"
                       checked={formData.anonymous}
-                      onChange={(e) => setFormData({ ...formData, anonymous: e.target.checked })}
+                      onChange={(e) => {
+                        idempotencyKeyRef.current = null
+                        setFormData({ ...formData, anonymous: e.target.checked })
+                      }}
                       className="rounded border border-input"
                     />
                     <Label htmlFor="anonymous" className="font-normal cursor-pointer">
@@ -264,10 +283,10 @@ export default function DonatePage() {
                 </p>
                 <div className="pt-4 border-t border-border space-y-2">
                   <p className="text-sm text-muted-foreground">
-                    {t('goal')} ${((campaign.goal_amount || 0) / 100).toLocaleString()}
+                    {`${t('goal')}: ${((campaign.goal_amount || 0) / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' })}`}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {t('raised')} ${(campaign.raised_amount / 100).toLocaleString()}
+                    {`${t('raised')}: ${(campaign.raised_amount / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' })}`}
                   </p>
                 </div>
               </CardContent>
@@ -279,13 +298,19 @@ export default function DonatePage() {
   )
 }
 
-function StripeCheckoutForm({ returnUrl, t }: { returnUrl: string, t: any }) {
+function StripeCheckoutForm({
+  returnUrl,
+  t,
+}: {
+  returnUrl: string
+  t: (key: 'payment_failed' | 'confirming' | 'confirm_payment') => string
+}) {
   const stripe = useStripe()
   const elements = useElements()
   const [paying, setPaying] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const handlePayment = async (event: React.FormEvent) => {
+  const handlePayment = async (event: FormEvent) => {
     event.preventDefault()
 
     if (!stripe || !elements) return

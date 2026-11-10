@@ -1,5 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
-import { cookies } from 'next/headers'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 // ✅ FOR CLIENT-SIDE (Browser, RLS enforced by JWT)
 export function createBrowserClient() {
@@ -11,7 +10,6 @@ export function createBrowserClient() {
 
 // ✅ FOR SERVER-SIDE (API Routes with user's JWT, RLS enforced)
 export async function createServerClient() {
-  const cookieStore = await cookies()
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, // ⚠️ ANON KEY, not service role
@@ -25,18 +23,31 @@ export async function createServerClient() {
 
 // ✅ FOR ADMIN-ONLY OPERATIONS (Webhooks, cron jobs, admin panels)
 export function getAdminClient() {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    throw new Error('SUPABASE_SERVICE_ROLE_KEY not set')
-  }
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY,
-    {
-      auth: {
-        persistSession: false,
-      },
+  type AdminClient = SupabaseClient
+  let instance: AdminClient | null = null
+
+  const getInstance = (): AdminClient => {
+    if (instance) return instance
+
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (!url || !serviceRoleKey) {
+      throw new Error('Supabase admin credentials are not configured.')
     }
-  )
+
+    instance = createClient(url, serviceRoleKey, {
+      auth: { persistSession: false },
+    })
+    return instance
+  }
+
+  return new Proxy({} as AdminClient, {
+    get(_target, property) {
+      const client = getInstance()
+      const value = Reflect.get(client, property, client)
+      return typeof value === 'function' ? value.bind(client) : value
+    },
+  })
 }
 
 // ✅ FOR SERVER-SIDE WITH USER CONTEXT (Most API routes)
@@ -106,7 +117,7 @@ export const supabase = (() => {
       if (!instance) {
         instance = getAdminClient()
       }
-      return (instance as any)[prop]
+      return Reflect.get(instance, prop)
     }
   })
 })()

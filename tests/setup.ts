@@ -12,16 +12,26 @@ process.env.NEXT_PUBLIC_MAPBOX_TOKEN = 'mock-mapbox-token'
 
 // Mock next/server
 vi.mock('next/server', () => {
+  type MockNextRequestInit = {
+    method?: string
+    headers?: Record<string, string>
+    body?: unknown
+  }
+  type MockNextResponseInit = {
+    status?: number
+    headers?: ConstructorParameters<typeof Headers>[0]
+  }
+
   return {
     NextRequest: class MockNextRequest {
       url: string
       method: string
       headers: Map<string, string>
-      body: any
+      body: unknown
       nextUrl: { pathname: string; searchParams: URLSearchParams }
-      cookies: { getAll: () => any[] }
+      cookies: { getAll: () => Array<{ name: string; value: string }> }
 
-      constructor(url: string, init: any = {}) {
+      constructor(url: string, init: MockNextRequestInit = {}) {
         this.url = url
         this.method = init.method || 'GET'
         this.headers = new Map(Object.entries(init.headers || {}))
@@ -39,9 +49,10 @@ vi.mock('next/server', () => {
       }
     },
     NextResponse: {
-      json: (data: any, init?: any) => {
+      json: (data: unknown, init?: MockNextResponseInit) => {
         return {
           status: init?.status || 200,
+          headers: new Headers(init?.headers),
           json: async () => data,
         }
       },

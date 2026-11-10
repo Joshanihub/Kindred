@@ -9,30 +9,17 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Heart, Search, Filter, Loader2, Users, Target, Calendar } from 'lucide-react'
 import { Link } from '@/lib/navigation'
-import { createClient } from '@/lib/supabase/client'
+import type { Campaign, Cause } from '@/lib/types'
 
-interface Campaign {
-  id: string
-  title: string
-  description: string
-  goal_amount: number
-  raised_amount: number
-  status: string
-  category: string
-  image_url?: string
-  verified_source?: string
-  source_url?: string
-  end_date: string
-  created_at: string
+type CampaignCard = Campaign & {
+  cause: Cause | null
+  donation_count: number
 }
-
-
-const supabase = createClient()
 
 export default function CampaignsPage() {
   const t = useTranslations('campaigns')
   const common = useTranslations('common')
-  const [campaigns, setCampaigns] = useState<Campaign[]>([])
+  const [campaigns, setCampaigns] = useState<CampaignCard[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
 
@@ -40,14 +27,9 @@ export default function CampaignsPage() {
     async function fetchCampaigns() {
       try {
         setLoading(true)
-        const { data, error } = await supabase
-          .from('campaigns')
-          .select('*')
-          .neq('status', 'archived')
-          .order('created_at', { ascending: false })
-
-        if (error) throw error
-        setCampaigns(data || [])
+        const response = await fetch('/api/campaigns?status=all', { cache: 'no-store' })
+        if (!response.ok) throw new Error('Failed to fetch campaigns')
+        setCampaigns(await response.json() as CampaignCard[])
       } catch (err) {
         console.error('Failed to fetch campaigns:', err)
       } finally {
@@ -109,7 +91,11 @@ export default function CampaignsPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {filteredCampaigns.map((campaign) => {
-              const progress = Math.min(100, (campaign.raised_amount / campaign.goal_amount) * 100)
+              const progress = campaign.goal_amount
+                ? Math.min(100, (campaign.raised_amount / campaign.goal_amount) * 100)
+                : 0
+              const formatAmount = (amount: number) =>
+                new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(amount / 100)
               
               return (
                 <Card key={campaign.id} className="hover:shadow-lg transition-all overflow-hidden flex flex-col group">
@@ -126,7 +112,7 @@ export default function CampaignsPage() {
                       </div>
                     )}
                     <Badge className="absolute top-4 right-4 bg-background/90 text-foreground backdrop-blur-sm border-none">
-                      {campaign.category}
+                      {campaign.cause?.name || t('emergency_response')}
                     </Badge>
                   </div>
                   <CardHeader className="flex-grow">
@@ -144,21 +130,29 @@ export default function CampaignsPage() {
                   <CardContent className="space-y-4 pt-0">
                     <div className="space-y-2">
                       <div className="flex justify-between text-sm font-medium">
-                        <span>${(campaign.raised_amount / 100).toLocaleString()} {t('raised')}</span>
-                        <span className="text-muted-foreground">{t('raised_of')} ${(campaign.goal_amount / 100).toLocaleString()}</span>
+                        <span>{formatAmount(campaign.raised_amount)} {t('raised')}</span>
+                        {campaign.goal_amount !== null && (
+                          <span className="text-muted-foreground">
+                            {t('raised_of')} {formatAmount(campaign.goal_amount)}
+                          </span>
+                        )}
                       </div>
                       <Progress value={progress} className="h-2" />
                     </div>
                     <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                      <div className="flex items-center gap-1">
+                      {campaign.end_date && <div className="flex items-center gap-1">
                         <Calendar className="w-3 h-3" />
-                        {t('ends')}: {new Date(campaign.end_date).toLocaleDateString()}
+                        {t('ends')} {new Date(campaign.end_date).toLocaleDateString()}
+                      </div>}
+                      <div className="flex items-center gap-1">
+                        <Users className="w-3 h-3" />
+                        {campaign.donation_count} {t('donors')}
                       </div>
                     </div>
                   </CardContent>
                   <CardFooter className="border-t bg-muted/30 py-4 flex gap-3">
                     <Button variant="outline" className="flex-1" asChild>
-                      <Link href={`/campaigns/${campaign.id}`}>{common('details')}</Link>
+                      <Link href={`/campaigns/${campaign.slug}`}>{common('details')}</Link>
                     </Button>
                     <Button className="flex-1 shadow-md" asChild>
                       <Link href={`/donate/${campaign.id}`}>{t('donate_now')}</Link>

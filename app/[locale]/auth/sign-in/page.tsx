@@ -1,25 +1,25 @@
 'use client'
 
-import { useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
 import { signIn } from '@/lib/auth'
 import { Link } from '@/lib/navigation'
 
 export default function SignInPage() {
   const t = useTranslations('auth')
-  const common = useTranslations('common')
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  async function handleSignIn(e: React.FormEvent) {
+  async function handleSignIn(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
     setLoading(true)
@@ -27,8 +27,8 @@ export default function SignInPage() {
     try {
       await signIn(email, password)
       router.push('/dashboard')
-    } catch (err: any) {
-      setError(err.message || t('login_failed') || 'Failed to sign in')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('login_failed'))
     } finally {
       setLoading(false)
     }
@@ -85,6 +85,10 @@ export default function SignInPage() {
                 {loading ? t('signing_in') : t('login_button')}
               </Button>
             </form>
+
+            <div className="mt-4">
+              <GoogleSignInButton />
+            </div>
 
             <div className="mt-6 text-center text-sm">
               <span className="text-muted-foreground">{t('no_account')} </span>

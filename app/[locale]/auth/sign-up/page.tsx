@@ -1,12 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
 import { signUp } from '@/lib/auth'
 import { Link } from '@/lib/navigation'
 
@@ -20,16 +21,16 @@ export default function SignUpPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  async function handleSignUp(e: React.FormEvent) {
+  async function handleSignUp(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
     setLoading(true)
 
     try {
       await signUp(email, password, displayName)
-      router.push('/auth/verify-email')
-    } catch (err: any) {
-      setError(err.message || t('signup_failed') || 'Failed to sign up')
+      router.push(`/auth/verify-email?email=${encodeURIComponent(email)}`)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('signup_failed'))
     } finally {
       setLoading(false)
     }
@@ -94,6 +95,10 @@ export default function SignUpPage() {
               </Button>
             </form>
 
+            <div className="mt-4">
+              <GoogleSignInButton />
+            </div>
+
             <div className="mt-6 text-center text-sm">
               <span className="text-muted-foreground">{t('have_account')} </span>
               <Link href="/auth/sign-in" className="text-primary font-semibold hover:underline">
@@ -108,7 +113,10 @@ export default function SignUpPage() {
                 <Link href="/terms" className="text-primary hover:underline">
                   {footer('terms_of_service')}
                 </Link>
-                {' '}and{' '}
+              </p>
+              <p>
+                {t('i_agree')}
+                {' '}
                 <Link href="/privacy" className="text-primary hover:underline">
                   {footer('privacy_policy')}
                 </Link>

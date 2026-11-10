@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAdminClient } from '@/lib/supabase'
+import { rateLimit } from '@/lib/api-security'
+import { processStripeWebhook } from '@/lib/db/stripe-webhook'
 import Stripe from 'stripe'
 
 function getStripe() {
@@ -40,98 +41,25 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const supabaseAdmin = getAdminClient()
+  const limited = await rateLimit(request, 'stripe-webhook', 300, 60_000)
+  if (limited) return limited
 
   try {
-    const { error: eventInsertError } = await supabaseAdmin
-      .from('stripe_webhook_events')
-      .insert({
-        id: event.id,
-        event_type: event.type,
-        payload: event as any,
+    const outcome = await processStripeWebhook(event)
+
+    if (outcome === 'retry') {
+      errorLogger.logServerError(new Error('Stripe event has no matching donation yet.'), {
+        endpoint: 'webhooks/stripe',
+        eventId: event.id,
+        eventType: event.type,
       })
-
-    if (eventInsertError) {
-      if ('code' in eventInsertError && eventInsertError.code === '23505') {
-        return NextResponse.json({ received: true, duplicate: true })
-      }
-
-      console.error('Failed to record Stripe webhook event:', eventInsertError)
-      return NextResponse.json({ error: 'Webhook event could not be recorded' }, { status: 500 })
+      return NextResponse.json({ error: 'Webhook event could not be applied' }, { status: 500 })
     }
 
-    if (event.type === 'payment_intent.succeeded') {
-      const paymentIntent = event.data.object as Stripe.PaymentIntent
-      const charge = paymentIntent.latest_charge && typeof paymentIntent.latest_charge !== 'string'
-        ? paymentIntent.latest_charge as Stripe.Charge
-        : null
-
-      // Update donation status
-      const { error } = await supabaseAdmin
-        .from('donations')
-        .update({
-          status: 'succeeded',
-          stripe_charge_id: charge?.id || null,
-          stripe_receipt_url: charge?.receipt_url || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('stripe_payment_intent_id', paymentIntent.id)
-
-      if (error) {
-        errorLogger.logServerError(error, { endpoint: 'webhooks/stripe', context: 'Failed to update donation:' })
-      }
-
-      // Update campaign raised amount
-      const { data: donation } = await supabaseAdmin
-        .from('donations')
-        .select('campaign_id, amount')
-        .eq('stripe_payment_intent_id', paymentIntent.id)
-        .single()
-
-      if (donation) {
-        const { error: incrementError } = await supabaseAdmin.rpc('increment_raised_amount', {
-          campaign_id: donation.campaign_id,
-          amount: donation.amount,
-        })
-
-        if (incrementError) {
-          console.error('Failed to update campaign raised amount:', incrementError)
-        }
-      }
-    }
-
-    if (event.type === 'payment_intent.payment_failed') {
-      const paymentIntent = event.data.object as Stripe.PaymentIntent
-      const failure = paymentIntent.last_payment_error
-
-      await supabaseAdmin
-        .from('donations')
-        .update({
-          status: 'failed',
-          failure_code: failure?.code || null,
-          failure_message: failure?.message || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('stripe_payment_intent_id', paymentIntent.id)
-    }
-
-    if (event.type === 'charge.refunded') {
-      const charge = event.data.object as Stripe.Charge
-
-      await supabaseAdmin
-        .from('donations')
-        .update({
-          status: charge.amount_refunded >= charge.amount ? 'refunded' : 'succeeded',
-          stripe_charge_id: charge.id,
-          stripe_receipt_url: charge.receipt_url,
-          refunded_amount: charge.amount_refunded,
-          refund_reason: charge.refunds?.data?.[0]?.reason || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('stripe_payment_intent_id', String(charge.payment_intent))
-    }
-
-    return NextResponse.json({ received: true })
+    return NextResponse.json({
+      received: true,
+      ...(outcome === 'duplicate' ? { duplicate: true } : {}),
+    })
   } catch (error) {
     errorLogger.logServerError(error, { endpoint: 'webhooks/stripe', context: 'Webhook handler error:' })
     return NextResponse.json(

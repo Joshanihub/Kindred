@@ -6,7 +6,28 @@ type SupabaseClientLike = {
   auth: {
     getUser: (token: string) => Promise<{ data: { user: { id: string; email?: string | null } | null }; error: unknown }>
   }
-  from: (table: string) => any
+  from: (table: string) => {
+    select: (columns: string) => {
+      eq: (column: string, value: string) => {
+        single: () => PromiseLike<{
+          data: unknown
+          error?: unknown
+        }>
+      }
+    }
+  }
+}
+
+function isSupabaseClientLike(value: unknown): value is SupabaseClientLike {
+  if (typeof value !== 'object' || value === null) return false
+
+  const auth = Reflect.get(value, 'auth')
+  return (
+    typeof auth === 'object' &&
+    auth !== null &&
+    typeof Reflect.get(auth, 'getUser') === 'function' &&
+    typeof Reflect.get(value, 'from') === 'function'
+  )
 }
 
 type RateLimitEntry = {
@@ -122,6 +143,10 @@ export async function rateLimit(request: NextRequest, key: string, limit = 60, w
 function hasSessionCookie(request: NextRequest) {
   return request.cookies.getAll().some((cookie) => (
     cookie.name.startsWith('sb-') ||
+    cookie.name.startsWith('neon_auth') ||
+    cookie.name.startsWith('__Secure-neon_auth') ||
+    cookie.name === 'better-auth.session_token' ||
+    cookie.name === '__Secure-better-auth.session_token' ||
     cookie.name === 'session' ||
     cookie.name === 'access_token'
   ))
@@ -131,6 +156,15 @@ export function verifyCsrf(request: NextRequest) {
   if (!MUTATING_METHODS.has(request.method)) return null
   if (request.headers.get('authorization')?.startsWith('Bearer ')) return null
   if (!hasSessionCookie(request)) return null
+
+  const origin = request.headers.get('origin')
+  if (origin) {
+    try {
+      if (new URL(origin).origin === new URL(request.url).origin) return null
+    } catch {
+      return jsonError('Invalid request origin', 403)
+    }
+  }
 
   const headerToken = request.headers.get('x-csrf-token')
   const cookieToken = request.cookies.get('csrf-token')?.value
@@ -165,7 +199,11 @@ export async function parseJson<T>(request: NextRequest, schema: ZodSchema<T>) {
   }
 }
 
-export async function requireUser(request: NextRequest, supabase: SupabaseClientLike) {
+export async function requireUser(request: NextRequest, supabase: unknown) {
+  if (!isSupabaseClientLike(supabase)) {
+    return { user: null, error: jsonError('Authentication service unavailable', 503) }
+  }
+
   const authHeader = request.headers.get('authorization')
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice('Bearer '.length) : null
 
@@ -184,12 +222,20 @@ export async function requireUser(request: NextRequest, supabase: SupabaseClient
     .select('role')
     .eq('id', data.user.id)
     .single()
+  const profileRole =
+    typeof profile === 'object' && profile !== null && 'role' in profile
+      ? profile.role
+      : null
+  const role =
+    profileRole === 'admin' || profileRole === 'moderator' || profileRole === 'user'
+      ? profileRole
+      : 'user'
 
   return {
     user: {
       id: data.user.id,
       email: data.user.email,
-      role: profile?.role || 'user',
+      role,
     } satisfies AuthenticatedUser,
     error: null,
   }
@@ -197,7 +243,7 @@ export async function requireUser(request: NextRequest, supabase: SupabaseClient
 
 export async function requireRole(
   request: NextRequest,
-  supabase: SupabaseClientLike,
+  supabase: unknown,
   allowedRoles: Array<AuthenticatedUser['role']>
 ) {
   const auth = await requireUser(request, supabase)

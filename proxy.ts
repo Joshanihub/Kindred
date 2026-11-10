@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import { updateSession } from '@/lib/supabase/middleware'
+import { auth } from '@/lib/auth/server'
 import createMiddleware from 'next-intl/middleware'
 import { locales, defaultLocale } from './i18n'
 
@@ -28,13 +28,12 @@ const routeRedirects: Record<string, string> = {
 }
 
 /**
- * Combined proxy/middleware for security headers, internationalization, and Supabase session management
+ * Combined proxy/middleware for security headers, internationalization, and Neon Auth session management
  */
 export default async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
   // 1. Handle Legacy Route Redirects
-  const pathnameLower = pathname.toLowerCase()
   const normalizedPathname = pathname.endsWith('/') && pathname.length > 1
     ? pathname.slice(0, -1)
     : pathname
@@ -58,17 +57,30 @@ export default async function proxy(request: NextRequest) {
   
   const response = intlMiddleware(request)
   
-  // DEBUG LOG
-  const localeHeader = response.headers.get('x-next-intl-locale')
-  console.log(`[Middleware] Path: ${pathname} | Locale: ${localeHeader} | Status: ${response.status}`)
-
   // If intlMiddleware returns a redirect (e.g. adding a locale), return it immediately
   if (response.status >= 300 && response.status < 400) {
     return response
   }
 
-  // 3. Update Supabase session
-  const finalResponse = await updateSession(request, response)
+  // Localized application pages remain public, matching the existing client-side auth behavior.
+  const locale = pathname.split('/')[1] || defaultLocale
+  const authResponse = await auth.middleware({
+    loginUrl: `/${locale}/auth/sign-in`,
+    publicRoutes: locales.map((supportedLocale) => `/${supportedLocale}`),
+  })(request)
+
+  if (authResponse.status >= 300 && authResponse.status < 400) {
+    return authResponse
+  }
+
+  const localeHeader = response.headers.get('x-next-intl-locale')
+  if (localeHeader) authResponse.headers.set('x-next-intl-locale', localeHeader)
+  for (const cookie of response.cookies.getAll()) {
+    authResponse.cookies.set(cookie)
+  }
+
+  // 3. Add request and security headers
+  const finalResponse = authResponse
   finalResponse.headers.set('X-Request-Id', requestId)
 
   // 4. Add security headers

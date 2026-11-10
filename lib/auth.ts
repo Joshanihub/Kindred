@@ -1,152 +1,86 @@
-import { createClient } from '@/lib/supabase/client'
-import { User } from './types'
+'use client'
 
-const supabase = createClient()
+import { authClient } from '@/lib/auth/client'
+import type { User } from '@/lib/types'
 
-/**
- * Normalises any thrown value (including Supabase AuthApiError /
- * PostgrestError which have non-enumerable properties) into a proper Error
- * so callers always receive `err.message`.
- */
-function toError(err: unknown): Error {
-  if (err instanceof Error) return err
-  if (err && typeof err === 'object') {
-    // Supabase errors store the human-readable message in `.message`
-    const msg =
-      (err as Record<string, unknown>).message ||
-      (err as Record<string, unknown>).error_description ||
-      (err as Record<string, unknown>).details ||
-      (err as Record<string, unknown>).hint
-    if (msg) return new Error(String(msg))
-    // Last-resort: try JSON serialisation with a replacer that includes
-    // non-enumerable own properties
-    try {
-      const json = JSON.stringify(err, Object.getOwnPropertyNames(err))
-      if (json && json !== '{}') return new Error(json)
-    } catch {
-      // ignore
-    }
+export type AppAuthSession = {
+  user: {
+    id: string
+    email: string
+    name: string
+    emailVerified: boolean
   }
-  return new Error(String(err))
+  access_token: string
 }
 
 export async function signUp(email: string, password: string, displayName: string) {
-  try {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          display_name: displayName,
-        },
-      },
-    })
+  const { data, error } = await authClient.signUp.email({
+    email,
+    password,
+    name: displayName,
+  })
 
-    if (error) throw error
-
-    // Profile row is created automatically by the on_auth_user_created
-    // DB trigger (see migration 20260608204000_user_profile_trigger.sql).
-    // display_name is passed via raw_user_meta_data so the trigger can use it.
-
-    return { success: true, user: data.user }
-  } catch (err) {
-    const error = toError(err)
-    console.error('Sign up error:', error.message)
-    throw error
-  }
+  if (error) throw new Error(error.message)
+  return { success: true, user: data?.user ?? null }
 }
 
 export async function signIn(email: string, password: string) {
-  try {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
+  const { data, error } = await authClient.signIn.email({ email, password })
 
-    if (error) throw error
-
-    return { success: true, user: data.user, session: data.session }
-  } catch (err) {
-    const error = toError(err)
-    console.error('Sign in error:', error.message)
-    throw error
-  }
+  if (error) throw new Error(error.message)
+  return { success: true, user: data?.user ?? null, session: data }
 }
 
 export async function signOut() {
-  try {
-    const { error } = await supabase.auth.signOut()
-    if (error) throw error
-    return { success: true }
-  } catch (err) {
-    const error = toError(err)
-    console.error('Sign out error:', error.message)
-    throw error
+  const { error } = await authClient.signOut()
+  if (error) throw new Error(error.message)
+  return { success: true }
+}
+
+export async function getSession(): Promise<AppAuthSession | null> {
+  const { data, error } = await authClient.getSession()
+  if (error) throw new Error(error.message)
+  if (!data?.user) return null
+
+  const tokenResult = await authClient.token()
+  if (tokenResult.error || !tokenResult.data?.token) {
+    throw new Error(tokenResult.error?.message ?? 'Unable to retrieve an access token.')
+  }
+
+  return {
+    user: {
+      id: data.user.id,
+      email: data.user.email,
+      name: data.user.name,
+      emailVerified: data.user.emailVerified,
+    },
+    access_token: tokenResult.data.token,
   }
 }
 
 export async function getCurrentUser(): Promise<User | null> {
-  try {
-    const { data, error } = await supabase.auth.getUser()
-    if (error || !data.user) return null
-
-    const { data: profile, error: profileError } = await supabase
-      .from('users')
-      .select('*')
-      .eq('id', data.user.id)
-      .single()
-
-    if (profileError) return null
-
-    return profile
-  } catch (err) {
-    console.error('Get current user error:', toError(err).message)
-    return null
-  }
+  const response = await fetch('/api/me', { cache: 'no-store', credentials: 'same-origin' })
+  if (response.status === 401) return null
+  if (!response.ok) throw new Error('Failed to load the account profile.')
+  return response.json() as Promise<User>
 }
 
-export async function updateProfile(userId: string, updates: Partial<User>) {
-  try {
-    const { data, error } = await supabase
-      .from('users')
-      .update(updates)
-      .eq('id', userId)
-      .select()
-      .single()
-
-    if (error) throw error
-
-    return { success: true, user: data }
-  } catch (err) {
-    const error = toError(err)
-    console.error('Update profile error:', error.message)
-    throw error
-  }
+export async function updateProfile(updates: Partial<User>) {
+  const response = await fetch('/api/me', {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(updates),
+  })
+  if (!response.ok) throw new Error('Failed to update the account profile.')
+  return { success: true, user: await response.json() as User }
 }
 
 export async function resetPassword(email: string) {
-  try {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/reset-password`,
-    })
-
-    if (error) throw error
-
-    return { success: true }
-  } catch (err) {
-    const error = toError(err)
-    console.error('Reset password error:', error.message)
-    throw error
-  }
-}
-
-export async function getSession() {
-  try {
-    const { data, error } = await supabase.auth.getSession()
-    if (error) throw error
-    return data.session
-  } catch (err) {
-    console.error('Get session error:', toError(err).message)
-    return null
-  }
+  const { error } = await authClient.requestPasswordReset({
+    email,
+    redirectTo: `${window.location.origin}/auth/reset-password`,
+  })
+  if (error) throw new Error(error.message)
+  return { success: true }
 }
