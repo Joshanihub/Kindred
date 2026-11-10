@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
-import { auth } from '@/lib/auth/server'
+import { AuthConfigurationError, getAuth } from '@/lib/auth/server'
 import { getApplicationUserId } from '@/lib/auth/user-id'
 import { errorLogger } from '@/lib/error-logger'
 import { withUserContext } from '@/lib/neon'
@@ -45,7 +45,7 @@ function errorResponse(message: string, status: number, requestId: string) {
 
 async function getProfile(request: NextRequest): Promise<ProfileResult> {
   const requestId = request.headers.get('x-request-id') ?? crypto.randomUUID()
-  const { data, error } = await auth.getSession()
+  const { data, error } = await getAuth().getSession()
   const authUser = data?.user
 
   if (error || !authUser?.id || !authUser.email) {
@@ -80,6 +80,9 @@ export async function GET(request: NextRequest) {
   } catch (error: unknown) {
     const requestId = request.headers.get('x-request-id') ?? crypto.randomUUID()
     errorLogger.logServerError(error, { endpoint: '/api/me', method: 'GET', statusCode: 500 })
+    if (error instanceof AuthConfigurationError) {
+      return errorResponse('Authentication is not configured on this deployment.', 503, requestId)
+    }
     return errorResponse('Unable to load account profile.', 500, requestId)
   }
 }
@@ -94,6 +97,9 @@ export async function PUT(request: NextRequest) {
   } catch (error: unknown) {
     const requestId = request.headers.get('x-request-id') ?? crypto.randomUUID()
     errorLogger.logServerError(error, { endpoint: '/api/me', method: 'PUT', statusCode: 500 })
+    if (error instanceof AuthConfigurationError) {
+      return errorResponse('Authentication is not configured on this deployment.', 503, requestId)
+    }
     return errorResponse('Unable to load account profile.', 500, requestId)
   }
   if (result.response !== null) return result.response

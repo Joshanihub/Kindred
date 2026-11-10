@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/auth/server', () => ({
-  auth: { getSession: mocks.authGetSession },
+  getAuth: () => ({ getSession: mocks.authGetSession }),
 }))
 
 vi.mock('@/lib/auth/user-id', () => ({

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import { auth } from '@/lib/auth/server'
+import { AuthConfigurationError, getAuth } from '@/lib/auth/server'
 import createMiddleware from 'next-intl/middleware'
 import { locales, defaultLocale } from './i18n'
 
@@ -64,10 +64,24 @@ export default async function proxy(request: NextRequest) {
 
   // Localized application pages remain public, matching the existing client-side auth behavior.
   const locale = pathname.split('/')[1] || defaultLocale
-  const authResponse = await auth.middleware({
-    loginUrl: `/${locale}/auth/sign-in`,
-    publicRoutes: locales.map((supportedLocale) => `/${supportedLocale}`),
-  })(request)
+  let authResponse: NextResponse
+  try {
+    authResponse = await getAuth().middleware({
+      loginUrl: `/${locale}/auth/sign-in`,
+      publicRoutes: locales.map((supportedLocale) => `/${supportedLocale}`),
+    })(request)
+  } catch (error) {
+    if (!(error instanceof AuthConfigurationError)) throw error
+    return NextResponse.json(
+      {
+        error: 'Authentication is not configured on this deployment.',
+        code: 'AUTH_CONFIGURATION_MISSING',
+        statusCode: 503,
+        requestId,
+      },
+      { status: 503, headers: { 'X-Request-Id': requestId } },
+    )
+  }
 
   if (authResponse.status >= 300 && authResponse.status < 400) {
     return authResponse
