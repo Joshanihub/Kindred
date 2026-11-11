@@ -28,9 +28,6 @@ export function ProfileForm({ initialData, onSuccess }: { initialData?: Partial<
   });
 
   const onSubmit = async (data: ProfileData) => {
-    // There is no /api/profile yet, so we use a mock or standard supabase endpoint if available
-    // As per plan, we are supposed to create /api/profile later. 
-    // We'll point this to /api/profile
     const response = await fetch('/api/profile', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
