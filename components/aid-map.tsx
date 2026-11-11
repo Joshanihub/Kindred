@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { Loader2, MapPin, Phone, Clock, AlertCircle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { TranslatedText } from '@/components/translated-text'
 
 export interface AidLocation {
   id: string
@@ -31,10 +32,10 @@ interface AidMapProps {
 export function AidMap({ locations = [], onLocationSelect }: AidMapProps) {
   const mapContainer = useRef<HTMLDivElement>(null)
   const map = useRef<mapboxgl.Map | null>(null)
+  const [userLocation, setUserLocation] = useState<[number, number] | null>(null)
   const [loading, setLoading] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedLocation, setSelectedLocation] = useState<AidLocation | null>(null)
-  const [userLocation, setUserLocation] = useState<[number, number] | null>(null)
   const t = useTranslations('maps')
 
   // Initialize Mapbox
@@ -59,12 +60,16 @@ export function AidMap({ locations = [], onLocationSelect }: AidMapProps) {
 
     // Add navigation controls
     map.current.addControl(new mapboxgl.NavigationControl(), 'top-right')
-    map.current.addControl(new mapboxgl.GeolocateControl({
+    const geolocateControl = new mapboxgl.GeolocateControl({
       positionOptions: {
         enableHighAccuracy: true
       },
       trackUserLocation: true
-    }), 'top-right')
+    })
+    geolocateControl.on('geolocate', (event) => {
+      setUserLocation([event.coords.longitude, event.coords.latitude])
+    })
+    map.current.addControl(geolocateControl, 'top-right')
 
     return () => {
       if (map.current) {
@@ -229,8 +234,7 @@ export function AidMap({ locations = [], onLocationSelect }: AidMapProps) {
 
             {selectedLocation.distance && (
               <div className="pt-2 border-t text-sm">
-                {t('distance')}: {selectedLocation.distance.toFixed(1)} km
-              </div>
+                {t('distance')}<TranslatedText messageKey="ui_text.text_ceca32e90472" />{selectedLocation.distance.toFixed(1)}<TranslatedText messageKey="ui_text.text_f50a8a12533c" /></div>
             )}
 
             <Button onClick={handleGetDirections} className="w-full" disabled={!userLocation}>

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { AlertCircle, Globe, Search, Filter, Share2, ArrowUpRight, Loader2, MapPin } from 'lucide-react'
 import { Link } from '@/lib/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { TranslatedText } from '@/components/translated-text'
 
 interface AwarenessUpdate {
   id: string
@@ -132,7 +133,7 @@ export default function AwarenessPage() {
                       </div>
                       <div className="flex items-center gap-1">
                         <AlertCircle className="w-3 h-3" />
-                        {t('source')}: {update.source}
+                        {t('source')}<TranslatedText messageKey="ui_text.text_ceca32e90472" />{update.source}
                       </div>
                     </div>
                   </CardHeader>
@@ -142,7 +143,7 @@ export default function AwarenessPage() {
                     </p>
                     <div className="flex items-center justify-between pt-4 border-t border-border/50">
                       <div className="text-sm font-medium text-foreground">
-                        {t('estimated_impact')}: <span className="text-primary">{update.impact_count?.toLocaleString() || 0}+ {home('people')}</span>
+                        {t('estimated_impact')}<TranslatedText messageKey="ui_text.text_ceca32e90472" /><span className="text-primary">{update.impact_count?.toLocaleString() || 0}<TranslatedText messageKey="ui_text.text_f81b8f18b5a8" />{home('people')}</span>
                       </div>
                       <div className="flex gap-3">
                         <Button variant="ghost" size="sm" asChild>

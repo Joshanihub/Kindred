@@ -2,12 +2,12 @@
 
 import { useState, useEffect } from 'react'
 import { useTranslations } from 'next-intl'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Calendar, MapPin, Users, Search, Filter, Loader2, Clock, Globe } from 'lucide-react'
-import { Link, usePathname, useRouter } from '@/lib/navigation'
+import { Calendar, MapPin, Users, Search, Filter, Loader2, Globe } from 'lucide-react'
+import { Link } from '@/lib/navigation'
 import { createClient } from '@/lib/supabase/client'
 
 interface VolunteerEvent {

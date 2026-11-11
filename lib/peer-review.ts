@@ -9,7 +9,28 @@ export interface PeerReview {
   rating: number // 1-5
   categories: Record<string, number>
   reviewText: string
-  reviewerStatus: 'VERIFIED_USER' | 'BENEFICIARY' | 'EXPERT' | 'COMMUNITY_LEADER'
+  reviewerStatus: 'VERIFIED_USER' | 'BENEFICIARY' | 'EXPERT' | 'COMMUNITY_LEADER' | 'REGULAR_USER'
+}
+
+export interface PeerReviewRecord {
+  id: string
+  reviewer_id: string
+  reviewed_entity_id: string
+  reviewed_entity_type: PeerReview['entityType']
+  rating_stars: number
+  review_text: string | null
+  review_categories: Record<string, unknown>
+  reviewer_status: string
+  status: string
+  is_helpful_count?: number | null
+  created_at: string
+}
+
+export interface RatingSummary {
+  averageRating: number
+  totalReviews: number
+  distribution: { 1: number; 2: number; 3: number; 4: number; 5: number }
+  categoryAverages: Record<string, number>
 }
 
 // Submit peer review
@@ -44,7 +65,7 @@ export async function submitPeerReview(review: PeerReview): Promise<string> {
 }
 
 // Update entity average rating
-async function updateEntityRating(entityId: string, entityType: string): Promise<void> {
+async function updateEntityRating(entityId: string, entityType: PeerReview['entityType']): Promise<void> {
   try {
     // Get all reviews for entity
     const { data: reviews, error } = await supabase
@@ -72,7 +93,7 @@ async function updateEntityRating(entityId: string, entityType: string): Promise
 }
 
 // Get reviews for entity
-export async function getEntityReviews(entityId: string, entityType: string): Promise<any[]> {
+export async function getEntityReviews(entityId: string, entityType: PeerReview['entityType']): Promise<PeerReviewRecord[]> {
   try {
     const { data, error } = await supabase
       .from('peer_reviews')
@@ -130,7 +151,7 @@ export async function markReviewHelpful(reviewId: string): Promise<void> {
 }
 
 // Get rating summary for entity
-export async function getRatingSummary(entityId: string, entityType: string): Promise<any> {
+export async function getRatingSummary(entityId: string, entityType: PeerReview['entityType']): Promise<RatingSummary | null> {
   try {
     const { data: reviews, error } = await supabase
       .from('peer_reviews')
@@ -152,9 +173,12 @@ export async function getRatingSummary(entityId: string, entityType: string): Pr
     // Aggregate category ratings
     const categoryScores: Record<string, number[]> = {}
     for (const review of reviews || []) {
-      for (const [cat, score] of Object.entries(review.review_categories || {})) {
+      const categories = review.review_categories
+      if (!categories || typeof categories !== 'object' || Array.isArray(categories)) continue
+      for (const [cat, score] of Object.entries(categories)) {
         if (!categoryScores[cat]) categoryScores[cat] = []
-        categoryScores[cat].push(Number(score))
+        const numericScore = Number(score)
+        if (Number.isFinite(numericScore)) categoryScores[cat].push(numericScore)
       }
     }
 
@@ -178,7 +202,7 @@ export async function getRatingSummary(entityId: string, entityType: string): Pr
 }
 
 // Get helpful reviews
-export async function getHelpfulReviews(entityId: string, limit: number = 5): Promise<any[]> {
+export async function getHelpfulReviews(entityId: string, limit: number = 5): Promise<PeerReviewRecord[]> {
   try {
     const { data, error } = await supabase
       .from('peer_reviews')

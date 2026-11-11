@@ -26,6 +26,7 @@ interface Post {
   user_id: string
   content: string
   created_at: string
+  language?: string
   users: {
     display_name: string
   }
@@ -36,9 +37,8 @@ const supabase = createClient()
 
 export default function CommunityPage() {
   const t = useTranslations('community')
-  const common = useTranslations('common')
   const [groups, setGroups] = useState<CommunityGroup[]>([])
-  const [recentPosts, setRecentPosts] = useState<any[]>([])
+  const [recentPosts, setRecentPosts] = useState<Post[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
 

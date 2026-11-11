@@ -114,19 +114,19 @@ export function isFuture(date: Date | string): boolean {
 /**
  * Create a debounced function
  */
-export function debounce<T extends (...args: any[]) => any>(
-  func: T,
+export function debounce<Args extends unknown[], Result>(
+  func: (...args: Args) => Result,
   wait: number
-): (...args: Parameters<T>) => void {
-  let timeout: NodeJS.Timeout
+): (...args: Args) => void {
+  let timeout: ReturnType<typeof setTimeout> | null = null
 
-  return function executedFunction(...args: Parameters<T>) {
+  return function executedFunction(...args: Args) {
     const later = () => {
-      clearTimeout(timeout)
+      if (timeout !== null) clearTimeout(timeout)
       func(...args)
     }
 
-    clearTimeout(timeout)
+    if (timeout !== null) clearTimeout(timeout)
     timeout = setTimeout(later, wait)
   }
 }
@@ -134,13 +134,13 @@ export function debounce<T extends (...args: any[]) => any>(
 /**
  * Create a throttled function
  */
-export function throttle<T extends (...args: any[]) => any>(
-  func: T,
+export function throttle<Args extends unknown[], Result>(
+  func: (...args: Args) => Result,
   limit: number
-): (...args: Parameters<T>) => void {
+): (...args: Args) => void {
   let inThrottle: boolean
 
-  return function executedFunction(...args: Parameters<T>) {
+  return function executedFunction(...args: Args) {
     if (!inThrottle) {
       func(...args)
       inThrottle = true

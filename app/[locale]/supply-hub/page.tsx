@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
+import { TranslatedText } from '@/components/translated-text'
 
 type SupplyItem = {
   id: string
@@ -200,11 +201,9 @@ export default function SupplyHubPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex gap-2">
                 <Button onClick={() => setTab('requests')} variant={tab === 'requests' ? 'default' : 'outline'}>
-                  {t('requests_tab')} ({requests.length})
-                </Button>
+                  {t('requests_tab')}<TranslatedText messageKey="ui_text.text_d21048c5c5b0" />{requests.length}<TranslatedText messageKey="ui_text.text_e7064f0b80f6" /></Button>
                 <Button onClick={() => setTab('offers')} variant={tab === 'offers' ? 'default' : 'outline'}>
-                  {t('offers_tab')} ({offers.length})
-                </Button>
+                  {t('offers_tab')}<TranslatedText messageKey="ui_text.text_d21048c5c5b0" />{offers.length}<TranslatedText messageKey="ui_text.text_e7064f0b80f6" /></Button>
               </div>
               <Button onClick={fetchSupplies} variant="outline">{t('refresh')}</Button>
             </div>
@@ -225,7 +224,7 @@ export default function SupplyHubPage() {
                       <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold uppercase">{item.status}</span>
                     </div>
                     {item.urgency_level && (
-                      <p className="mb-3 text-sm font-semibold text-orange-700">{t('urgency_label')}: {t(item.urgency_level as 'low' | 'medium' | 'high' | 'critical')}</p>
+                      <p className="mb-3 text-sm font-semibold text-orange-700">{t('urgency_label')}<TranslatedText messageKey="ui_text.text_ceca32e90472" />{t(item.urgency_level as 'low' | 'medium' | 'high' | 'critical')}</p>
                     )}
                     <p className="mb-3 flex items-center gap-2 text-sm">
                       <MapPin className="h-4 w-4" />
@@ -320,7 +319,7 @@ export default function SupplyHubPage() {
                     <SelectContent>
                       {requests.map((request) => (
                         <SelectItem key={request.id} value={request.id}>
-                          {request.supply_type} - {request.location_name}
+                          {request.supply_type}<TranslatedText messageKey="ui_text.text_fc02e199eaa2" />{request.location_name}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -333,7 +332,7 @@ export default function SupplyHubPage() {
                     <SelectContent>
                       {compatibleOffers.map((offer) => (
                         <SelectItem key={offer.id} value={offer.id}>
-                          {offer.supply_type} - {offer.location_name}
+                          {offer.supply_type}<TranslatedText messageKey="ui_text.text_fc02e199eaa2" />{offer.location_name}
                         </SelectItem>
                       ))}
                     </SelectContent>

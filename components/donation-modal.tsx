@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { Heart } from 'lucide-react'
 import {
   Dialog,
@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
+import { TranslatedText } from '@/components/translated-text'
 
 interface DonationModalProps {
   campaignId: string
@@ -34,7 +35,7 @@ export function DonationModal({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  async function handleDonate(e: React.FormEvent) {
+  async function handleDonate(e: FormEvent) {
     e.preventDefault()
     setError('')
     setLoading(true)
@@ -62,8 +63,8 @@ export function DonationModal({
       // For now, just show success
       console.log('Donation created:', data)
       onOpenChange(false)
-    } catch (err: any) {
-      setError(err.message || 'Failed to process donation')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to process donation')
     } finally {
       setLoading(false)
     }
@@ -74,18 +75,15 @@ export function DonationModal({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Heart className="w-5 h-5 text-secondary" />
-            Donate to {campaignTitle}
+            <Heart className="w-5 h-5 text-secondary" /><TranslatedText messageKey="ui_text.text_e87bb2b234ec" />{campaignTitle}
           </DialogTitle>
-          <DialogDescription>
-            Your donation directly supports this campaign
-          </DialogDescription>
+          <DialogDescription><TranslatedText messageKey="ui_text.text_dc1c0e4f49d5" /></DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleDonate} className="space-y-4">
           {/* Quick amounts */}
           <div className="space-y-2">
-            <Label>Quick Amounts</Label>
+            <Label><TranslatedText messageKey="ui_text.text_d6b2889a1ee2" /></Label>
             <div className="grid grid-cols-4 gap-2">
               {['10', '25', '50', '100'].map(amt => (
                 <Button
@@ -94,8 +92,7 @@ export function DonationModal({
                   variant={amount === amt ? 'default' : 'outline'}
                   onClick={() => setAmount(amt)}
                   className="text-sm"
-                >
-                  ${amt}
+                ><TranslatedText messageKey="ui_text.text_3cdf2936da2f" />{amt}
                 </Button>
               ))}
             </div>
@@ -103,7 +100,7 @@ export function DonationModal({
 
           {/* Custom amount */}
           <div className="space-y-2">
-            <Label htmlFor="amount">Custom Amount ($)</Label>
+            <Label htmlFor="amount"><TranslatedText messageKey="ui_text.text_990df7f0c3a4" /></Label>
             <Input
               id="amount"
               type="number"
@@ -122,14 +119,12 @@ export function DonationModal({
               checked={anonymous}
               onCheckedChange={(checked) => setAnonymous(checked as boolean)}
             />
-            <Label htmlFor="anonymous" className="text-sm cursor-pointer">
-              Keep my donation anonymous
-            </Label>
+            <Label htmlFor="anonymous" className="text-sm cursor-pointer"><TranslatedText messageKey="ui_text.text_1e1ede1857ae" /></Label>
           </div>
 
           {/* Message */}
           <div className="space-y-2">
-            <Label htmlFor="message">Message (Optional)</Label>
+            <Label htmlFor="message"><TranslatedText messageKey="donate.message_optional" /></Label>
             <Textarea
               id="message"
               placeholder="Leave a message of support..."
@@ -150,9 +145,7 @@ export function DonationModal({
             {loading ? 'Processing...' : `Donate $${amount}`}
           </Button>
 
-          <p className="text-xs text-muted-foreground text-center">
-            Powered by Stripe. Your donation is secure.
-          </p>
+          <p className="text-xs text-muted-foreground text-center"><TranslatedText messageKey="ui_text.text_2959d77e8404" /></p>
         </form>
       </DialogContent>
     </Dialog>

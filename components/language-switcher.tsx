@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Globe, Check, Search } from 'lucide-react'
 import { usePathname, useRouter } from '@/lib/navigation'
+import { TranslatedText } from '@/components/translated-text'
 
 const languageNames: Record<string, string> = {
   'en': 'English', 'es': 'Español', 'fr': 'Français', 'de': 'Deutsch', 'it': 'Italiano',
@@ -46,12 +47,17 @@ export function LanguageSwitcher() {
   const [search, setSearch] = useState('')
   const [isOpen, setIsOpen] = useState(false)
 
+  useEffect(() => {
+    document.cookie = `locale=${locale}; path=/; max-age=31536000`
+  }, [locale])
+
   const handleChangeLanguage = (newLocale: string) => {
     // Persist choice locally
-    document.cookie = `locale=${newLocale}; path=/; max-age=31536000`
     try {
       localStorage.setItem('locale', newLocale)
-    } catch(e) {}
+    } catch (error) {
+      console.error('Failed to persist the selected language:', error)
+    }
     
     setIsOpen(false)
     router.push(pathname, { locale: newLocale })
@@ -61,15 +67,15 @@ export function LanguageSwitcher() {
     const term = search.toLowerCase()
     if (!term) return regions
     
-    const result: Record<string, string[]> = {}
-    for (const [region, codes] of Object.entries(regions)) {
-      const matched = codes.filter(c => 
-        (languageNames[c] || '').toLowerCase().includes(term) || 
-        c.toLowerCase().includes(term)
-      )
-      if (matched.length > 0) result[region] = matched
-    }
-    return result
+    return Object.fromEntries(
+      Object.entries(regions).flatMap(([region, codes]) => {
+        const matched = codes.filter(c =>
+          (languageNames[c] || '').toLowerCase().includes(term) ||
+          c.toLowerCase().includes(term)
+        )
+        return matched.length > 0 ? [[region, matched]] : []
+      }),
+    )
   }, [search])
 
   return (
@@ -115,9 +121,7 @@ export function LanguageSwitcher() {
             </DropdownMenuGroup>
           ))}
           {Object.keys(filteredRegions).length === 0 && (
-            <div className="p-4 text-center text-sm text-muted-foreground">
-              No languages found
-            </div>
+            <div className="p-4 text-center text-sm text-muted-foreground"><TranslatedText messageKey="ui_text.text_dc547064c9fd" /></div>
           )}
         </div>
       </DropdownMenuContent>

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Form7States } from './FormStates';
 import { FormInput } from '../ui/FormInput';
 import { Button } from '../ui/button';
+import { TranslatedText } from '@/components/translated-text'
 
 const profileSchema = z.object({
   displayName: z.string().min(2, 'Display name must be at least 2 characters').max(50),
@@ -20,7 +21,7 @@ type ProfileData = z.infer<typeof profileSchema>;
 export function ProfileForm({ initialData, onSuccess }: { initialData?: Partial<ProfileData>, onSuccess?: () => void }) {
   const t = useTranslations();
   
-  const { register, handleSubmit, formState: { errors } } = useForm<ProfileData>({
+  const { register, formState: { errors } } = useForm<ProfileData>({
     resolver: zodResolver(profileSchema),
     mode: 'onBlur',
     defaultValues: initialData,
@@ -72,17 +73,15 @@ export function ProfileForm({ initialData, onSuccess }: { initialData?: Partial<
             {...register('language')}
             className="px-3 py-2 border rounded-lg min-h-[48px] border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
-            <option value="en">English</option>
-            <option value="es">Español</option>
-            <option value="fr">Français</option>
-            <option value="ar">العربية</option>
+            <option value="en"><TranslatedText messageKey="common.language_en" /></option>
+            <option value="es"><TranslatedText messageKey="common.language_es" /></option>
+            <option value="fr"><TranslatedText messageKey="common.language_fr" /></option>
+            <option value="ar"><TranslatedText messageKey="common.language_ar" /></option>
           </select>
         </div>
 
         <div className="flex flex-col gap-2">
-          <label htmlFor="bio" className="font-medium text-slate-700 text-sm">
-            Bio
-          </label>
+          <label htmlFor="bio" className="font-medium text-slate-700 text-sm"><TranslatedText messageKey="ui_text.text_b31fc969b488" /></label>
           <textarea
             id="bio"
             {...register('bio')}

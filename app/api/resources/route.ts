@@ -84,7 +84,8 @@ export async function POST(request: NextRequest) {
     const payload = await parseJson(request, resourceSchema)
     if (payload.error) return payload.error
 
-    const { id, ...insertData } = payload.data
+    const insertData = { ...payload.data }
+    delete insertData.id
     const { data, error } = await supabase
       .from('legal_resources')
       .insert(insertData)

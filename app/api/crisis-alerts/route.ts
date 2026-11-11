@@ -163,7 +163,7 @@ const updateCrisisAlertSchema = createCrisisAlertSchema.partial().extend({
 });
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
   
   try {
     const limited = await rateLimit(request, 'crisis-alerts:patch', 20)
@@ -200,7 +200,7 @@ const deleteCrisisAlertSchema = z.object({
 });
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
   
   try {
     const limited = await rateLimit(request, 'crisis-alerts:delete', 20)

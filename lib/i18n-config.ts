@@ -1,5 +1,3 @@
-import { locales } from '../i18n';
-
 // Full map of all locales supported
 export const LANGUAGES: Record<string, { name: string, region: string, dir: 'ltr' | 'rtl' }> = {
   // European Languages
@@ -77,7 +75,7 @@ export type LanguageCode = keyof typeof LANGUAGES;
 export const DEFAULT_LANGUAGE = 'en';
 
 export const RTL_LANGUAGES = Object.entries(LANGUAGES)
-  .filter(([_, config]) => config.dir === 'rtl')
+  .filter(([, config]) => config.dir === 'rtl')
   .map(([code]) => code as LanguageCode);
 
 export const isRTL = (lang: string) => RTL_LANGUAGES.includes(lang as LanguageCode);

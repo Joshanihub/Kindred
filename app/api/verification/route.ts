@@ -173,7 +173,7 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
 
   try {
     const limited = await rateLimit(request, 'verification:patch', 20)
@@ -210,7 +210,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
 
   try {
     const limited = await rateLimit(request, 'verification:delete', 10)

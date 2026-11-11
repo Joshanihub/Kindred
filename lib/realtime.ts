@@ -2,7 +2,7 @@
 
 // Real-time WebSocket management for mentor chat, crisis alerts, live updates
 
-type RealtimeCallback = (data: any) => void;
+type RealtimeCallback = (data: unknown) => void;
 type RealtimeEventType =
   | 'mentor:message'
   | 'crisis:alert'
@@ -18,7 +18,7 @@ class RealtimeManager {
   private maxReconnectAttempts = 5;
   private reconnectDelay = 1000;
   private listeners: Map<RealtimeEventType, Set<RealtimeCallback>> = new Map();
-  private messageQueue: any[] = [];
+  private messageQueue: string[] = [];
   private isConnected = false;
 
   constructor(url: string) {
@@ -63,8 +63,10 @@ class RealtimeManager {
 
   private handleMessage(data: string) {
     try {
-      const message = JSON.parse(data);
-      const { type, payload } = message;
+      const message: unknown = JSON.parse(data)
+      if (!message || typeof message !== 'object' || !('type' in message) || !('payload' in message)) return
+      const { type, payload } = message
+      if (typeof type !== 'string' || !this.isRealtimeEventType(type)) return
 
       if (this.listeners.has(type)) {
         this.listeners.get(type)?.forEach(callback => {
@@ -91,7 +93,7 @@ class RealtimeManager {
     };
   }
 
-  emit(eventType: RealtimeEventType, data: any) {
+  emit(eventType: RealtimeEventType, data: unknown) {
     const message = JSON.stringify({ type: eventType, payload: data });
 
     if (this.isConnected && this.ws?.readyState === WebSocket.OPEN) {
@@ -101,12 +103,23 @@ class RealtimeManager {
     }
   }
 
+  private isRealtimeEventType(value: string): value is RealtimeEventType {
+    return [
+      'mentor:message',
+      'crisis:alert',
+      'supply:match',
+      'family:found',
+      'mentor:available',
+      'organization:update',
+    ].includes(value);
+  }
+
   private flushMessageQueue() {
     while (this.messageQueue.length > 0 && this.isConnected) {
       const message = this.messageQueue.shift();
-      if (this.ws?.readyState === WebSocket.OPEN) {
+      if (message !== undefined && this.ws?.readyState === WebSocket.OPEN) {
         this.ws.send(message);
-      } else {
+      } else if (message !== undefined) {
         this.messageQueue.unshift(message);
         break;
       }

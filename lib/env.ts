@@ -14,7 +14,10 @@ type EnvironmentConfig = {
 }
 
 function validateEnv(): EnvironmentConfig {
-  const nodeEnv = (process.env.NODE_ENV as any) || 'development'
+  const nodeEnv = process.env.NODE_ENV ?? 'development'
+  if (nodeEnv !== 'development' && nodeEnv !== 'production' && nodeEnv !== 'test') {
+    throw new Error('NODE_ENV must be development, production, or test')
+  }
   const isDev = nodeEnv === 'development'
 
   // Supabase is always required
@@ -89,7 +92,7 @@ export function getEnv(): EnvironmentConfig {
     try {
       config = validateEnv()
     } catch (error) {
-      throw new Error(`Environment not properly configured: ${error}`)
+      throw new Error('Environment not properly configured', { cause: error })
     }
   }
 

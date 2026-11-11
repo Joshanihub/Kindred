@@ -111,18 +111,27 @@ export async function verifyBiometric(
 
     switch (method) {
       case 'FACIAL':
-        if (verificationData.faceImage && profile.facial_vector) {
-          matchScore = await compareFaceVectors(verificationData.faceImage, profile.facial_vector as any)
+        if (verificationData.faceImage) {
+          const storedVector = decodeStoredVector(profile.facial_vector)
+          if (storedVector) {
+            matchScore = await compareFaceVectors(verificationData.faceImage, storedVector)
+          }
         }
         break
       case 'FINGERPRINT':
-        if (verificationData.fingerprintData && profile.fingerprint_vector) {
-          matchScore = await compareFingerprintVectors(verificationData.fingerprintData, profile.fingerprint_vector as any)
+        if (verificationData.fingerprintData) {
+          const storedVector = decodeStoredVector(profile.fingerprint_vector)
+          if (storedVector) {
+            matchScore = await compareFingerprintVectors(verificationData.fingerprintData, storedVector)
+          }
         }
         break
       case 'VOICE':
-        if (verificationData.voiceSample && profile.voice_pattern_vector) {
-          matchScore = await compareVoiceVectors(verificationData.voiceSample, profile.voice_pattern_vector as any)
+        if (verificationData.voiceSample) {
+          const storedVector = decodeStoredVector(profile.voice_pattern_vector)
+          if (storedVector) {
+            matchScore = await compareVoiceVectors(verificationData.voiceSample, storedVector)
+          }
         }
         break
     }
@@ -163,7 +172,13 @@ export async function verifyBiometric(
   }
 }
 
-async function compareFaceVectors(newImage: Blob, storedVector: any): Promise<number> {
+function decodeStoredVector(value: unknown): string | null {
+  if (typeof value === 'string') return value
+  if (value instanceof Uint8Array) return Buffer.from(value).toString('utf8')
+  return null
+}
+
+async function compareFaceVectors(newImage: Blob, storedVector: string): Promise<number> {
   // Extract vector from new image
   const newVector = await extractFaceVector(newImage)
 
@@ -171,20 +186,20 @@ async function compareFaceVectors(newImage: Blob, storedVector: any): Promise<nu
   return calculateVectorSimilarity(newVector, storedVector)
 }
 
-async function compareFingerprintVectors(newData: Uint8Array, storedVector: any): Promise<number> {
+async function compareFingerprintVectors(newData: Uint8Array, storedVector: string): Promise<number> {
   const newVector = Buffer.from(newData).toString('base64')
   return calculateVectorSimilarity(newVector, storedVector)
 }
 
-async function compareVoiceVectors(newSample: Blob, storedVector: any): Promise<number> {
+async function compareVoiceVectors(newSample: Blob, storedVector: string): Promise<number> {
   const newVector = await extractVoiceVector(newSample)
   return calculateVectorSimilarity(newVector, storedVector)
 }
 
-function calculateVectorSimilarity(vec1: string, vec2: any): number {
+function calculateVectorSimilarity(vec1: string, vec2: string): number {
   // Simplified similarity - in production would use proper cosine similarity
   const v1 = vec1.substring(0, 50)
-  const v2 = vec2?.toString?.().substring(0, 50) || ''
+  const v2 = vec2.substring(0, 50)
 
   let matches = 0
   for (let i = 0; i < Math.min(v1.length, v2.length); i++) {

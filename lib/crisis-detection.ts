@@ -10,7 +10,7 @@ export interface CrisisSignal {
   affectedPopulation?: number
   confidence: number
   timestamp: Date
-  rawData?: any
+  rawData?: unknown
 }
 
 // Monitor multiple sources for crisis signals
@@ -79,13 +79,21 @@ async function monitorNewsAPIs(): Promise<CrisisSignal[]> {
   return signals
 }
 
-function parseNewsArticle(article: any): CrisisSignal | null {
-  const { title, description, publishedAt, url } = article
+function parseNewsArticle(article: unknown): CrisisSignal | null {
+  if (!article || typeof article !== 'object') return null
+
+  const articleData = article as Record<string, unknown>
+  const title = typeof articleData.title === 'string' ? articleData.title : ''
+  const description = typeof articleData.description === 'string' ? articleData.description : ''
+  const publishedAt = typeof articleData.publishedAt === 'string' ? articleData.publishedAt : ''
+  const url = typeof articleData.url === 'string' ? articleData.url : undefined
+  if (!title && !description) return null
+
   const content = `${title} ${description}`.toLowerCase()
 
   // Detect crisis type
-  let crisisType: any = null
-  let severity: any = 'MODERATE'
+  let crisisType: CrisisSignal['crisisType'] | null = null
+  let severity: CrisisSignal['severity'] = 'MODERATE'
 
   if (content.includes('conflict') || content.includes('war') || content.includes('fighting')) {
     crisisType = 'CONFLICT'
@@ -115,7 +123,7 @@ function parseNewsArticle(article: any): CrisisSignal | null {
     severity,
     location: { lat: 0, lon: 0, name: extractLocation(content) },
     confidence: 0.7,
-    timestamp: new Date(publishedAt),
+    timestamp: publishedAt && !Number.isNaN(Date.parse(publishedAt)) ? new Date(publishedAt) : new Date(),
     rawData: { title, url },
   }
 }
@@ -168,8 +176,8 @@ async function monitorSocialMedia(): Promise<CrisisSignal[]> {
 function parseTwitterTweet(text: string): CrisisSignal | null {
   const content = text.toLowerCase()
 
-  let crisisType: any = null
-  let severity: any = 'MODERATE'
+  let crisisType: CrisisSignal['crisisType'] | null = null
+  let severity: CrisisSignal['severity'] = 'MODERATE'
 
   if (content.includes('attack') || content.includes('bombing') || content.includes('gunfire')) {
     crisisType = 'CONFLICT'
@@ -218,7 +226,7 @@ function aggregateSignals(signals: CrisisSignal[]): CrisisSignal[] {
   // Average confidence across multiple sources
   const aggregated: CrisisSignal[] = []
 
-  for (const [key, group] of Object.entries(grouped)) {
+  for (const group of Object.values(grouped)) {
     if (group.length > 0) {
       const avgConfidence = group.reduce((sum, s) => sum + s.confidence, 0) / group.length
       const maxSeverity = group.reduce((max, s) => (s.severity === 'CRITICAL' ? 'CRITICAL' : max), group[0].severity)

@@ -2,6 +2,7 @@
 
 import React, { forwardRef } from 'react';
 import { cn } from '@/lib/utils';
+import { TranslatedText } from '@/components/translated-text'
 
 interface FormInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -18,7 +19,7 @@ export const FormInput = forwardRef<HTMLInputElement, FormInputProps>(
       <div className="flex flex-col gap-2">
         <label htmlFor={id} className="font-medium text-slate-700 text-sm">
           {label}
-          {required && <span className="text-red-600 ml-1" aria-hidden="true">*</span>}
+          {required && <span className="text-red-600 ml-1" aria-hidden="true"><TranslatedText messageKey="ui_text.text_df58248c414f" /></span>}
         </label>
         
         <input

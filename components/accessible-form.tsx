@@ -2,6 +2,7 @@
 
 import React, { ReactNode, FormEvent } from 'react';
 import { generateId } from '@/lib/accessibility';
+import { TranslatedText } from '@/components/translated-text'
 
 interface AccessibleFormProps {
   children: ReactNode;
@@ -85,7 +86,7 @@ export function AccessibleInput({
         className="block text-sm font-medium text-foreground"
       >
         {label}
-        {required && <span className="ml-1 text-destructive">*</span>}
+        {required && <span className="ml-1 text-destructive"><TranslatedText messageKey="ui_text.text_df58248c414f" /></span>}
       </label>
       <input
         id={inputId}
@@ -150,7 +151,7 @@ export function AccessibleSelect({
         className="block text-sm font-medium text-foreground"
       >
         {label}
-        {required && <span className="ml-1 text-destructive">*</span>}
+        {required && <span className="ml-1 text-destructive"><TranslatedText messageKey="ui_text.text_df58248c414f" /></span>}
       </label>
       <select
         id={selectId}
@@ -164,7 +165,7 @@ export function AccessibleSelect({
           error ? 'border-destructive focus:ring-destructive' : ''
         } ${className}`}
       >
-        <option value="">Select an option</option>
+        <option value=""><TranslatedText messageKey="ui_text.text_08d7aa35da9a" /></option>
         {options.map(option => (
           <option key={option.value} value={option.value}>
             {option.label}

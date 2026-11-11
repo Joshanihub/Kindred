@@ -10,6 +10,66 @@ export interface AnalyticsMetric {
   regionId?: string
 }
 
+interface AnalyticsMetricRow {
+  metric_name: string
+  metric_value: number
+  recorded_at: string
+}
+
+interface KeyMetrics {
+  activeUsers: number
+  activeMentors: number
+  crisissAlertsToday: number
+  matchesCompleted: number
+  donationsTotal: number
+}
+
+interface TrendPoint {
+  date: string
+  [metricName: string]: string | number
+}
+
+interface CrisisHotspot {
+  location: string
+  count: number
+  severity: string
+}
+
+interface AIMatchingStatistics {
+  total: number
+  accepted: number
+  completed: number
+  avgConfidence: number
+}
+
+interface MentorActivityStatistics {
+  totalActive: number
+  averageRating: number
+  totalActiveSessions: number
+  avgSessionsPerMentor: number
+}
+
+interface DashboardWidget {
+  id: string
+  title: string
+  type: string
+}
+
+interface AdminDashboardConfig {
+  configuration?: unknown
+  widgets: DashboardWidget[]
+  [key: string]: unknown
+}
+
+interface DashboardData {
+  metrics: KeyMetrics | Record<string, never>
+  trends: TrendPoint[]
+  hotspots: CrisisHotspot[]
+  aiMatching: AIMatchingStatistics | Record<string, never>
+  mentorActivity: MentorActivityStatistics | Record<string, never>
+  timestamp: Date
+}
+
 // Record metric
 export async function recordMetric(metric: AnalyticsMetric): Promise<void> {
   try {
@@ -29,14 +89,14 @@ export async function recordMetric(metric: AnalyticsMetric): Promise<void> {
 }
 
 // Get dashboard data
-export async function getDashboardData(regionId?: string): Promise<any> {
+export async function getDashboardData(regionId?: string): Promise<DashboardData | null> {
   try {
     // Get key metrics
     const metrics = await getKeyMetrics(regionId)
     const trends = await getTrendData(regionId)
     const hotspots = await getCrisisHotspots(regionId)
-    const aiMatching = await getAIMatchingStats(regionId)
-    const mentorActivity = await getMentorActivity(regionId)
+    const aiMatching = await getAIMatchingStats()
+    const mentorActivity = await getMentorActivity()
 
     return {
       metrics,
@@ -53,7 +113,7 @@ export async function getDashboardData(regionId?: string): Promise<any> {
 }
 
 // Key performance indicators
-async function getKeyMetrics(regionId?: string): Promise<any> {
+async function getKeyMetrics(regionId?: string): Promise<KeyMetrics | Record<string, never>> {
   try {
     let qb = supabase.from('analytics_metrics').select('*').order('recorded_at', { ascending: false }).limit(100)
 
@@ -66,7 +126,7 @@ async function getKeyMetrics(regionId?: string): Promise<any> {
     if (error) throw error
 
     // Group by metric name and get latest value
-    const metrics: Record<string, any> = {}
+    const metrics: Record<string, AnalyticsMetricRow> = {}
 
     for (const m of data || []) {
       if (!metrics[m.metric_name] || new Date(m.recorded_at) > new Date(metrics[m.metric_name].recorded_at)) {
@@ -88,7 +148,7 @@ async function getKeyMetrics(regionId?: string): Promise<any> {
 }
 
 // Get trend data over time
-async function getTrendData(regionId?: string): Promise<any> {
+async function getTrendData(regionId?: string): Promise<TrendPoint[]> {
   try {
     // Get last 7 days of data
     const sevenDaysAgo = new Date()
@@ -109,7 +169,7 @@ async function getTrendData(regionId?: string): Promise<any> {
     if (error) throw error
 
     // Group by date
-    const trends: Record<string, any> = {}
+    const trends: Record<string, Record<string, number[]>> = {}
 
     for (const m of data || []) {
       const date = new Date(m.recorded_at).toISOString().split('T')[0]
@@ -125,7 +185,7 @@ async function getTrendData(regionId?: string): Promise<any> {
     return Object.entries(trends).map(([date, metrics]) => ({
       date,
       ...Object.fromEntries(
-        Object.entries(metrics as Record<string, number[]>).map(([name, values]) => [
+        Object.entries(metrics).map(([name, values]) => [
           name,
           values.reduce((a, b) => a + b, 0) / values.length,
         ])
@@ -138,7 +198,7 @@ async function getTrendData(regionId?: string): Promise<any> {
 }
 
 // Get crisis hotspots
-async function getCrisisHotspots(regionId?: string): Promise<any> {
+async function getCrisisHotspots(regionId?: string): Promise<CrisisHotspot[]> {
   try {
     let qb = supabase.from('crisis_alerts').select('location_name, severity_level').eq('status', 'ACTIVE')
 
@@ -151,7 +211,7 @@ async function getCrisisHotspots(regionId?: string): Promise<any> {
     if (error) throw error
 
     // Group by location
-    const hotspots: Record<string, any> = {}
+    const hotspots: Record<string, Omit<CrisisHotspot, 'location'>> = {}
 
     for (const alert of data || []) {
       if (!hotspots[alert.location_name]) {
@@ -160,8 +220,8 @@ async function getCrisisHotspots(regionId?: string): Promise<any> {
       hotspots[alert.location_name].count++
 
       // Update to highest severity
-      const severityOrder = { CRITICAL: 4, MAJOR: 3, MODERATE: 2, LOW: 1 }
-      if (severityOrder[alert.severity_level as keyof typeof severityOrder] > severityOrder[hotspots[alert.location_name].severity as keyof typeof severityOrder]) {
+      const severityOrder: Record<string, number> = { CRITICAL: 4, MAJOR: 3, MODERATE: 2, LOW: 1 }
+      if ((severityOrder[alert.severity_level] ?? 0) > (severityOrder[hotspots[alert.location_name].severity] ?? 0)) {
         hotspots[alert.location_name].severity = alert.severity_level
       }
     }
@@ -177,9 +237,9 @@ async function getCrisisHotspots(regionId?: string): Promise<any> {
 }
 
 // Get AI matching statistics
-async function getAIMatchingStats(regionId?: string): Promise<any> {
+async function getAIMatchingStats(): Promise<AIMatchingStatistics | Record<string, never>> {
   try {
-    let qb = supabase.from('ai_matches').select('status, confidence_score')
+    const qb = supabase.from('ai_matches').select('status, confidence_score')
 
     const { data, error } = await qb
 
@@ -200,7 +260,7 @@ async function getAIMatchingStats(regionId?: string): Promise<any> {
 }
 
 // Get mentor activity
-async function getMentorActivity(regionId?: string): Promise<any> {
+async function getMentorActivity(): Promise<MentorActivityStatistics | Record<string, never>> {
   try {
     const { data: mentors, error } = await supabase.from('mentors').select('id, rating, active_sessions_count').eq('status', 'ACTIVE')
 
@@ -219,7 +279,7 @@ async function getMentorActivity(regionId?: string): Promise<any> {
 }
 
 // Get admin dashboard configuration
-export async function getAdminDashboard(adminId: string, dashboardType: string = 'CRISIS_CENTER'): Promise<any> {
+export async function getAdminDashboard(adminId: string, dashboardType: string = 'CRISIS_CENTER'): Promise<AdminDashboardConfig | null> {
   try {
     const { data, error } = await supabase
       .from('admin_dashboards')
@@ -234,6 +294,8 @@ export async function getAdminDashboard(adminId: string, dashboardType: string =
       return defaultConfig
     }
 
+    if (!data) return getDefaultDashboardConfig(dashboardType)
+
     return {
       ...data,
       configuration: data.configuration || {},
@@ -245,8 +307,8 @@ export async function getAdminDashboard(adminId: string, dashboardType: string =
   }
 }
 
-function getDefaultDashboardConfig(type: string): any {
-  const configs: Record<string, any> = {
+function getDefaultDashboardConfig(type: string): AdminDashboardConfig {
+  const configs: Record<string, AdminDashboardConfig> = {
     CRISIS_CENTER: {
       widgets: [
         { id: 'active_crises', title: 'Active Crises', type: 'map' },

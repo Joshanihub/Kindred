@@ -205,7 +205,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
 
   try {
     const limited = await rateLimit(request, 'mental-health:patch', 20)
@@ -231,7 +231,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, string | boolean | string[]> = {}
       if (specializations) updateData.specializations = specializations
       if (languages_spoken) updateData.languages_spoken = languages_spoken
       if (provides_crisis_support !== undefined) updateData.provides_crisis_support = provides_crisis_support
@@ -259,7 +259,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, string | number> = {}
       if (status) updateData.status = status
       if (session_type) updateData.session_type = session_type
       if (duration_minutes) updateData.duration_minutes = duration_minutes
@@ -287,7 +287,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, string> = {}
       if (status) updateData.status = status
 
       const { data, error } = await supabase
@@ -313,7 +313,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, string> = {}
       if (status) updateData.status = status
 
       const { data, error } = await supabase
@@ -338,7 +338,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
 
   try {
     const limited = await rateLimit(request, 'mental-health:delete', 10)

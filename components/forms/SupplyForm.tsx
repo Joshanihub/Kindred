@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Form7States } from './FormStates';
 import { FormInput } from '../ui/FormInput';
 import { Button } from '../ui/button';
+import { TranslatedText } from '@/components/translated-text'
 
 const supplySchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters'),
@@ -21,7 +22,7 @@ type SupplyData = z.infer<typeof supplySchema>;
 export function SupplyForm({ onSuccess }: { onSuccess?: () => void }) {
   const t = useTranslations();
   
-  const { register, handleSubmit, formState: { errors } } = useForm<SupplyData>({
+  const { register, formState: { errors } } = useForm<SupplyData>({
     resolver: zodResolver(supplySchema),
     mode: 'onBlur',
   });
@@ -54,8 +55,7 @@ export function SupplyForm({ onSuccess }: { onSuccess?: () => void }) {
         />
 
         <div className="flex flex-col gap-2">
-          <label htmlFor="category" className="font-medium text-slate-700 text-sm">
-            Category <span className="text-red-600 ml-1" aria-hidden="true">*</span>
+          <label htmlFor="category" className="font-medium text-slate-700 text-sm"><TranslatedText messageKey="ui_text.text_48f5cb782eaf" /><span className="text-red-600 ml-1" aria-hidden="true"><TranslatedText messageKey="ui_text.text_df58248c414f" /></span>
           </label>
           <select
             id="category"
@@ -64,11 +64,11 @@ export function SupplyForm({ onSuccess }: { onSuccess?: () => void }) {
             required
             aria-invalid={!!errors.category}
           >
-            <option value="medical">Medical</option>
-            <option value="food">Food & Water</option>
-            <option value="shelter">Shelter</option>
-            <option value="clothing">Clothing</option>
-            <option value="other">Other</option>
+            <option value="medical"><TranslatedText messageKey="campaigns.type_medical" /></option>
+            <option value="food"><TranslatedText messageKey="campaigns.type_food" /></option>
+            <option value="shelter"><TranslatedText messageKey="campaigns.type_shelter" /></option>
+            <option value="clothing"><TranslatedText messageKey="ui_text.text_d31d367bc5c7" /></option>
+            <option value="other"><TranslatedText messageKey="contact.sub_other" /></option>
           </select>
           {errors.category && <p className="text-red-600 text-sm font-medium">{errors.category.message}</p>}
         </div>

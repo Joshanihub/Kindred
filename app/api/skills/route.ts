@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
 
   try {
     const limited = await rateLimit(request, 'skills:patch', 20)
@@ -182,7 +182,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, string | number> = {}
       if (description) updateData.description = description
       if (max_participants) updateData.max_participants = max_participants
 
@@ -209,7 +209,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, string> = {}
       if (completion_status) updateData.completion_status = completion_status
 
       const { data, error } = await supabase
@@ -234,7 +234,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
 
   try {
     const limited = await rateLimit(request, 'skills:delete', 10)

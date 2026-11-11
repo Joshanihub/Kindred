@@ -39,7 +39,6 @@ async function getAccessToken() {
 export default function CrisisPage() {
   const t = useTranslations('awareness')
   const common = useTranslations('common')
-  const auth = useTranslations('auth')
   
   const [alerts, setAlerts] = useState<CrisisAlert[]>([])
   const [loading, setLoading] = useState(true)

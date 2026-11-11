@@ -1,13 +1,57 @@
 import { getServerSupabase } from '@/lib/supabase'
 import crypto from 'crypto'
+import { z } from 'zod'
 
 const supabase = getServerSupabase()
 
 export interface NGODataFeed {
   feedType: 'AID_CENTERS' | 'RESOURCES' | 'PERSONNEL' | 'NEEDS'
-  data: any[]
+  data: unknown[]
   timestamp: Date
 }
+
+const optionalText = z.string().trim().optional().nullable()
+const optionalCoordinate = z.number().finite().optional().nullable()
+
+const aidCenterSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  type: optionalText,
+  location: optionalText,
+  latitude: optionalCoordinate,
+  longitude: optionalCoordinate,
+  address: optionalText,
+  phone: optionalText,
+  description: optionalText,
+  capacity: z.number().finite().nonnegative().optional().nullable(),
+  services: z.array(z.string().trim().min(1)).optional(),
+})
+
+const resourceSchema = z.object({
+  type: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(200),
+  quantity: z.number().finite().nonnegative(),
+  unit: z.string().trim().min(1).max(50),
+  latitude: optionalCoordinate,
+  longitude: optionalCoordinate,
+  description: optionalText,
+})
+
+const personnelSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  expertise: z.array(z.string().trim().min(1)).optional(),
+  languages: z.array(z.string().trim().min(1)).optional(),
+  phone: optionalText,
+  available: z.boolean().optional(),
+})
+
+const needSchema = z.object({
+  type: z.string().trim().min(1).max(100),
+  quantity: z.number().finite().nonnegative(),
+  urgency: optionalText,
+  latitude: optionalCoordinate,
+  longitude: optionalCoordinate,
+  description: optionalText,
+})
 
 // Generate API credentials for NGO
 export async function createNGOAPICredentials(
@@ -87,7 +131,8 @@ export async function ingestNGOData(apiKey: string, data: NGODataFeed): Promise<
   }
 }
 
-async function ingestAidCenters(orgId: string, centers: any[]): Promise<void> {
+async function ingestAidCenters(orgId: string, input: unknown[]): Promise<void> {
+  const centers = z.array(aidCenterSchema).parse(input)
   const records = centers.map((center) => ({
     organization_id: orgId,
     name: center.name,
@@ -108,7 +153,8 @@ async function ingestAidCenters(orgId: string, centers: any[]): Promise<void> {
   if (error) throw error
 }
 
-async function ingestResources(orgId: string, resources: any[]): Promise<void> {
+async function ingestResources(orgId: string, input: unknown[]): Promise<void> {
+  const resources = z.array(resourceSchema).parse(input)
   const records = resources.map((res) => ({
     organization_id: orgId,
     resource_type: res.type,
@@ -126,7 +172,8 @@ async function ingestResources(orgId: string, resources: any[]): Promise<void> {
   if (error) throw error
 }
 
-async function ingestPersonnel(orgId: string, personnel: any[]): Promise<void> {
+async function ingestPersonnel(orgId: string, input: unknown[]): Promise<void> {
+  const personnel = z.array(personnelSchema).parse(input)
   const records = personnel.map((person) => ({
     organization_id: orgId,
     full_name: person.name,
@@ -142,7 +189,8 @@ async function ingestPersonnel(orgId: string, personnel: any[]): Promise<void> {
   if (error) throw error
 }
 
-async function ingestNeeds(orgId: string, needs: any[]): Promise<void> {
+async function ingestNeeds(orgId: string, input: unknown[]): Promise<void> {
+  const needs = z.array(needSchema).parse(input)
   const records = needs.map((need) => ({
     organization_id: orgId,
     supply_type: need.type,
@@ -201,26 +249,8 @@ export async function verifyNGORegistration(
   registrationNumber: string,
   country: string
 ): Promise<boolean> {
-  try {
-    // Check against:
-    // - UN NGO registry
-    // - Country-specific NGO databases
-    // - Charity commission databases
+  if (!organizationId.trim() || !registrationNumber.trim() || !country.trim()) return false
 
-    // For now, this would be a manual verification
-    // In production: Call APIs to verify
-
-    await supabase
-      .from('organizations')
-      .update({
-        verified: true,
-        verification_source: 'NGO_REGISTRY',
-      })
-      .eq('id', organizationId)
-
-    return true
-  } catch (error) {
-    console.error('[NGO Integration] Verification error:', error)
-    return false
-  }
+  console.warn('[NGO Integration] Official registry verification is not configured.')
+  return false
 }

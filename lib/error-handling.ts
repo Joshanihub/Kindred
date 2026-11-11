@@ -5,7 +5,7 @@ export class AppError extends Error {
     public code: string,
     public message: string,
     public statusCode: number = 500,
-    public details?: any
+    public details?: unknown
   ) {
     super(message);
     this.name = 'AppError';
@@ -39,11 +39,11 @@ export const AppErrorCode = {
   EXTERNAL_SERVICE_ERROR: 'EXTERNAL_SERVICE_ERROR',
 };
 
-export function isAppError(error: any): error is AppError {
+export function isAppError(error: unknown): error is AppError {
   return error instanceof AppError;
 }
 
-export function handleError(error: any): AppError {
+export function handleError(error: unknown): AppError {
   if (isAppError(error)) {
     return error;
   }
@@ -66,8 +66,15 @@ export function handleError(error: any): AppError {
     );
   }
 
-  if (error?.response?.status) {
-    const status = error.response.status;
+  const errorRecord = error && typeof error === 'object'
+    ? error as Record<string, unknown>
+    : undefined
+  const response = errorRecord?.response && typeof errorRecord.response === 'object'
+    ? errorRecord.response as Record<string, unknown>
+    : undefined
+  const status = response?.status
+
+  if (response && typeof status === 'number') {
     let code = AppErrorCode.INTERNAL_ERROR;
 
     if (status === 400) code = AppErrorCode.INVALID_INPUT;
@@ -77,15 +84,30 @@ export function handleError(error: any): AppError {
     else if (status === 409) code = AppErrorCode.CONFLICT;
     else if (status === 503) code = AppErrorCode.SERVICE_UNAVAILABLE;
 
-    return new AppError(code, error.response.data?.message || error.message, status);
+    const responseData = response.data && typeof response.data === 'object'
+      ? response.data as Record<string, unknown>
+      : undefined
+    const responseMessage = responseData?.message
+    const message = typeof responseMessage === 'string'
+      ? responseMessage
+      : error instanceof Error
+        ? error.message
+        : 'An error occurred while processing the request.'
+    return new AppError(code, message, status);
   }
 
-  if (error?.message?.includes('Network')) {
+  const errorMessage = error instanceof Error
+    ? error.message
+    : typeof errorRecord?.message === 'string'
+      ? errorRecord.message
+      : ''
+
+  if (errorMessage.includes('Network')) {
     return new AppError(
       AppErrorCode.NETWORK_ERROR,
       'Network connection failed. Please check your internet connection.',
       0,
-      { originalError: error.message }
+      { originalError: errorMessage }
     );
   }
 
@@ -93,11 +115,11 @@ export function handleError(error: any): AppError {
     AppErrorCode.INTERNAL_ERROR,
     'An unexpected error occurred. Please try again later.',
     500,
-    { originalError: error?.message || 'Unknown error' }
+    { originalError: errorMessage || 'Unknown error' }
   );
 }
 
-export function getErrorMessage(error: any): string {
+export function getErrorMessage(error: unknown): string {
   if (isAppError(error)) {
     return error.message;
   }
@@ -119,7 +141,7 @@ export async function retryWithBackoff<T>(
   maxRetries: number = 3,
   initialDelay: number = 1000
 ): Promise<T> {
-  let lastError: any;
+  let lastError: unknown;
 
   for (let i = 0; i < maxRetries; i++) {
     try {
@@ -133,7 +155,8 @@ export async function retryWithBackoff<T>(
     }
   }
 
-  throw lastError;
+  if (lastError !== undefined) throw lastError
+  throw new Error('Retry operation did not execute.')
 }
 
 // Safe async function wrapper
@@ -152,7 +175,7 @@ export async function safeAsync<T>(
 }
 
 // API error response handler
-export function createApiErrorResponse(error: any, statusCode: number = 500) {
+export function createApiErrorResponse(error: unknown, statusCode: number = 500) {
   const appError = handleError(error);
   return {
     status: statusCode,

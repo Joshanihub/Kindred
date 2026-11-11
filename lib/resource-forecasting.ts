@@ -12,7 +12,7 @@ export interface Forecast {
   predictedQuantity: number
   confidenceLevel: number
   model: string
-  baseFactors: Record<string, any>
+  baseFactors: Record<string, string | number>
 }
 
 // Generate forecast using time-series analysis
@@ -51,13 +51,21 @@ export async function generateForecast(request: ForecastRequest): Promise<Foreca
   }
 }
 
-function analyzeTimeSeries(data: any[], forecastType: string, horizonDays: number): Forecast {
+interface HistoricalSupplyMatch {
+  quantity?: number | null
+}
+
+function analyzeTimeSeries(
+  data: HistoricalSupplyMatch[],
+  forecastType: string,
+  horizonDays: number,
+): Forecast {
   if (data.length === 0) {
     return {
       predictedQuantity: 0,
       confidenceLevel: 0.3,
       model: 'INSUFFICIENT_DATA',
-      baseFactors: {},
+      baseFactors: { forecastType, horizonDays },
     }
   }
 
@@ -67,10 +75,8 @@ function analyzeTimeSeries(data: any[], forecastType: string, horizonDays: numbe
   const longTermAvg = quantities.reduce((a, b) => a + b, 0) / quantities.length
 
   // Calculate trend
-  const trend = recentAvg > longTermAvg ? 1.1 : 0.9 // 10% up/down trend
-
-  // Forecast by extrapolating trend
-  const predictedQuantity = Math.round(recentAvg * trend)
+  const weeklyChange = recentAvg - longTermAvg
+  const predictedQuantity = Math.max(0, Math.round(recentAvg + weeklyChange * (horizonDays / 7)))
   const volatility = calculateVolatility(quantities)
   const confidenceLevel = Math.max(0.5, 1 - volatility / 100) // Higher volatility = lower confidence
 
@@ -81,7 +87,9 @@ function analyzeTimeSeries(data: any[], forecastType: string, horizonDays: numbe
     baseFactors: {
       recentAverage: recentAvg,
       longTermAverage: longTermAvg,
-      trend: trend > 1 ? 'INCREASING' : 'DECREASING',
+      forecastType,
+      horizonDays,
+      trend: weeklyChange > 0 ? 'INCREASING' : 'DECREASING',
       volatility: volatility,
       dataPoints: quantities.length,
     },

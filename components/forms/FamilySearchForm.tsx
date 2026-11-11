@@ -23,7 +23,7 @@ type FamilySearchData = z.infer<typeof familySearchSchema>;
 export function FamilySearchForm({ onSuccess }: { onSuccess?: () => void }) {
   const t = useTranslations();
   
-  const { register, handleSubmit, formState: { errors } } = useForm<FamilySearchData>({
+  const { register, formState: { errors } } = useForm<FamilySearchData>({
     resolver: zodResolver(familySearchSchema),
     mode: 'onBlur',
   });

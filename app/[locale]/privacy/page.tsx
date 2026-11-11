@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { Link } from '@/lib/navigation'
+import { TranslatedText } from '@/components/translated-text'
 
 export default function PrivacyPage() {
   const t = useTranslations('privacy')
@@ -11,7 +11,7 @@ export default function PrivacyPage() {
       <div className="container mx-auto px-4 max-w-3xl space-y-12">
         <div className="space-y-4">
           <h1 className="text-4xl font-bold tracking-tight">{t('title')}</h1>
-          <p className="text-muted-foreground italic">{t('last_updated')}: May 16, 2026</p>
+          <p className="text-muted-foreground italic">{t('last_updated')}<TranslatedText messageKey="ui_text.text_407fa3d28ef7" /></p>
         </div>
 
         <section className="space-y-4">
@@ -24,9 +24,9 @@ export default function PrivacyPage() {
         <section className="space-y-4">
           <h2 className="text-2xl font-bold">{t('section2_title')}</h2>
           <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
-            <li><strong>{t('account_info_label')}:</strong> {t('account_info_desc')}</li>
-            <li><strong>{t('verification_data_label')}:</strong> {t('verification_data_desc')}</li>
-            <li><strong>{t('usage_data_label')}:</strong> {t('usage_data_desc')}</li>
+            <li><strong>{t('account_info_label')}<TranslatedText messageKey="ui_text.text_05a79f06cf3f" /></strong> {t('account_info_desc')}</li>
+            <li><strong>{t('verification_data_label')}<TranslatedText messageKey="ui_text.text_05a79f06cf3f" /></strong> {t('verification_data_desc')}</li>
+            <li><strong>{t('usage_data_label')}<TranslatedText messageKey="ui_text.text_05a79f06cf3f" /></strong> {t('usage_data_desc')}</li>
           </ul>
         </section>
 
@@ -46,8 +46,7 @@ export default function PrivacyPage() {
 
         <div className="pt-8 border-t">
           <p className="text-sm text-muted-foreground text-center">
-            {t('questions_footer')} privacy@accord.org
-          </p>
+            {t('questions_footer')}<TranslatedText messageKey="ui_text.text_2fc1c9240e7a" /></p>
         </div>
       </div>
     </div>

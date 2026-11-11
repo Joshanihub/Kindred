@@ -1,23 +1,24 @@
 'use client';
 
+import type * as React from 'react';
 import { useState, useCallback, useRef } from 'react';
 import { validateField, ValidationRule } from '@/lib/form-validation';
 import { offlineStorage } from '@/lib/offline-storage';
 
-interface UseFormOptions {
-  initialValues: Record<string, any>;
+interface UseFormOptions<TValues extends Record<string, unknown>> {
+  initialValues: TValues;
   validationSchema?: Record<string, ValidationRule | ValidationRule[]>;
-  onSubmit: (values: Record<string, any>) => Promise<void>;
+  onSubmit: (values: TValues) => Promise<void>;
   offline?: boolean;
 }
 
-export function useForm({
+export function useForm<TValues extends Record<string, unknown>>({
   initialValues,
   validationSchema = {},
   onSubmit,
   offline = false,
-}: UseFormOptions) {
-  const [values, setValues] = useState(initialValues);
+}: UseFormOptions<TValues>) {
+  const [values, setValues] = useState<TValues>(initialValues);
   const [errors, setErrors] = useState<Record<string, string | string[]>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -128,7 +129,7 @@ export function useForm({
     setIsSuccess(false);
   }, [initialValues]);
 
-  const setFieldValue = useCallback((name: string, value: any) => {
+  const setFieldValue = useCallback(<K extends keyof TValues>(name: K, value: TValues[K]) => {
     setValues(prev => ({
       ...prev,
       [name]: value,

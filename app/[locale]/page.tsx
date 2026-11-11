@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl'
 import { Link } from '@/lib/navigation'
 import { Button } from '@/components/ui/button'
 import { AlertCircle, Users, Heart, Globe, TrendingUp, Shield } from 'lucide-react'
+import { TranslatedText } from '@/components/translated-text'
 
 export default function Home() {
   const t = useTranslations('home')
@@ -148,7 +149,7 @@ export default function Home() {
 
           <div className="bg-gradient-to-br from-primary/10 via-secondary/10 to-accent/10 rounded-lg p-12 flex items-center justify-center min-h-96">
             <div className="text-center space-y-4">
-              <div className="text-6xl font-bold text-primary/20">∞</div>
+              <div className="text-6xl font-bold text-primary/20"><TranslatedText messageKey="ui_text.text_38f64525a956" /></div>
               <p className="text-muted-foreground">{t('quote') || 'Real stories. Real impact. Real change.'}</p>
             </div>
           </div>

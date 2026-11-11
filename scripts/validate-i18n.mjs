@@ -1,7 +1,8 @@
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const MESSAGES_DIR = path.join(__dirname, '..', 'messages');
+const MESSAGES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'messages');
 const REQUIRED_KEYS = [
   'common.language',
   'nav.campaigns',
@@ -34,8 +35,9 @@ function validateTranslations() {
           allValid = false;
         }
       });
-    } catch (e) {
-      console.error(`Error in ${file}: Invalid JSON - ${e.message}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`Error in ${file}: Invalid JSON - ${message}`);
       allValid = false;
     }
   });

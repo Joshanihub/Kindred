@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
-import { Link } from '@/lib/navigation'
+import { TranslatedText } from '@/components/translated-text'
 
 type SafeRoute = {
   id: string
@@ -148,7 +148,7 @@ export default function MapsPage() {
                 <div className="grid gap-3">
                   {routes.map((route) => (
                     <div key={route.id} className="rounded-md border p-3">
-                      <p className="font-semibold">{route.start_location} to {route.end_location}</p>
+                      <p className="font-semibold">{route.start_location}<TranslatedText messageKey="ui_text.text_3a59c4ee70a9" />{route.end_location}</p>
                       <p className="text-sm text-muted-foreground">{route.difficulty_level || 'unknown'} {route.estimated_hours ? `| ${route.estimated_hours} ${common('hours') || 'hours'}` : ''}</p>
                       {route.description && <p className="mt-2 text-sm">{route.description}</p>}
                     </div>
@@ -163,7 +163,7 @@ export default function MapsPage() {
                   {checkpoints.length === 0 ? <p className="text-sm text-muted-foreground">{t('no_checkpoints')}</p> : checkpoints.map((checkpoint) => (
                     <div key={checkpoint.id} className="rounded-md border p-3 text-sm">
                       <p className="font-semibold">{checkpoint.location_name}</p>
-                      <p className="text-muted-foreground">{checkpoint.checkpoint_type} | {checkpoint.safety_level}</p>
+                      <p className="text-muted-foreground">{checkpoint.checkpoint_type}<TranslatedText messageKey="ui_text.text_5adbc2b8c5c1" />{checkpoint.safety_level}</p>
                     </div>
                   ))}
                 </div>
@@ -174,7 +174,7 @@ export default function MapsPage() {
                   {zones.length === 0 ? <p className="text-sm text-muted-foreground">{t('no_danger_zones')}</p> : zones.map((zone) => (
                     <div key={zone.id} className="rounded-md border p-3 text-sm">
                       <p className="font-semibold">{zone.danger_type}</p>
-                      <p className="text-muted-foreground">{zone.severity_level} | {zone.radius_km} {common('km_radius') || 'km radius'}</p>
+                      <p className="text-muted-foreground">{zone.severity_level}<TranslatedText messageKey="ui_text.text_5adbc2b8c5c1" />{zone.radius_km} {common('km_radius') || 'km radius'}</p>
                     </div>
                   ))}
                 </div>

@@ -9,6 +9,27 @@ export interface DisplacementPrediction {
   predictionFactors: Record<string, number>
 }
 
+interface GeopoliticalIndicators {
+  conflictIntensity: number
+  politicalInstability: number
+  economicStress: number
+  regionalTension: number
+  crossBorderConflict: number
+}
+
+interface ConflictRegion {
+  id: string
+  name: string
+  lat: number | null
+  lon: number | null
+}
+
+interface DisplacementStatistics {
+  inTransit: number
+  arrivedToday: number
+  totalTracked: number
+}
+
 // Predict displacement flows
 export async function predictDisplacementFlows(): Promise<DisplacementPrediction[]> {
   try {
@@ -46,7 +67,7 @@ export async function predictDisplacementFlows(): Promise<DisplacementPrediction
 }
 
 // Get geopolitical indicators
-async function getGeopoliticalIndicators(): Promise<any> {
+async function getGeopoliticalIndicators(): Promise<GeopoliticalIndicators> {
   const acledApiKey = process.env.ACLED_API_KEY
   const acledEmail = process.env.ACLED_EMAIL
 
@@ -62,10 +83,13 @@ async function getGeopoliticalIndicators(): Promise<any> {
       throw new Error(`ACLED API error: ${response.statusText}`)
     }
 
-    const data = await response.json()
+    const responseData: unknown = await response.json()
     
     // Process conflict data into indicators (simplified logic)
-    const eventCount = data.data?.length || 0
+    const events = responseData && typeof responseData === 'object' && 'data' in responseData && Array.isArray(responseData.data)
+      ? responseData.data
+      : []
+    const eventCount = events.length
     const intensity = Math.min(eventCount / 100, 1.0)
 
     return {
@@ -82,29 +106,33 @@ async function getGeopoliticalIndicators(): Promise<any> {
 }
 
 // Identify regions at risk of displacement
-async function identifyConflictRegions(): Promise<any[]> {
+async function identifyConflictRegions(): Promise<ConflictRegion[]> {
   try {
     // Get regions with active crises
-    const { data: regions, error } = await supabase
+    const { data: alerts, error } = await supabase
       .from('crisis_alerts')
-      .select('location_name, location_lat, location_lon')
-      .eq('status', 'ACTIVE')
+      .select('location_name')
+      .eq('status', 'active')
       .eq('crisis_type', 'CONFLICT')
 
     if (error) throw error
 
-    // Deduplicate by location
-    const uniqueRegions: Record<string, any> = {}
+    const locationNames = [...new Set((alerts ?? []).map((alert) => alert.location_name))]
+    if (locationNames.length === 0) return []
 
-    for (const region of regions || []) {
-      uniqueRegions[region.location_name] = {
-        name: region.location_name,
-        lat: region.location_lat,
-        lon: region.location_lon,
-      }
-    }
+    const { data: regions, error: regionsError } = await supabase
+      .from('regions')
+      .select('id, name, latitude, longitude')
+      .in('name', locationNames)
 
-    return Object.values(uniqueRegions)
+    if (regionsError) throw regionsError
+
+    return (regions ?? []).map((region) => ({
+      id: region.id,
+      name: region.name,
+      lat: region.latitude,
+      lon: region.longitude,
+    }))
   } catch (error) {
     console.error('[Displacement Tracking] Conflict regions error:', error)
     return []
@@ -112,7 +140,10 @@ async function identifyConflictRegions(): Promise<any[]> {
 }
 
 // Generate displacement prediction for a region
-async function generateDisplacementPrediction(region: any, indicators: any): Promise<DisplacementPrediction> {
+async function generateDisplacementPrediction(
+  region: ConflictRegion,
+  indicators: GeopoliticalIndicators,
+): Promise<DisplacementPrediction> {
   // Use historical data + current indicators to predict displacement
   const { data: historicalDisplacements, error } = await supabase
     .from('displacement_flow_tracking')
@@ -136,7 +167,7 @@ async function generateDisplacementPrediction(region: any, indicators: any): Pro
   }
 
   // Analyze trend
-  const recentFlows = historicalDisplacements || []
+  const recentFlows: { estimated_flow?: number | null }[] = historicalDisplacements || []
   const baselineDisplacement = recentFlows.length > 0 ? recentFlows.reduce((sum, d) => sum + (d.estimated_flow || 0), 0) / recentFlows.length : 0
 
   // Apply multiplier based on current indicators
@@ -164,7 +195,7 @@ async function generateDisplacementPrediction(region: any, indicators: any): Pro
 async function storeDisplacementPrediction(prediction: DisplacementPrediction): Promise<void> {
   try {
     // Find likely destination regions (neighboring countries, major cities)
-    const destinations = await findLikelyDestinations(prediction.sourceRegionId)
+    const destinations = await findLikelyDestinations()
 
     for (const destRegionId of destinations) {
       const { error } = await supabase.from('displacement_predictions').insert({
@@ -186,7 +217,7 @@ async function storeDisplacementPrediction(prediction: DisplacementPrediction): 
 }
 
 // Find likely destination regions
-async function findLikelyDestinations(sourceRegionId: string): Promise<string[]> {
+async function findLikelyDestinations(): Promise<string[]> {
   // In production: Use geospatial analysis + historical data
   // To determine which regions displaced people typically flee to
 
@@ -207,7 +238,11 @@ async function prePositionResourcesForDisplacement(sourceRegionId: string, estim
     // In production: Call logistics APIs to move supplies
 
     // Get destination regions
-    const { data: destinations } = await supabase.from('regions').select('id, name').limit(5) // Top 5 likely destinations
+    const { data: destinations } = await supabase
+      .from('regions')
+      .select('id, name')
+      .neq('id', sourceRegionId)
+      .limit(5)
 
     for (const dest of destinations || []) {
       console.log(`[Displacement Tracking] Pre-positioning to: ${dest.name}`)
@@ -300,7 +335,7 @@ export async function markArrival(trackingId: string): Promise<void> {
 }
 
 // Get displacement statistics
-export async function getDisplacementStats(): Promise<any> {
+export async function getDisplacementStats(): Promise<DisplacementStatistics | Record<string, never>> {
   try {
     const { data: inTransit } = await supabase
       .from('displacement_flow_tracking')

@@ -12,9 +12,23 @@ describe('AI Matching Engine Unit Tests', () => {
       { id: 'd1', supply_type: 'water', quantity: 50, unit: 'liters' },
     ]
 
-    // We assume the aiMatchingEngine has a mockable or logical structure
-    // Since we don't have the real implementation details of aiMatchingEngine
-    // we'll just verify if it can be called (or mock it if it uses OpenAI)
-    expect(aiMatchingEngine).toBeDefined()
+    await expect(aiMatchingEngine.match(supplies, demands)).resolves.toEqual([
+      {
+        request_id: '1',
+        offer_id: 'd1',
+        quantity_matched: 50,
+      },
+      {
+        request_id: '2',
+        offer_id: 'd1',
+        quantity_matched: 50,
+      },
+    ])
+  })
+
+  it('returns no matches when there are no available offers', async () => {
+    const supplies = [{ id: '1', supply_type: 'water', quantity: 100, unit: 'liters' }]
+
+    await expect(aiMatchingEngine.match(supplies, [])).resolves.toEqual([])
   })
 })

@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { TranslatedText } from '@/components/translated-text'
 
 type CarouselApi = UseEmblaCarouselType[1]
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>
@@ -90,16 +91,19 @@ function Carousel({
 
   React.useEffect(() => {
     if (!api || !setApi) return
-    setApi(api)
+    const timer = window.setTimeout(() => setApi(api), 0)
+    return () => window.clearTimeout(timer)
   }, [api, setApi])
 
   React.useEffect(() => {
     if (!api) return
-    onSelect(api)
+    const frame = window.requestAnimationFrame(() => onSelect(api))
     api.on('reInit', onSelect)
     api.on('select', onSelect)
 
     return () => {
+      window.cancelAnimationFrame(frame)
+      api.off('reInit', onSelect)
       api?.off('select', onSelect)
     }
   }, [api, onSelect])
@@ -196,7 +200,7 @@ function CarouselPrevious({
       {...props}
     >
       <ArrowLeft />
-      <span className="sr-only">Previous slide</span>
+      <span className="sr-only"><TranslatedText messageKey="ui_text.text_8e53512a50fa" /></span>
     </Button>
   )
 }
@@ -226,7 +230,7 @@ function CarouselNext({
       {...props}
     >
       <ArrowRight />
-      <span className="sr-only">Next slide</span>
+      <span className="sr-only"><TranslatedText messageKey="ui_text.text_a4cf971af7dc" /></span>
     </Button>
   )
 }

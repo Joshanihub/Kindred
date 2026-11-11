@@ -1,8 +1,9 @@
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Move up one directory from 'scripts' to reach the project root
-const ROOT_DIR = path.join(__dirname, '..');
+const ROOT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MESSAGES_DIR = path.join(ROOT_DIR, 'messages');
 const EN_PATH = path.join(MESSAGES_DIR, 'en.json');
 
@@ -17,13 +18,7 @@ function syncTranslations() {
 
   files.forEach(file => {
     const filePath = path.join(MESSAGES_DIR, file);
-    let data = {};
-    try {
-      data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    } catch (e) {
-      console.warn(`Error reading ${file}, starting fresh.`);
-    }
-
+    const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     const merged = mergeObjects(enData, data);
     fs.writeFileSync(filePath, JSON.stringify(merged, null, 2), 'utf8');
     console.log(`Synced ${file}`);

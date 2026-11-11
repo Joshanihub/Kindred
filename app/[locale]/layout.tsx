@@ -20,7 +20,7 @@ type Props = {
 export default async function LocaleLayout({ children, params }: Props) {
   const { locale } = await params
 
-  if (!locales.includes(locale as any)) {
+  if (!locales.some((supportedLocale) => supportedLocale === locale)) {
     notFound()
   }
 

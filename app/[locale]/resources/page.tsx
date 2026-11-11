@@ -5,9 +5,9 @@ import { useTranslations } from 'next-intl'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Search, Loader2, BookOpen, Shield, Heart, FileText, Globe, Download } from 'lucide-react'
+import { Search, Loader2, FileText, Shield, Globe, Download } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import { Link } from '@/lib/navigation'
+import { TranslatedText } from '@/components/translated-text'
 
 interface Resource {
   id: string
@@ -109,7 +109,7 @@ export default function ResourcesPage() {
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground mb-4">{t('safety_desc')}</p>
-                <Button variant="link" className="p-0 text-primary">Browse Protocol Library</Button>
+                <Button variant="link" className="p-0 text-primary"><TranslatedText messageKey="ui_text.text_ff924ada7f7d" /></Button>
               </CardContent>
             </Card>
 
@@ -122,7 +122,7 @@ export default function ResourcesPage() {
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground mb-4">{t('language_desc')}</p>
-                <Button variant="link" className="p-0 text-secondary">Download Language Kits</Button>
+                <Button variant="link" className="p-0 text-secondary"><TranslatedText messageKey="ui_text.text_c9cec755467f" /></Button>
               </CardContent>
             </Card>
           </div>

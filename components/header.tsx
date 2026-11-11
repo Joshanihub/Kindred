@@ -1,6 +1,6 @@
 'use client'
 
-import { Link, usePathname } from '@/lib/navigation'
+import { Link } from '@/lib/navigation'
 import { Heart, Menu, WifiOff, Wifi, ChevronDown, LayoutGrid, LifeBuoy, Zap, Newspaper } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LanguageSwitcher } from '@/components/language-switcher'
@@ -21,7 +21,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
+import { TranslatedText } from '@/components/translated-text'
 
 const primaryNav = [
   { key: 'crisis', href: '/crisis', icon: Zap },
@@ -60,7 +61,6 @@ const resourceGroups = [
 ]
 
 export function Header() {
-  const pathname = usePathname()
   const t = useTranslations('nav')
   const auth = useTranslations('auth')
   const common = useTranslations('common')
@@ -76,9 +76,7 @@ export function Header() {
           <div className="w-9 h-9 bg-primary rounded-xl flex items-center justify-center shadow-sm group-hover:shadow-primary/20 transition-all">
             <Heart className="w-5 h-5 text-primary-foreground" />
           </div>
-          <span className="font-bold text-xl tracking-tight text-foreground group-hover:text-primary transition-colors">
-            ACCORD
-          </span>
+          <span className="font-bold text-xl tracking-tight text-foreground group-hover:text-primary transition-colors"><TranslatedText messageKey="ui_text.text_316afa7be820" /></span>
         </Link>
 
         {/* Desktop Navigation */}
@@ -154,9 +152,7 @@ export function Header() {
             <SheetContent side="right" className="w-80 p-0 flex flex-col">
               <SheetHeader className="p-6 border-b text-left">
                 <SheetTitle className="flex items-center gap-2">
-                  <Heart className="w-5 h-5 text-primary" />
-                  ACCORD
-                </SheetTitle>
+                  <Heart className="w-5 h-5 text-primary" /><TranslatedText messageKey="ui_text.text_316afa7be820" /></SheetTitle>
               </SheetHeader>
               <nav className="flex-1 overflow-y-auto p-4">
                 <div className="space-y-6">

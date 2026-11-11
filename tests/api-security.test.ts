@@ -1,10 +1,25 @@
 import { describe, expect, it, vi } from 'vitest'
 import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
+import { NextRequest } from 'next/server'
 import { z } from 'zod'
 
-function request(url: string, init: RequestInit & { cookie?: string } = {}) {
-  const headers = new Headers(init.headers)
-  if (init.cookie) headers.set('cookie', init.cookie)
+type TestRequestInit = {
+  method?: string
+  headers?: Record<string, string>
+  body?: string
+  cookie?: string
+}
+
+function request(url: string, init: TestRequestInit = {}): NextRequest {
+  const { cookie, ...requestInit } = init
+  const headers = new Headers(requestInit.headers)
+  if (cookie) headers.set('cookie', cookie)
+
+  const nextRequest = new NextRequest(url, {
+    method: requestInit.method,
+    body: requestInit.body,
+  })
+
   const cookies = (headers.get('cookie') || '')
     .split(';')
     .map((part) => part.trim())
@@ -14,22 +29,30 @@ function request(url: string, init: RequestInit & { cookie?: string } = {}) {
       return { name, value: rest.join('=') }
     })
 
-  return {
-    method: init.method || 'GET',
-    headers,
-    cookies: {
+  Object.defineProperty(nextRequest, 'headers', { value: headers })
+  Object.defineProperty(nextRequest, 'cookies', {
+    value: {
       getAll: () => cookies,
-      get: (name: string) => cookies.find((cookie) => cookie.name === name),
+      get: (name: string) => cookies.find((item) => item.name === name),
     },
-    json: async () => JSON.parse(String(init.body || '{}')),
-  } as any
+  })
+
+  return nextRequest
 }
 
 describe('API security helpers', () => {
   it('rejects missing bearer auth', async () => {
     const auth = await requireUser(request('http://localhost/api/private'), {
-      auth: { getUser: vi.fn() },
-      from: vi.fn(),
+      auth: {
+        getUser: vi.fn(async () => ({ data: { user: null }, error: null })),
+      },
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            single: vi.fn(async () => ({ data: null })),
+          })),
+        })),
+      })),
     })
 
     expect(auth.user).toBeNull()

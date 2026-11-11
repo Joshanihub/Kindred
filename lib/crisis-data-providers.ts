@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 export type ExternalCrisisAlert = {
   id: string
   title: string
@@ -9,6 +11,20 @@ export type ExternalCrisisAlert = {
   source_url: string
   published_at: string | null
 }
+
+const reliefWebResponseSchema = z.object({
+  data: z.array(z.object({
+    id: z.union([z.string(), z.number()]),
+    fields: z.object({
+      title: z.string(),
+      body: z.string().nullable().optional(),
+      url: z.string(),
+      date: z.object({ created: z.string().nullable().optional() }).optional(),
+      country: z.array(z.object({ name: z.string() })).optional(),
+      disaster_type: z.array(z.object({ name: z.string() })).optional(),
+    }).passthrough(),
+  })),
+})
 
 export async function fetchReliefWebCrises(limit = 20): Promise<ExternalCrisisAlert[]> {
   const appname = process.env.RELIEFWEB_APPNAME || 'accord'
@@ -27,10 +43,10 @@ export async function fetchReliefWebCrises(limit = 20): Promise<ExternalCrisisAl
   const response = await fetch(url, { cache: 'no-store' })
   if (!response.ok) throw new Error(`ReliefWeb request failed: ${response.status}`)
 
-  const payload = await response.json()
+  const payload = reliefWebResponseSchema.parse(await response.json())
 
-  return (payload.data || []).map((item: any) => {
-    const fields = item.fields || {}
+  return payload.data.map((item) => {
+    const fields = item.fields
     return {
       id: `reliefweb:${item.id}`,
       title: fields.title,

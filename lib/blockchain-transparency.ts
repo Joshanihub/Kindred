@@ -50,11 +50,9 @@ async function recordOnPolygon(donationId: string, amount: number): Promise<{ tr
       throw new Error('Polygon transparency provider is not configured')
     }
 
-    throw new Error('Polygon contract signing requires a wallet adapter before enabling on-chain writes')
-
-    // Log to database
     void donationId
     void amount
+    throw new Error('Polygon contract signing requires a wallet adapter before enabling on-chain writes')
   } catch (error) {
     console.error('[Blockchain] Polygon error:', error)
     throw error
@@ -102,7 +100,20 @@ export async function createDonationCertificateNFT(
 }
 
 // Track donation journey on blockchain
-export async function trackDonationJourney(donationId: string): Promise<any> {
+export async function trackDonationJourney(donationId: string): Promise<{
+  donationId: string
+  amount: number
+  currency: string
+  donor: string | null
+  recipient: string | null
+  network: string
+  status: string
+  transactionHash: string
+  blockNumber: number | null
+  certificateNFT: string | null
+  timestamp: string
+  url: string
+} | null> {
   try {
     const { data: transaction, error } = await supabase
       .from('blockchain_transactions')
@@ -168,7 +179,7 @@ export const BlockchainSmartContract = {
     throw new Error('Smart contract adapter is not configured')
   },
 
-  trackDistribution: async (donationId: string, distributionData: any) => {
+  trackDistribution: async (donationId: string, distributionData: Record<string, unknown>) => {
     void donationId
     void distributionData
     throw new Error('Smart contract adapter is not configured')

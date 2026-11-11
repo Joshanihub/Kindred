@@ -4,11 +4,11 @@ import {
   Campaign,
   Cause,
   Donation,
-  Volunteer,
   Community,
   Post,
   Mentor,
   CrisisAlert,
+  AwarenessUpdate,
 } from './types'
 
 export async function getCampaigns(filters?: {
@@ -104,6 +104,18 @@ export async function getMentors(filters?: {
       .select('*')
       .eq('verification_status', 'verified')
 
+    if (filters?.expertise_area) {
+      query = query.contains('expertise', [filters.expertise_area])
+    }
+
+    if (filters?.language) {
+      query = query.contains('languages', [filters.language])
+    }
+
+    if (filters?.availability) {
+      query = query.eq('availability_status', filters.availability)
+    }
+
     const { data, error } = await query.order('rating', { ascending: false })
 
     if (error) throw error
@@ -197,7 +209,7 @@ export async function getOrganizations(filters?: {
   type?: string
   location?: string
   verification_status?: string
-}): Promise<any[]> {
+}): Promise<Record<string, unknown>[]> {
   try {
     let query = supabase
       .from('organizations')
@@ -221,7 +233,7 @@ export async function getOrganizations(filters?: {
   }
 }
 
-export async function getOrganizationById(id: string): Promise<any | null> {
+export async function getOrganizationById(id: string): Promise<Record<string, unknown> | null> {
   try {
     const { data, error } = await supabase
       .from('organizations')
@@ -241,7 +253,7 @@ export async function getAwarenessUpdates(filters?: {
   theme?: string
   status?: string
   limit?: number
-}): Promise<any[]> {
+}): Promise<AwarenessUpdate[]> {
   try {
     let query = supabase
       .from('awareness_updates')
@@ -271,7 +283,7 @@ export async function getSkillListings(filters?: {
   category?: string
   language?: string
   limit?: number
-}): Promise<any[]> {
+}): Promise<Record<string, unknown>[]> {
   try {
     let query = supabase
       .from('skills_listings')

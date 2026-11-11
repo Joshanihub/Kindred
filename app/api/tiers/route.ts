@@ -3,10 +3,10 @@ import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
-import { sendSMS, createUSSDSession } from '@/lib/sms-ussd-service'
+import { createUSSDSession } from '@/lib/sms-ussd-service'
 import { inngest } from '@/inngest/client'
 import { processVoiceCommand } from '@/lib/voice-interface'
-import { findMatches } from '@/lib/ai-matching-engine'
+import { findMatches, type AuthenticatedClient } from '@/lib/ai-matching-engine'
 import { monitorCrisisSources } from '@/lib/crisis-detection'
 import { submitVerificationVote } from '@/lib/verification-system'
 import { createNGOAPICredentials, ingestNGOData } from '@/lib/ngo-integration'
@@ -21,10 +21,132 @@ import { activateEmergencyMode, queueMessage } from '@/lib/emergency-mode'
 import { predictDisplacementFlows, registerDisplacementFlow } from '@/lib/displacement-tracking'
 import { isFeatureEnabled } from '@/lib/feature-flags'
 
+const tierActions = [
+  'find-matches',
+  'send-sms',
+  'create-ussd-session',
+  'blockchain-donation',
+  'ngo-credentials',
+  'ingest-ngo-data',
+  'enroll-biometric',
+  'verify-biometric',
+  'emergency-mode',
+  'process-voice',
+  'detect-crises',
+  'submit-verification',
+  'forecast-resources',
+  'send-remittance',
+  'create-knowledge',
+  'search-knowledge',
+  'submit-review',
+  'admin-dashboard',
+  'queue-message',
+  'predict-displacement',
+  'register-displacement',
+] as const
+
+const tierPayloadSchema = z.object({
+  userId: z.string().min(1).optional(),
+  authorId: z.string().min(1).optional(),
+  senderId: z.string().min(1).optional(),
+  reviewerId: z.string().min(1).optional(),
+  voterId: z.string().min(1).optional(),
+  phoneNumber: z.string().min(1).optional(),
+  message: z.string().min(1).optional(),
+  text: z.string().min(1).optional(),
+  language: z.string().min(1).optional(),
+  type: z.string().min(1).optional(),
+  requirements: z.record(z.string(), z.unknown()).optional(),
+  urgency: z.string().min(1).optional(),
+  location: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
+  preferences: z.record(z.string(), z.unknown()).optional(),
+  organizationId: z.string().min(1).optional(),
+  apiKey: z.string().min(1).optional(),
+  feedType: z.enum(['AID_CENTERS', 'RESOURCES', 'PERSONNEL', 'NEEDS']).optional(),
+  data: z.array(z.record(z.string(), z.unknown())).optional(),
+  donationId: z.string().min(1).optional(),
+  amount: z.number().finite().positive().optional(),
+  network: z.string().min(1).optional(),
+  regionId: z.string().min(1).optional(),
+  horizonDays: z.number().int().positive().optional(),
+  recipientPhone: z.string().min(1).optional(),
+  recipientCountry: z.string().min(1).optional(),
+  senderCurrency: z.string().min(1).optional(),
+  recipientCurrency: z.string().min(1).optional(),
+  title: z.string().min(1).optional(),
+  content: z.string().min(1).optional(),
+  category: z.string().min(1).optional(),
+  query: z.string().min(1).optional(),
+  faceImage: z.string().max(5_000_000).optional(),
+  method: z.enum(['FACIAL', 'FINGERPRINT', 'VOICE', 'IRIS']).optional(),
+  entityId: z.string().min(1).optional(),
+  entityType: z.enum(['MENTOR', 'ORGANIZATION', 'AID_CENTER']).optional(),
+  rating: z.number().int().min(1).max(5).optional(),
+  categories: z.record(z.string(), z.number().finite()).optional(),
+  reviewerStatus: z.enum(['VERIFIED_USER', 'BENEFICIARY', 'EXPERT', 'COMMUNITY_LEADER', 'REGULAR_USER']).optional(),
+  modeType: z.enum(['NO_INTERNET', 'NO_POWER', 'CONFLICT', 'INFRASTRUCTURE_DOWN']).optional(),
+  expectedDurationHours: z.number().finite().positive().optional(),
+  recipientId: z.string().min(1).optional(),
+  sourceRegionId: z.string().min(1).optional(),
+  destinationRegionId: z.string().min(1).optional(),
+  estimatedTravelTime: z.number().finite().positive().optional(),
+  voteType: z.enum(['VERIFIED', 'UNVERIFIED', 'FLAGGED']).optional(),
+  expertise: z.enum(['MEDICAL_PROFESSIONAL', 'LEGAL_EXPERT', 'COMMUNITY_LEADER', 'REGULAR_USER']).optional(),
+  expertiseVerified: z.boolean().optional(),
+  reason: z.string().optional(),
+}).passthrough()
+
+type TierPayload = z.infer<typeof tierPayloadSchema>
+type TierAction = typeof tierActions[number]
+const forecastTypeSchema = z.enum(['SUPPLY_DEMAND', 'SHELTER_NEEDS', 'MEDICAL_SUPPLY', 'FOOD'])
+
+const requiredPayloadFields: Partial<Record<TierAction, (keyof TierPayload)[]>> = {
+  'find-matches': ['type'],
+  'send-sms': ['phoneNumber', 'message'],
+  'create-ussd-session': ['phoneNumber'],
+  'blockchain-donation': ['donationId', 'amount'],
+  'ngo-credentials': ['organizationId'],
+  'ingest-ngo-data': ['apiKey', 'feedType', 'data'],
+  'process-voice': ['text'],
+  'submit-verification': ['voterId', 'entityId', 'voteType', 'expertise'],
+  'forecast-resources': ['regionId', 'type'],
+  'send-remittance': ['recipientPhone', 'recipientCountry', 'amount', 'senderCurrency', 'recipientCurrency'],
+  'create-knowledge': ['title', 'content', 'category', 'language'],
+  'search-knowledge': ['query'],
+  'submit-review': ['entityId', 'entityType', 'rating', 'text'],
+  'emergency-mode': ['regionId', 'modeType', 'expectedDurationHours'],
+  'queue-message': ['content', 'type'],
+  'register-displacement': ['sourceRegionId', 'destinationRegionId', 'estimatedTravelTime'],
+}
+
 const tierActionSchema = z.object({
-  action: z.string().trim().min(2).max(80),
-  payload: z.record(z.any()).optional().default({}),
+  action: z.enum(tierActions),
+  payload: tierPayloadSchema.default({}),
+}).superRefine(({ action, payload }, context) => {
+  for (const field of requiredPayloadFields[action] ?? []) {
+    const value = payload[field]
+    if (value === undefined || value === null || value === '') {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['payload', field],
+        message: `${field} is required for ${action}`,
+      })
+
+    }
+  }
+  if (action === 'forecast-resources' && !forecastTypeSchema.safeParse(payload.type).success) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['payload', 'type'],
+      message: 'type is not a supported forecast type',
+    })
+  }
 })
+
+function required<T>(value: T | undefined, field: string): T {
+  if (value === undefined) throw new Error(`Validated tier action is missing ${field}`)
+  return value
+}
 
 const adminActions = new Set([
   'send-sms',
@@ -78,7 +200,7 @@ export async function POST(request: NextRequest) {
         if (!(await isFeatureEnabled(request, 'tier_3_ai_matching', payload.userId))) {
           return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
         }
-        return await handleMatching(payload)
+        return await handleMatching(payload, supabase)
 
       // TIER 5
       case 'send-sms':
@@ -165,41 +287,44 @@ export async function POST(request: NextRequest) {
 }
 
 // Handlers
-async function handleSendSMS(payload: any) {
+async function handleSendSMS(payload: TierPayload) {
   await inngest.send({
     name: 'sms.bulk-send',
     data: {
-      recipients: [{ phone: payload.phoneNumber }],
-      message: payload.message,
+      recipients: [{ phone: required(payload.phoneNumber, 'phoneNumber') }],
+      message: required(payload.message, 'message'),
     }
   })
   
   return NextResponse.json({ jobId: 'queued', status: 'processing' }, { status: 202 })
 }
 
-async function handleUSSDSession(payload: any) {
-  const result = await createUSSDSession(payload.phoneNumber, payload.language || 'en')
+async function handleUSSDSession(payload: TierPayload) {
+  const result = await createUSSDSession(required(payload.phoneNumber, 'phoneNumber'), payload.language || 'en')
   return NextResponse.json(result)
 }
 
-async function handleVoiceCommand(payload: any) {
+async function handleVoiceCommand(payload: TierPayload) {
   const result = await processVoiceCommand({
-    text: payload.text,
+    text: required(payload.text, 'text'),
     language: payload.language || 'en',
-    userId: payload.userId,
+    userId: required(payload.userId, 'userId'),
   })
   return NextResponse.json(result)
 }
 
-async function handleMatching(payload: any) {
-  const matches = await findMatches({
-    requestType: payload.type,
-    userId: payload.userId,
-    requirements: payload.requirements || {},
-    urgency: payload.urgency || 'MEDIUM',
-    location: payload.location,
-    preferences: payload.preferences,
-  })
+async function handleMatching(payload: TierPayload, supabase: AuthenticatedClient) {
+  const matches = await findMatches(
+    {
+      requestType: required(payload.type, 'type'),
+      userId: required(payload.userId, 'userId'),
+      requirements: payload.requirements || {},
+      urgency: payload.urgency || 'MEDIUM',
+      location: payload.location,
+      preferences: payload.preferences,
+    },
+    supabase,
+  )
   return NextResponse.json({ matches })
 }
 
@@ -208,116 +333,126 @@ async function handleCrisisDetection() {
   return NextResponse.json({ signals })
 }
 
-async function handleVerification(payload: any) {
+async function handleVerification(payload: TierPayload) {
   await submitVerificationVote({
-    voterId: payload.voterId,
-    entityId: payload.entityId,
-    voteType: payload.voteType,
-    voterExpertise: payload.expertise,
+    voterId: required(payload.voterId, 'voterId'),
+    entityId: required(payload.entityId, 'entityId'),
+    voteType: required(payload.voteType, 'voteType'),
+    voterExpertise: required(payload.expertise, 'expertise'),
     expertiseVerified: payload.expertiseVerified || false,
     reason: payload.reason,
   })
   return NextResponse.json({ success: true })
 }
 
-async function handleNGOCredentials(payload: any) {
-  const creds = await createNGOAPICredentials(payload.organizationId)
+async function handleNGOCredentials(payload: TierPayload) {
+  const creds = await createNGOAPICredentials(required(payload.organizationId, 'organizationId'))
   return NextResponse.json(creds)
 }
 
-async function handleNGODataIngestion(payload: any) {
-  await ingestNGOData(payload.apiKey, {
-    feedType: payload.feedType,
-    data: payload.data,
+async function handleNGODataIngestion(payload: TierPayload) {
+  await ingestNGOData(required(payload.apiKey, 'apiKey'), {
+    feedType: required(payload.feedType, 'feedType'),
+    data: required(payload.data, 'data'),
     timestamp: new Date(),
   })
   return NextResponse.json({ success: true })
 }
 
-async function handleBlockchainDonation(payload: any) {
-  const result = await recordDonationOnBlockchain(payload.donationId, payload.amount, payload.network || 'POLYGON')
+async function handleBlockchainDonation(payload: TierPayload) {
+  const result = await recordDonationOnBlockchain(
+    required(payload.donationId, 'donationId'),
+    required(payload.amount, 'amount'),
+    payload.network || 'POLYGON',
+  )
   return NextResponse.json(result)
 }
 
-async function handleResourceForecast(payload: any) {
+async function handleResourceForecast(payload: TierPayload) {
   const forecast = await generateForecast({
-    regionId: payload.regionId,
-    forecastType: payload.type,
+    regionId: required(payload.regionId, 'regionId'),
+    forecastType: forecastTypeSchema.parse(required(payload.type, 'type')),
     horizonDays: payload.horizonDays || 14,
   })
   return NextResponse.json(forecast)
 }
 
-async function handleRemittance(payload: any) {
+async function handleRemittance(payload: TierPayload) {
   const result = await sendRemittance({
-    senderId: payload.senderId,
-    recipientPhone: payload.recipientPhone,
-    recipientCountry: payload.recipientCountry,
-    amount: payload.amount,
-    senderCurrency: payload.senderCurrency,
-    recipientCurrency: payload.recipientCurrency,
+    senderId: required(payload.senderId, 'senderId'),
+    recipientPhone: required(payload.recipientPhone, 'recipientPhone'),
+    recipientCountry: required(payload.recipientCountry, 'recipientCountry'),
+    amount: required(payload.amount, 'amount'),
+    senderCurrency: required(payload.senderCurrency, 'senderCurrency'),
+    recipientCurrency: required(payload.recipientCurrency, 'recipientCurrency'),
   })
   return NextResponse.json(result)
 }
 
-async function handleKnowledgeArticle(payload: any) {
+async function handleKnowledgeArticle(payload: TierPayload) {
   const articleId = await createArticle({
-    title: payload.title,
-    content: payload.content,
-    category: payload.category,
-    language: payload.language,
-    authorId: payload.authorId,
+    title: required(payload.title, 'title'),
+    content: required(payload.content, 'content'),
+    category: required(payload.category, 'category'),
+    language: required(payload.language, 'language'),
+    authorId: required(payload.authorId, 'authorId'),
   })
   return NextResponse.json({ articleId })
 }
 
-async function handleKnowledgeSearch(payload: any) {
-  const results = await searchKnowledge(payload.query, payload.category, payload.language)
+async function handleKnowledgeSearch(payload: TierPayload) {
+  const results = await searchKnowledge(required(payload.query, 'query'), payload.category, payload.language)
   return NextResponse.json({ results })
 }
 
-async function handleBiometricEnroll(payload: any) {
+async function handleBiometricEnroll(payload: TierPayload) {
   const result = await enrollBiometric({
-    userId: payload.userId,
+    userId: required(payload.userId, 'userId'),
     faceImage: payload.faceImage ? new Blob([Buffer.from(payload.faceImage, 'base64')]) : undefined,
   })
   return NextResponse.json(result)
 }
 
-async function handleBiometricVerify(payload: any) {
-  const result = await verifyBiometric(payload.userId, { userId: payload.userId }, payload.method || 'FACIAL')
+async function handleBiometricVerify(payload: TierPayload) {
+  const userId = required(payload.userId, 'userId')
+  const result = await verifyBiometric(userId, { userId }, payload.method || 'FACIAL')
   return NextResponse.json(result)
 }
 
-async function handlePeerReview(payload: any) {
+async function handlePeerReview(payload: TierPayload) {
   const reviewId = await submitPeerReview({
-    reviewerId: payload.reviewerId,
-    entityId: payload.entityId,
-    entityType: payload.entityType,
-    rating: payload.rating,
+    reviewerId: required(payload.reviewerId, 'reviewerId'),
+    entityId: required(payload.entityId, 'entityId'),
+    entityType: required(payload.entityType, 'entityType'),
+    rating: required(payload.rating, 'rating'),
     categories: payload.categories || {},
-    reviewText: payload.text,
+    reviewText: required(payload.text, 'text'),
     reviewerStatus: payload.reviewerStatus || 'REGULAR_USER',
   })
   return NextResponse.json({ reviewId })
 }
 
-async function handleAdminDashboard(payload: any) {
+async function handleAdminDashboard(payload: TierPayload) {
   const dashboard = await getDashboardData(payload.regionId)
   return NextResponse.json(dashboard)
 }
 
-async function handleEmergencyMode(payload: any) {
+async function handleEmergencyMode(payload: TierPayload) {
   await activateEmergencyMode({
-    regionId: payload.regionId,
-    modeType: payload.modeType,
-    expectedDurationHours: payload.expectedDurationHours,
+    regionId: required(payload.regionId, 'regionId'),
+    modeType: required(payload.modeType, 'modeType'),
+    expectedDurationHours: required(payload.expectedDurationHours, 'expectedDurationHours'),
   })
   return NextResponse.json({ success: true })
 }
 
-async function handleMessageQueue(payload: any) {
-  const messageId = await queueMessage(payload.userId, payload.content, payload.type, payload.recipientId)
+async function handleMessageQueue(payload: TierPayload) {
+  const messageId = await queueMessage(
+    required(payload.userId, 'userId'),
+    required(payload.content, 'content'),
+    required(payload.type, 'type'),
+    payload.recipientId,
+  )
   return NextResponse.json({ messageId })
 }
 
@@ -326,12 +461,12 @@ async function handleDisplacementPrediction() {
   return NextResponse.json({ predictions })
 }
 
-async function handleDisplacementRegistration(payload: any) {
+async function handleDisplacementRegistration(payload: TierPayload) {
   const trackingId = await registerDisplacementFlow(
-    payload.userId,
-    payload.sourceRegionId,
-    payload.destinationRegionId,
-    payload.estimatedTravelTime
+    required(payload.userId, 'userId'),
+    required(payload.sourceRegionId, 'sourceRegionId'),
+    required(payload.destinationRegionId, 'destinationRegionId'),
+    required(payload.estimatedTravelTime, 'estimatedTravelTime'),
   )
   return NextResponse.json({ trackingId })
 }

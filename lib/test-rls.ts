@@ -1,9 +1,12 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '@/lib/database.types'
+
 export async function testRLSPolicy(
-  supabase: any,
+  supabase: SupabaseClient<Database>,
   table: string,
   userId: string,
   operation: 'select' | 'insert' | 'update' | 'delete',
-  data: any
+  data: Record<string, unknown>
 ) {
   // Sign in as user
   await supabase.auth.signInWithPassword({
@@ -12,7 +15,16 @@ export async function testRLSPolicy(
   })
 
   // Try operation
-  const result = await supabase.from(table)[operation](data)
+  const query = supabase.from(table)
+  if (operation === 'select') {
+    await query.select('*')
+  } else if (operation === 'insert') {
+    await query.insert(data)
+  } else if (operation === 'update') {
+    await query.update(data)
+  } else {
+    await query.delete()
+  }
 
   // Verify user can't access other users' rows
   const otherUserData = await supabase

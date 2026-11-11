@@ -1,7 +1,6 @@
 'use client'
 
 import { FormEvent, useEffect, useState } from 'react'
-import { useTranslations } from 'next-intl'
 import { FileText, Languages, Send, UserCheck } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -11,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
 import { postJsonWithOfflineQueue } from '@/lib/offline-actions'
+import { TranslatedText } from '@/components/translated-text'
 
 type TranslationRequest = {
   id: string
@@ -39,7 +39,7 @@ async function getAccessToken() {
   return data.session?.access_token ?? null
 }
 
-function splitList(value: FormDataEntryValue | null) {
+function splitList(value: string | File | null) {
   return String(value || '')
     .split(',')
     .map((item) => item.trim())
@@ -47,7 +47,6 @@ function splitList(value: FormDataEntryValue | null) {
 }
 
 export default function TranslationsPage() {
-  const t = useTranslations('translations')
   const [tab, setTab] = useState<'request' | 'volunteer' | 'queue'>('request')
   const [requests, setRequests] = useState<TranslationRequest[]>([])
   const [myRequests, setMyRequests] = useState<TranslationRequest[]>([])
@@ -56,12 +55,7 @@ export default function TranslationsPage() {
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    loadTranslationData()
-  }, [])
-
-  async function loadTranslationData() {
-    try {
+  async function fetchTranslationData() {
       const [requestsResponse, translatorsResponse] = await Promise.all([
         fetch('/api/translations?endpoint=requests', { cache: 'no-store' }),
         fetch('/api/translations?endpoint=translators', { cache: 'no-store' }),
@@ -71,8 +65,7 @@ export default function TranslationsPage() {
         translatorsResponse.json(),
       ])
 
-      if (requestsResponse.ok) setRequests(requestsData.requests || [])
-      if (translatorsResponse.ok) setTranslators(translatorsData.translators || [])
+      let myRequestsData: TranslationRequest[] | undefined
 
       const token = await getAccessToken()
       if (token) {
@@ -81,12 +74,36 @@ export default function TranslationsPage() {
           cache: 'no-store',
         })
         const mineData = await mineResponse.json()
-        if (mineResponse.ok) setMyRequests(mineData.requests || [])
+        if (mineResponse.ok) myRequestsData = mineData.requests || []
       }
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Failed to load translation data')
-    }
+      return {
+        requests: requestsResponse.ok ? requestsData.requests || [] : undefined,
+        translators: translatorsResponse.ok ? translatorsData.translators || [] : undefined,
+        myRequests: myRequestsData,
+      }
   }
+
+  async function loadTranslationData() {
+    const data = await fetchTranslationData()
+    if (data.requests) setRequests(data.requests)
+    if (data.translators) setTranslators(data.translators)
+    if (data.myRequests) setMyRequests(data.myRequests)
+  }
+
+  useEffect(() => {
+    let active = true
+    void fetchTranslationData().then((data) => {
+      if (!active) return
+      if (data.requests) setRequests(data.requests)
+      if (data.translators) setTranslators(data.translators)
+      if (data.myRequests) setMyRequests(data.myRequests)
+    }).catch((error: unknown) => {
+      if (active) setMessage(error instanceof Error ? error.message : 'Failed to load translation data')
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   async function submitAction(payload: Record<string, unknown>, success: string, form?: HTMLFormElement) {
     setSubmitting(true)
@@ -157,18 +174,14 @@ export default function TranslationsPage() {
       <div className="mx-auto max-w-6xl space-y-8">
         <div>
           <h1 className="mb-2 flex items-center gap-3 text-4xl font-bold text-foreground">
-            <Languages className="h-8 w-8 text-blue-600" />
-            Document Translation
-          </h1>
-          <p className="text-muted-foreground">
-            Request urgent document translation and coordinate volunteer translators with auditable records.
-          </p>
+            <Languages className="h-8 w-8 text-blue-600" /><TranslatedText messageKey="ui_text.text_054d1bf143b2" /></h1>
+          <p className="text-muted-foreground"><TranslatedText messageKey="ui_text.text_9225d4868162" /></p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setTab('request')} variant={tab === 'request' ? 'default' : 'outline'}>Request Translation</Button>
-          <Button onClick={() => setTab('volunteer')} variant={tab === 'volunteer' ? 'default' : 'outline'}>Volunteer</Button>
-          <Button onClick={() => setTab('queue')} variant={tab === 'queue' ? 'default' : 'outline'}>Open Queue</Button>
+          <Button onClick={() => setTab('request')} variant={tab === 'request' ? 'default' : 'outline'}><TranslatedText messageKey="translations.request_translation" /></Button>
+          <Button onClick={() => setTab('volunteer')} variant={tab === 'volunteer' ? 'default' : 'outline'}><TranslatedText messageKey="nav.volunteer" /></Button>
+          <Button onClick={() => setTab('queue')} variant={tab === 'queue' ? 'default' : 'outline'}><TranslatedText messageKey="ui_text.text_876d1a63912a" /></Button>
         </div>
 
         {message && <Card className="border-primary/20 bg-primary/5 p-4 text-sm">{message}</Card>}
@@ -177,36 +190,32 @@ export default function TranslationsPage() {
           <div className="grid gap-6 lg:grid-cols-[420px_1fr]">
             <Card className="p-6">
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
-                <FileText className="h-5 w-5" />
-                New translation request
-              </h2>
+                <FileText className="h-5 w-5" /><TranslatedText messageKey="ui_text.text_8d0ec9f91db0" /></h2>
               <form onSubmit={requestTranslation} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="document_type">Document type</Label>
+                  <Label htmlFor="document_type"><TranslatedText messageKey="ui_text.text_300b6ef0cdd8" /></Label>
                   <Input id="document_type" name="document_type" required placeholder="medical, legal, ID, school record" />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="source_language">From</Label>
+                    <Label htmlFor="source_language"><TranslatedText messageKey="ui_text.text_3f66052a107e" /></Label>
                     <Input id="source_language" name="source_language" required placeholder="ar" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="target_language">To</Label>
+                    <Label htmlFor="target_language"><TranslatedText messageKey="ui_text.text_ae79ea1e9c63" /></Label>
                     <Input id="target_language" name="target_language" required placeholder="en" />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="document_url">Document URL</Label>
+                  <Label htmlFor="document_url"><TranslatedText messageKey="ui_text.text_9fe32f22aa6e" /></Label>
                   <Input id="document_url" name="document_url" type="url" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="document_content">Document text</Label>
+                  <Label htmlFor="document_content"><TranslatedText messageKey="ui_text.text_c3d9dd793b78" /></Label>
                   <Textarea id="document_content" name="document_content" rows={7} />
                 </div>
                 <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="is_urgent" />
-                  Urgent humanitarian need
-                </label>
+                  <input type="checkbox" name="is_urgent" /><TranslatedText messageKey="ui_text.text_be8f71af43f2" /></label>
                 <Button type="submit" className="w-full" disabled={submitting}>
                   {submitting ? 'Submitting...' : 'Submit Request'}
                 </Button>
@@ -214,15 +223,15 @@ export default function TranslationsPage() {
             </Card>
 
             <Card className="p-6">
-              <h2 className="mb-4 text-xl font-bold">My requests</h2>
+              <h2 className="mb-4 text-xl font-bold"><TranslatedText messageKey="ui_text.text_f6d188f91be9" /></h2>
               {myRequests.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Sign in to view your translation requests.</p>
+                <p className="text-sm text-muted-foreground"><TranslatedText messageKey="ui_text.text_4f1a3125d434" /></p>
               ) : (
                 <div className="space-y-3">
                   {myRequests.map((request) => (
                     <div key={request.id} className="rounded-md border p-3">
                       <p className="font-semibold">{request.document_type}</p>
-                      <p className="text-sm text-muted-foreground">{request.source_language} to {request.target_language}</p>
+                      <p className="text-sm text-muted-foreground">{request.source_language}<TranslatedText messageKey="ui_text.text_3a59c4ee70a9" />{request.target_language}</p>
                       <p className="text-xs uppercase text-muted-foreground">{request.status}</p>
                     </div>
                   ))}
@@ -236,26 +245,24 @@ export default function TranslationsPage() {
           <div className="grid gap-6 lg:grid-cols-[420px_1fr]">
             <Card className="p-6">
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
-                <UserCheck className="h-5 w-5" />
-                Translator profile
-              </h2>
+                <UserCheck className="h-5 w-5" /><TranslatedText messageKey="ui_text.text_9d0805749413" /></h2>
               <form onSubmit={registerTranslator} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="languages">Languages</Label>
+                  <Label htmlFor="languages"><TranslatedText messageKey="mentor.languages" /></Label>
                   <Input id="languages" name="languages" required placeholder="Arabic, English, French" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="expertise_areas">Expertise</Label>
+                  <Label htmlFor="expertise_areas"><TranslatedText messageKey="mentor.expertise" /></Label>
                   <Input id="expertise_areas" name="expertise_areas" placeholder="medical, legal, asylum" />
                 </div>
-                <Button type="submit" className="w-full" disabled={submitting}>Register as Translator</Button>
+                <Button type="submit" className="w-full" disabled={submitting}><TranslatedText messageKey="ui_text.text_d5925d2cdea0" /></Button>
               </form>
             </Card>
 
             <Card className="p-6">
-              <h2 className="mb-4 text-xl font-bold">Available translators</h2>
+              <h2 className="mb-4 text-xl font-bold"><TranslatedText messageKey="ui_text.text_0c5bac5236cd" /></h2>
               {translators.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No volunteer translators registered yet.</p>
+                <p className="text-sm text-muted-foreground"><TranslatedText messageKey="ui_text.text_83c1e9b09905" /></p>
               ) : (
                 <div className="grid gap-3 md:grid-cols-2">
                   {translators.map((translator) => (
@@ -274,9 +281,9 @@ export default function TranslationsPage() {
         {tab === 'queue' && (
           <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
             <Card className="p-6">
-              <h2 className="mb-4 text-xl font-bold">Pending requests</h2>
+              <h2 className="mb-4 text-xl font-bold"><TranslatedText messageKey="ui_text.text_d1aea1a0ce3d" /></h2>
               {requests.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No pending translation requests.</p>
+                <p className="text-sm text-muted-foreground"><TranslatedText messageKey="ui_text.text_8135183c8424" /></p>
               ) : (
                 <div className="grid gap-3">
                   {requests.map((request) => (
@@ -287,9 +294,9 @@ export default function TranslationsPage() {
                     >
                       <div className="flex items-center justify-between gap-3">
                         <p className="font-semibold">{request.document_type}</p>
-                        {request.is_urgent && <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-bold text-red-900">Urgent</span>}
+                        {request.is_urgent && <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-bold text-red-900"><TranslatedText messageKey="ui_text.text_ecb26f46e394" /></span>}
                       </div>
-                      <p className="text-sm text-muted-foreground">{request.source_language} to {request.target_language}</p>
+                      <p className="text-sm text-muted-foreground">{request.source_language}<TranslatedText messageKey="ui_text.text_3a59c4ee70a9" />{request.target_language}</p>
                       {request.document_content && <p className="mt-2 line-clamp-2 text-sm">{request.document_content}</p>}
                     </button>
                   ))}
@@ -299,30 +306,26 @@ export default function TranslationsPage() {
 
             <Card className="p-6">
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
-                <Send className="h-5 w-5" />
-                Submit translation
-              </h2>
+                <Send className="h-5 w-5" /><TranslatedText messageKey="ui_text.text_26d1f88262a3" /></h2>
               <form onSubmit={completeTranslation} className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Selected request</Label>
+                  <Label><TranslatedText messageKey="ui_text.text_e75f97be067b" /></Label>
                   <Select value={selectedRequest} onValueChange={setSelectedRequest}>
                     <SelectTrigger><SelectValue placeholder="Choose request" /></SelectTrigger>
                     <SelectContent>
                       {requests.map((request) => (
                         <SelectItem key={request.id} value={request.id}>
-                          {request.document_type}: {request.source_language} to {request.target_language}
+                          {request.document_type}<TranslatedText messageKey="ui_text.text_ceca32e90472" />{request.source_language}<TranslatedText messageKey="ui_text.text_3a59c4ee70a9" />{request.target_language}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="translated_content">Translated content</Label>
+                  <Label htmlFor="translated_content"><TranslatedText messageKey="ui_text.text_5c8ad45d844e" /></Label>
                   <Textarea id="translated_content" name="translated_content" rows={10} required />
                 </div>
-                <Button type="submit" className="w-full" disabled={submitting || !selectedRequest}>
-                  Submit Translation
-                </Button>
+                <Button type="submit" className="w-full" disabled={submitting || !selectedRequest}><TranslatedText messageKey="translations.submit_translation" /></Button>
               </form>
             </Card>
           </div>

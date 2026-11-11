@@ -5,7 +5,7 @@
 interface OfflineData {
   id: string;
   type: string;
-  data: any;
+  data: unknown;
   timestamp: number;
   synced: boolean;
 }
@@ -54,14 +54,14 @@ class OfflineStorageManager {
 
   async saveData(
     storeName: string,
-    data: any,
+    data: unknown,
     id?: string
   ): Promise<string> {
     if (!this.db) await this.init();
 
     const offlineData: OfflineData = {
       id: id || this.generateId(),
-      type: (storeName.replace('pending', '').toLowerCase() as any),
+      type: storeName.replace('pending', '').toLowerCase(),
       data,
       timestamp: Date.now(),
       synced: false,

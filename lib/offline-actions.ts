@@ -65,7 +65,7 @@ export async function postJsonWithOfflineQueue(
     }
 
     return { queued: false, response, data }
-  } catch (error) {
+  } catch {
     const id = await queueApiAction(action)
     return {
       queued: true,

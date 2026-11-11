@@ -5,7 +5,7 @@ export interface ValidationRule {
   minLength?: number;
   maxLength?: number;
   pattern?: RegExp;
-  custom?: (value: any) => string | null;
+  custom?: (value: unknown) => string | null;
   message?: string;
 }
 
@@ -25,7 +25,7 @@ export const validators = {
   },
 
   phone: (value: string): string | null => {
-    const regex = /^[\+]?[(]?[0-9]{3}[)]?[-\s\.]?[0-9]{3}[-\s\.]?[0-9]{4,6}$/;
+    const regex = /^[+]?[(]?[0-9]{3}[)]?[-\s.]?[0-9]{3}[-\s.]?[0-9]{4,6}$/;
     return regex.test(value) ? null : 'Invalid phone number';
   },
 
@@ -49,7 +49,8 @@ export const validators = {
   strongPassword: (value: string): string | null => {
     const passwordError = validators.password(value);
     if (passwordError) return passwordError;
-    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(value)) {
+    const specialCharacters = "!@#$%^&*()_+-={}[];':\"\\|,.<>/?"
+    if (![...value].some((character) => specialCharacters.includes(character))) {
       return 'Password must contain a special character';
     }
     return null;
@@ -102,17 +103,20 @@ export const validators = {
 
 // Main validation function
 export function validateForm(
-  data: Record<string, any>,
+  data: Record<string, unknown>,
   schema: ValidationSchema
 ): ValidationErrors {
   const errors: ValidationErrors = {};
 
   Object.keys(schema).forEach(fieldName => {
-    const rules = Array.isArray(schema[fieldName]) ? schema[fieldName] : [schema[fieldName]];
+    const fieldRules = schema[fieldName];
+    if (!fieldRules) return;
+
+    const rules = Array.isArray(fieldRules) ? fieldRules : [fieldRules];
     const fieldErrors: string[] = [];
     const value = data[fieldName];
 
-    (rules as ValidationRule[]).forEach(rule => {
+    rules.forEach(rule => {
       // Required validation
       if (rule.required && (!value || value.toString().trim() === '')) {
         fieldErrors.push(rule.message || `${fieldName} is required`);
@@ -160,7 +164,7 @@ export function validateForm(
 // Validate single field
 export function validateField(
   fieldName: string,
-  value: any,
+  value: unknown,
   rule: ValidationRule | ValidationRule[]
 ): string | null {
   const rules = Array.isArray(rule) ? rule : [rule];

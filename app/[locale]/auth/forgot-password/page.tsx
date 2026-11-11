@@ -1,12 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { resetPassword } from '@/lib/auth'
+import { TranslatedText } from '@/components/translated-text'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -14,7 +15,7 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  async function handleReset(event: React.FormEvent<HTMLFormElement>) {
+  async function handleReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     setMessage('')
@@ -23,8 +24,8 @@ export default function ForgotPasswordPage() {
     try {
       await resetPassword(email)
       setMessage('Check your email for a secure password reset link.')
-    } catch (err: any) {
-      setError(err.message || 'Failed to send reset link')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to send reset link')
     } finally {
       setLoading(false)
     }
@@ -35,13 +36,13 @@ export default function ForgotPasswordPage() {
       <div className="flex-1 container mx-auto px-4 py-16 max-w-md">
         <Card>
           <CardHeader>
-            <CardTitle>Reset Password</CardTitle>
-            <CardDescription>Enter your account email and we will send a secure reset link.</CardDescription>
+            <CardTitle><TranslatedText messageKey="auth.reset_password" /></CardTitle>
+            <CardDescription><TranslatedText messageKey="ui_text.text_0c6282162065" /></CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleReset} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="reset-email">Email</Label>
+                <Label htmlFor="reset-email"><TranslatedText messageKey="auth.email" /></Label>
                 <Input
                   id="reset-email"
                   type="email"
@@ -57,7 +58,7 @@ export default function ForgotPasswordPage() {
               </Button>
             </form>
             <Button asChild variant="link" className="mt-4 px-0">
-              <Link href="/auth/sign-in">Back to Sign In</Link>
+              <Link href="/auth/sign-in"><TranslatedText messageKey="ui_text.text_c65048d3ff47" /></Link>
             </Button>
           </CardContent>
         </Card>

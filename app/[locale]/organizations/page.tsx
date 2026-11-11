@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { useTranslations } from 'next-intl'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { MapPin, Phone, Globe, Star } from 'lucide-react'
+import { TranslatedText } from '@/components/translated-text'
 
 interface Organization {
   id: string
@@ -21,7 +21,6 @@ interface Organization {
 }
 
 export default function OrganizationsPage() {
-  const t = useTranslations()
   const params = useParams()
   const locale = typeof params.locale === 'string' ? params.locale : 'en'
   const localizedHref = (path: string) => (locale === 'en' ? path : `/${locale}${path}`)
@@ -29,35 +28,37 @@ export default function OrganizationsPage() {
   const [loading, setLoading] = useState(true)
   const [country, setCountry] = useState<string>('all')
 
-  useEffect(() => {
-    fetchOrganizations()
-  }, [country])
-
-  async function fetchOrganizations() {
+  const fetchOrganizations = useCallback(async () => {
     try {
-      setLoading(true)
       const query = country !== 'all' ? `?country=${country}` : ''
       const response = await fetch(`/api/organizations${query}`)
       const data = await response.json()
-      setOrganizations(data.organizations || [])
+      return data.organizations || []
     } catch (error) {
       console.error('Failed to fetch organizations:', error)
-    } finally {
-      setLoading(false)
+      return []
     }
-  }
+  }, [country])
+
+  useEffect(() => {
+    let active = true
+    void fetchOrganizations().then((data) => {
+      if (active) setOrganizations(data)
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [fetchOrganizations])
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-4xl font-bold text-foreground mb-2">
-            Local Organizations Directory
-          </h1>
-          <p className="text-muted-foreground">
-            Find verified NGOs, community groups, and relief organizations near you
-          </p>
+          <h1 className="text-4xl font-bold text-foreground mb-2"><TranslatedText messageKey="ui_text.text_0c7ff807cae2" /></h1>
+          <p className="text-muted-foreground"><TranslatedText messageKey="ui_text.text_92a700fb0779" /></p>
         </div>
 
         {/* Filter */}
@@ -66,18 +67,21 @@ export default function OrganizationsPage() {
             type="text"
             placeholder="Filter by country..."
             className="w-full px-4 py-2 border rounded-lg"
-            onChange={(e) => setCountry(e.target.value || 'all')}
+            onChange={(e) => {
+              setLoading(true)
+              setCountry(e.target.value || 'all')
+            }}
           />
         </div>
 
         {/* Organizations */}
         {loading ? (
           <div className="flex justify-center h-64">
-            <p className="text-muted-foreground">Loading organizations...</p>
+            <p className="text-muted-foreground"><TranslatedText messageKey="ui_text.text_498bb9f4af5e" /></p>
           </div>
         ) : organizations.length === 0 ? (
           <Card className="p-8 text-center">
-            <p className="text-muted-foreground">No organizations found</p>
+            <p className="text-muted-foreground"><TranslatedText messageKey="ui_text.text_d94fae5a2d15" /></p>
           </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
@@ -109,7 +113,7 @@ export default function OrganizationsPage() {
                 <div className="space-y-2 text-sm mb-4">
                   <div className="flex items-center gap-2">
                     <MapPin className="w-4 h-4" />
-                    {org.city}, {org.country}
+                    {org.city}<TranslatedText messageKey="ui_text.text_d3bc9a378daa" />{org.country}
                   </div>
                   {org.phone && (
                     <div className="flex items-center gap-2">
@@ -120,15 +124,13 @@ export default function OrganizationsPage() {
                   {org.website && (
                     <div className="flex items-center gap-2">
                       <Globe className="w-4 h-4" />
-                      <a href={org.website} className="text-primary hover:underline">
-                        Website
-                      </a>
+                      <a href={org.website} className="text-primary hover:underline"><TranslatedText messageKey="ui_text.text_2e8a57cc5c47" /></a>
                     </div>
                   )}
                 </div>
 
                 <Button asChild className="w-full">
-                  <Link href={localizedHref(`/organizations/${org.id}`)}>View Services</Link>
+                  <Link href={localizedHref(`/organizations/${org.id}`)}><TranslatedText messageKey="ui_text.text_5d5b3e81fcb8" /></Link>
                 </Button>
               </Card>
             ))}

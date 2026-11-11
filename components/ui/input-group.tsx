@@ -1,5 +1,6 @@
 'use client'
 
+import type * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '@/lib/utils'
@@ -63,7 +64,8 @@ function InputGroupAddon({
 }: React.ComponentProps<'div'> & VariantProps<typeof inputGroupAddonVariants>) {
   return (
     <div
-      role="group"
+      role="button"
+      tabIndex={0}
       data-slot="input-group-addon"
       data-align={align}
       className={cn(inputGroupAddonVariants({ align }), className)}
@@ -71,6 +73,13 @@ function InputGroupAddon({
         if ((e.target as HTMLElement).closest('button')) {
           return
         }
+        e.currentTarget.parentElement?.querySelector('input')?.focus()
+      }}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) {
+          return
+        }
+        e.preventDefault()
         e.currentTarget.parentElement?.querySelector('input')?.focus()
       }}
       {...props}

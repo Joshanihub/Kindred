@@ -97,10 +97,13 @@ export interface EncryptedMedicalRecord {
 }
 
 export async function encryptMedicalRecord(
-  record: any,
+  record: unknown,
   key: CryptoKey
 ): Promise<EncryptedMedicalRecord> {
   const jsonString = JSON.stringify(record);
+  if (typeof jsonString !== 'string') {
+    throw new Error('Medical record cannot be serialized.')
+  }
   const encryptedData = await EncryptionManager.encryptData(jsonString, key);
 
   return {
@@ -114,12 +117,13 @@ export async function encryptMedicalRecord(
 export async function decryptMedicalRecord(
   encryptedRecord: EncryptedMedicalRecord,
   key: CryptoKey
-): Promise<any> {
+): Promise<unknown> {
   const decryptedString = await EncryptionManager.decryptData(
     encryptedRecord.encryptedData,
     key
   );
-  return JSON.parse(decryptedString);
+  const record: unknown = JSON.parse(decryptedString)
+  return record
 }
 
 // Hash sensitive data for verification

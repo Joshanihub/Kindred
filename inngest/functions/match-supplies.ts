@@ -1,11 +1,16 @@
 import { inngest } from '@/inngest/client'
 import { getAdminClient } from '@/lib/supabase'
 import { aiMatchingEngine } from '@/lib/ai-matching-engine'
+import { z } from 'zod'
+
+export const supplyCreatedEventSchema = z.object({
+  crisis_id: z.string().trim().min(1),
+})
 
 export const matchSupplies = inngest.createFunction(
   { id: 'match-supplies', triggers: [{ event: 'supply.created' }] },
-  async ({ event, step }: { event: any; step: any }) => {
-    const crisisId = event.data.crisis_id
+  async ({ event, step }) => {
+    const { crisis_id: crisisId } = supplyCreatedEventSchema.parse(event.data)
 
     // Step 1: Fetch supplies and demands
     const supplies = await step.run('fetch-supplies', async () => {
@@ -28,11 +33,7 @@ export const matchSupplies = inngest.createFunction(
 
     // Step 2: Run AI matching (heavy computation)
     const matches = await step.run('run-matching', async () => {
-      // Dummy check since we don't know exact signature of aiMatchingEngine
-      if (typeof aiMatchingEngine.match === 'function') {
-        return await aiMatchingEngine.match(supplies, demands)
-      }
-      return []
+      return aiMatchingEngine.match(supplies, demands)
     })
 
     // Step 3: Store matches in database

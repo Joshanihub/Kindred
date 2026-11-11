@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { Form7States } from './FormStates';
 import { FormInput } from '../ui/FormInput';
 import { Button } from '../ui/button';
+import { TranslatedText } from '@/components/translated-text'
 
 const skillClassSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters').max(100),
@@ -22,7 +23,7 @@ type SkillClassData = z.infer<typeof skillClassSchema>;
 export function SkillClassForm({ onSuccess }: { onSuccess?: () => void }) {
   const t = useTranslations();
   
-  const { register, handleSubmit, formState: { errors }, watch } = useForm<SkillClassData>({
+  const { register, formState: { errors }, watch } = useForm<SkillClassData>({
     resolver: zodResolver(skillClassSchema),
     mode: 'onBlur',
     defaultValues: {
@@ -63,8 +64,7 @@ export function SkillClassForm({ onSuccess }: { onSuccess?: () => void }) {
 
         <div className="grid grid-cols-2 gap-4">
           <div className="flex flex-col gap-2">
-            <label htmlFor="category" className="font-medium text-slate-700 text-sm">
-              Category <span className="text-red-600 ml-1" aria-hidden="true">*</span>
+            <label htmlFor="category" className="font-medium text-slate-700 text-sm"><TranslatedText messageKey="ui_text.text_48f5cb782eaf" /><span className="text-red-600 ml-1" aria-hidden="true"><TranslatedText messageKey="ui_text.text_df58248c414f" /></span>
             </label>
             <select
               id="category"
@@ -72,28 +72,27 @@ export function SkillClassForm({ onSuccess }: { onSuccess?: () => void }) {
               className="px-3 py-2 border rounded-lg min-h-[48px] border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
             >
-              <option value="">Select category...</option>
-              <option value="language">Language</option>
-              <option value="tech">Technology</option>
-              <option value="trade">Trade Skills</option>
-              <option value="medical">First Aid / Medical</option>
-              <option value="other">Other</option>
+              <option value=""><TranslatedText messageKey="ui_text.text_706851bf89b1" /></option>
+              <option value="language"><TranslatedText messageKey="common.language" /></option>
+              <option value="tech"><TranslatedText messageKey="ui_text.text_d018b082e8a3" /></option>
+              <option value="trade"><TranslatedText messageKey="ui_text.text_c3c9651c6308" /></option>
+              <option value="medical"><TranslatedText messageKey="ui_text.text_50632effc980" /></option>
+              <option value="other"><TranslatedText messageKey="contact.sub_other" /></option>
             </select>
             {errors.category && <p className="text-red-600 text-sm font-medium">{errors.category.message}</p>}
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="format" className="font-medium text-slate-700 text-sm">
-              Format <span className="text-red-600 ml-1" aria-hidden="true">*</span>
+            <label htmlFor="format" className="font-medium text-slate-700 text-sm"><TranslatedText messageKey="ui_text.text_73f7ccb79f69" /><span className="text-red-600 ml-1" aria-hidden="true"><TranslatedText messageKey="ui_text.text_df58248c414f" /></span>
             </label>
             <select
               id="format"
               {...register('format')}
               className="px-3 py-2 border rounded-lg min-h-[48px] border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="online">Online</option>
-              <option value="in_person">In Person</option>
-              <option value="hybrid">Hybrid</option>
+              <option value="online"><TranslatedText messageKey="ui_text.text_c3e839df6084" /></option>
+              <option value="in_person"><TranslatedText messageKey="ui_text.text_0f0c1c1e3bc7" /></option>
+              <option value="hybrid"><TranslatedText messageKey="ui_text.text_8e01f6bc7795" /></option>
             </select>
           </div>
         </div>
@@ -118,7 +117,7 @@ export function SkillClassForm({ onSuccess }: { onSuccess?: () => void }) {
 
         <div className="flex flex-col gap-2">
           <label htmlFor="description" className="font-medium text-slate-700 text-sm">
-            {t('common.description') || 'Description'} <span className="text-red-600 ml-1" aria-hidden="true">*</span>
+            {t('common.description') || 'Description'} <span className="text-red-600 ml-1" aria-hidden="true"><TranslatedText messageKey="ui_text.text_df58248c414f" /></span>
           </label>
           <textarea
             id="description"

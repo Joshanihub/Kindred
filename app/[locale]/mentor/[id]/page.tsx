@@ -4,20 +4,38 @@ import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Star, ArrowLeft, MapPin, Globe, Calendar, MessageCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { TranslatedText } from '@/components/translated-text'
 
 
 const supabase = createClient()
 
+type MentorRecord = {
+  id: string
+  name: string
+  rating: number | null
+  reviews_count: number | null
+  bio: string | null
+  availability: string | null
+  location: string | null
+  timezone: string | null
+  response_time_hours: number | null
+  verification_status: string | null
+  verification_date: string | null
+}
+
+type MentorExpertise = { id: string; expertise_area: string }
+type MentorLanguage = { id: string; language: string; proficiency_level: string }
+
 export default function MentorDetailPage() {
   const params = useParams()
   const id = params.id as string
-  const [mentor, setMentor] = useState<any | null>(null)
-  const [expertise, setExpertise] = useState<any[]>([])
-  const [languages, setLanguages] = useState<any[]>([])
+  const [mentor, setMentor] = useState<MentorRecord | null>(null)
+  const [expertise, setExpertise] = useState<MentorExpertise[]>([])
+  const [languages, setLanguages] = useState<MentorLanguage[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -59,7 +77,7 @@ export default function MentorDetailPage() {
     return (
       <div className="min-h-screen flex flex-col bg-background">
         <div className="flex-1 flex items-center justify-center">
-          <p className="text-muted-foreground">Loading...</p>
+          <p className="text-muted-foreground"><TranslatedText messageKey="common.loading" /></p>
         </div>
       </div>
     )
@@ -70,9 +88,9 @@ export default function MentorDetailPage() {
       <div className="min-h-screen flex flex-col bg-background">
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center space-y-4">
-            <p className="text-muted-foreground">Mentor not found</p>
+            <p className="text-muted-foreground"><TranslatedText messageKey="ui_text.text_ed4039717695" /></p>
             <Button asChild>
-              <Link href="/mentor">Back to Mentors</Link>
+              <Link href="/mentor"><TranslatedText messageKey="ui_text.text_d4b9009bf46c" /></Link>
             </Button>
           </div>
         </div>
@@ -85,9 +103,7 @@ export default function MentorDetailPage() {
       <div className="flex-1 container mx-auto px-4 py-12">
         <Button variant="ghost" asChild className="mb-8">
           <Link href="/mentor">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Mentors
-          </Link>
+            <ArrowLeft className="w-4 h-4 mr-2" /><TranslatedText messageKey="ui_text.text_d4b9009bf46c" /></Link>
         </Button>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -102,15 +118,14 @@ export default function MentorDetailPage() {
                   ))}
                 </div>
                 <span className="text-sm text-muted-foreground">
-                  {mentor.rating?.toFixed(1) || '4.0'} ({mentor.reviews_count || 0} reviews)
-                </span>
+                  {mentor.rating?.toFixed(1) || '4.0'}<TranslatedText messageKey="ui_text.text_d21048c5c5b0" />{mentor.reviews_count || 0}<TranslatedText messageKey="ui_text.text_8833c3a85ece" /></span>
               </div>
               <p className="text-lg text-muted-foreground">{mentor.bio}</p>
             </div>
 
             {expertise.length > 0 && (
               <div className="space-y-4">
-                <h3 className="text-2xl font-bold text-foreground">Expertise</h3>
+                <h3 className="text-2xl font-bold text-foreground"><TranslatedText messageKey="mentor.expertise" /></h3>
                 <div className="flex flex-wrap gap-2">
                   {expertise.map(exp => (
                     <Badge key={exp.id} variant="secondary">
@@ -123,12 +138,11 @@ export default function MentorDetailPage() {
 
             {languages.length > 0 && (
               <div className="space-y-4">
-                <h3 className="text-2xl font-bold text-foreground">Languages</h3>
+                <h3 className="text-2xl font-bold text-foreground"><TranslatedText messageKey="mentor.languages" /></h3>
                 <div className="flex flex-wrap gap-2">
                   {languages.map(lang => (
                     <Badge key={lang.id} variant="outline">
-                      {lang.language} ({lang.proficiency_level})
-                    </Badge>
+                      {lang.language}<TranslatedText messageKey="ui_text.text_d21048c5c5b0" />{lang.proficiency_level}<TranslatedText messageKey="ui_text.text_e7064f0b80f6" /></Badge>
                   ))}
                 </div>
               </div>
@@ -137,7 +151,7 @@ export default function MentorDetailPage() {
             {mentor.availability && (
               <Card>
                 <CardHeader>
-                  <CardTitle>Availability</CardTitle>
+                  <CardTitle><TranslatedText messageKey="ui_text.text_681b5b5ae10b" /></CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="flex items-center gap-2 text-muted-foreground">
@@ -151,7 +165,7 @@ export default function MentorDetailPage() {
             {mentor.bio && (
               <Card>
                 <CardHeader>
-                  <CardTitle>About</CardTitle>
+                  <CardTitle><TranslatedText messageKey="common.about" /></CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground whitespace-pre-line">{mentor.bio}</p>
@@ -164,7 +178,7 @@ export default function MentorDetailPage() {
           <div className="space-y-6">
             <Card className="sticky top-4">
               <CardHeader>
-                <CardTitle>Connect with {mentor.name}</CardTitle>
+                <CardTitle><TranslatedText messageKey="ui_text.text_e96c705e87b4" />{mentor.name}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {mentor.location && (
@@ -182,20 +196,16 @@ export default function MentorDetailPage() {
                 )}
 
                 <Button className="w-full" size="lg">
-                  <MessageCircle className="w-4 h-4 mr-2" />
-                  Start Conversation
-                </Button>
+                  <MessageCircle className="w-4 h-4 mr-2" /><TranslatedText messageKey="ui_text.text_0aee2bdc37a5" /></Button>
 
-                <p className="text-xs text-muted-foreground text-center">
-                  Average response time: {mentor.response_time_hours || '2'} hours
-                </p>
+                <p className="text-xs text-muted-foreground text-center"><TranslatedText messageKey="ui_text.text_6d30d939f268" />{mentor.response_time_hours || '2'}<TranslatedText messageKey="ui_text.text_81e3f0c09f7a" /></p>
               </CardContent>
             </Card>
 
             {mentor.verification_status && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">Verification</CardTitle>
+                  <CardTitle className="text-sm"><TranslatedText messageKey="resources.verification" /></CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
@@ -203,8 +213,7 @@ export default function MentorDetailPage() {
                       {mentor.verification_status}
                     </Badge>
                     {mentor.verification_date && (
-                      <p className="text-xs text-muted-foreground">
-                        Verified on {new Date(mentor.verification_date).toLocaleDateString()}
+                      <p className="text-xs text-muted-foreground"><TranslatedText messageKey="ui_text.text_4eca4fb79d87" />{new Date(mentor.verification_date).toLocaleDateString()}
                       </p>
                     )}
                   </div>

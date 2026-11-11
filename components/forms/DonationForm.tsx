@@ -20,7 +20,7 @@ type DonationData = z.infer<typeof donationSchema>;
 export function DonationForm({ onSuccess }: { onSuccess?: () => void }) {
   const t = useTranslations();
   
-  const { register, handleSubmit, formState: { errors, isValid } } = useForm<DonationData>({
+  const { register, formState: { errors } } = useForm<DonationData>({
     resolver: zodResolver(donationSchema),
     mode: 'onBlur',
     defaultValues: {

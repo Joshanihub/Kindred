@@ -181,7 +181,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
 
   try {
     const limited = await rateLimit(request, 'translations:patch', 20)
@@ -206,7 +206,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
     }
 
-    const updateData: Record<string, any> = {}
+    const updateData: Record<string, string | boolean> = {}
     if (is_urgent !== undefined) updateData.is_urgent = is_urgent
     if (status) updateData.status = status
 
@@ -229,7 +229,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
 
   try {
     const limited = await rateLimit(request, 'translations:delete', 10)

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { ElementType } from 'react';
+import type { ElementType, ReactNode } from 'react';
+import { TranslatedText } from '@/components/translated-text'
 
 interface ScreenReaderAnnouncerProps {
   message: string;
@@ -41,16 +42,14 @@ export function SkipToMain() {
     <a
       href="#main-content"
       className="sr-only focus:not-sr-only focus:fixed focus:top-0 focus:left-0 focus:z-50 focus:p-4 focus:bg-primary focus:text-primary-foreground focus:rounded-md"
-    >
-      Skip to main content
-    </a>
+    ><TranslatedText messageKey="ui_text.text_be504f616fd1" /></a>
   );
 }
 
 // Accessible heading with proper hierarchy
 interface AccessibleHeadingProps {
   level: 1 | 2 | 3 | 4 | 5 | 6;
-  children: React.ReactNode;
+  children: ReactNode;
   className?: string;
 }
 

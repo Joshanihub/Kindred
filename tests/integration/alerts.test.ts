@@ -23,7 +23,7 @@ vi.mock('@/lib/supabase', () => {
 })
 
 vi.mock('@/lib/api-security', async (importOriginal) => {
-  const actual = await importOriginal() as any
+  const actual = await importOriginal<typeof import('@/lib/api-security')>()
   return {
     ...actual,
     rateLimit: vi.fn().mockResolvedValue(null),
@@ -39,7 +39,7 @@ describe('Crisis Alerts API Integration', () => {
 
   it('GET /api/crisis-alerts should return active alerts', async () => {
     const req = new NextRequest('http://localhost/api/crisis-alerts?status=active')
-    const response = await GET(req) as any
+    const response = await GET(req)
     const data = await response.json()
 
     expect(response.status).toBe(200)
@@ -62,7 +62,7 @@ describe('Crisis Alerts API Integration', () => {
       })
     })
 
-    const response = await POST(req) as any
+    const response = await POST(req)
     const data = await response.json()
 
     // Expect something that we know was mocked properly

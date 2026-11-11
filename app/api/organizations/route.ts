@@ -27,6 +27,12 @@ const organizationActionSchema = z.discriminatedUnion('action', [
   }),
 ])
 
+const organizationResultSchema = z.object({
+  services: z.array(z.object({
+    service_category: z.string().nullable().optional(),
+  }).passthrough()).nullable().optional(),
+}).passthrough()
+
 export async function GET(request: NextRequest) {
   const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
   console.log(JSON.stringify({
@@ -57,10 +63,10 @@ export async function GET(request: NextRequest) {
     if (error) throw error
 
     // Filter by service if specified
-    let results = data || []
+    let results = z.array(organizationResultSchema).parse(data || [])
     if (service) {
-      results = results.filter((org: any) =>
-        org.services?.some((s: any) => s.service_category === service)
+      results = results.filter((org) =>
+        org.services?.some((item) => item.service_category === service)
       )
     }
 

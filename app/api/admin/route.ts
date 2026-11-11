@@ -127,7 +127,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+  const { client: supabase } = await getAuthenticatedServerClient(request)
 
   try {
     const limited = await rateLimit(request, 'admin:post', 20)
@@ -220,7 +220,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+  const { client: supabase } = await getAuthenticatedServerClient(request)
 
   try {
     const limited = await rateLimit(request, 'admin:patch', 20)
@@ -235,7 +235,7 @@ export async function PATCH(request: NextRequest) {
     const { campaign_id, flag_id, post_id, status, title, description, resolved, moderation_action } = parsed.data
 
     if (campaign_id) {
-      const updateData: Record<string, any> = {}
+      const updateData: Partial<Pick<z.infer<typeof adminUpdateSchema>, 'status' | 'title' | 'description'>> = {}
       if (status) updateData.status = status
       if (title) updateData.title = title
       if (description) updateData.description = description
@@ -252,7 +252,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (flag_id) {
-      const updateData: Record<string, any> = {}
+      const updateData: Partial<Pick<z.infer<typeof adminUpdateSchema>, 'resolved' | 'status'>> = {}
       if (resolved !== undefined) updateData.resolved = resolved
       if (status) updateData.status = status
 
@@ -268,7 +268,10 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (post_id) {
-      const updateData: Record<string, any> = {}
+      const updateData: Partial<Record<
+        'moderation_status',
+        NonNullable<z.infer<typeof adminUpdateSchema>['moderation_action']>
+      >> = {}
       if (moderation_action) updateData.moderation_status = moderation_action
 
       const { data, error } = await supabase
@@ -293,7 +296,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+  const { client: supabase } = await getAuthenticatedServerClient(request)
 
   try {
     const limited = await rateLimit(request, 'admin:delete', 10)

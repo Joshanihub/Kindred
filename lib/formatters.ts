@@ -1,4 +1,4 @@
-import { LANGUAGES, type LanguageCode } from './i18n-config';
+import { LANGUAGES } from './i18n-config';
 
 export const formatters = {
   date: (lang: string, date: Date | string | number) => {

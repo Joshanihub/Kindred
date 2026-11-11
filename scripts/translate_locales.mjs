@@ -108,7 +108,11 @@ async function processTranslations() {
     
     let targetData = {}
     if (fs.existsSync(targetPath)) {
-      try { targetData = JSON.parse(fs.readFileSync(targetPath, 'utf8')) } catch(e) {}
+      try {
+        targetData = JSON.parse(fs.readFileSync(targetPath, 'utf8'))
+      } catch (error) {
+        throw new Error(`Unable to parse locale file: ${targetPath}`, { cause: error })
+      }
     }
 
     let itemsToTranslate = {}

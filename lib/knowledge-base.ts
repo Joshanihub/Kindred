@@ -11,6 +11,18 @@ export interface KnowledgeArticle {
   expertVerified?: boolean
 }
 
+export interface KnowledgeArticleRecord {
+  id: string
+  title: string
+  content: string
+  category: string
+  language: string
+  status: string
+  view_count?: number | null
+  helpful_count?: number | null
+  [key: string]: unknown
+}
+
 // Create knowledge article
 export async function createArticle(article: KnowledgeArticle): Promise<string> {
   try {
@@ -38,7 +50,7 @@ export async function createArticle(article: KnowledgeArticle): Promise<string> 
 }
 
 // Search knowledge base
-export async function searchKnowledge(query: string, category?: string, language?: string): Promise<any[]> {
+export async function searchKnowledge(query: string, category?: string, language?: string): Promise<KnowledgeArticleRecord[]> {
   try {
     let qb = supabase
       .from('knowledge_articles')
@@ -66,7 +78,7 @@ export async function searchKnowledge(query: string, category?: string, language
 }
 
 // Get article by ID
-export async function getArticle(articleId: string): Promise<any> {
+export async function getArticle(articleId: string): Promise<KnowledgeArticleRecord | null> {
   try {
     const { data, error } = await supabase
       .from('knowledge_articles')
@@ -75,6 +87,7 @@ export async function getArticle(articleId: string): Promise<any> {
       .single()
 
     if (error) throw error
+    if (!data) return null
 
     // Increment view count
     await supabase
@@ -130,7 +143,7 @@ export async function voteArticle(articleId: string, userId: string, isHelpful: 
 }
 
 // Get articles by category
-export async function getArticlesByCategory(category: string, language?: string, limit: number = 20): Promise<any[]> {
+export async function getArticlesByCategory(category: string, language?: string, limit: number = 20): Promise<KnowledgeArticleRecord[]> {
   try {
     let qb = supabase
       .from('knowledge_articles')
@@ -259,7 +272,7 @@ export async function seedKnowledgeBase(): Promise<void> {
 }
 
 // Get trending articles
-export async function getTrendingArticles(language?: string, limit: number = 10): Promise<any[]> {
+export async function getTrendingArticles(language?: string, limit: number = 10): Promise<KnowledgeArticleRecord[]> {
   try {
     let qb = supabase
       .from('knowledge_articles')

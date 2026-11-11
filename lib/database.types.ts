@@ -92,9 +92,9 @@ export type Database = {
         Relationships: []
       }
       [_: string]: {
-        Row: Record<string, any>
-        Insert: Record<string, any>
-        Update: Record<string, any>
+        Row: Record<string, unknown>
+        Insert: Record<string, unknown>
+        Update: Record<string, unknown>
         Relationships: []
       }
     }
@@ -113,8 +113,8 @@ export type Database = {
         Returns: undefined
       }
       [_: string]: {
-        Args: Record<string, any>
-        Returns: any
+        Args: Record<string, unknown>
+        Returns: unknown
       }
     }
     Enums: Record<string, never>

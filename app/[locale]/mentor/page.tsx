@@ -1,12 +1,13 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { useState, useEffect } from 'react'
+import { useCallback, useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Star, MapPin, MessageCircle, AlertCircle, Loader2 } from 'lucide-react'
+import { TranslatedText } from '@/components/translated-text'
 
 interface Mentor {
   id: string
@@ -29,37 +30,38 @@ export default function MentorPage() {
   const [mentors, setMentors] = useState<Mentor[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedExpertise, setSelectedExpertise] = useState<string | null>(null)
   const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null)
 
-  useEffect(() => {
-    fetchMentors()
-  }, [])
-
-  async function fetchMentors() {
+  const fetchMentors = useCallback(async () => {
     try {
-      setLoading(true)
       const response = await fetch('/api/mentor')
       const data = await response.json()
-      if (data.mentors) {
-        setMentors(data.mentors)
-      }
+      return data.mentors || []
     } catch (error) {
       console.error('Failed to fetch mentors:', error)
-    } finally {
-      setLoading(false)
+      return []
     }
-  }
+  }, [])
 
-  const allExpertise = Array.from(new Set(mentors.flatMap(m => m.expertise || [])))
+  useEffect(() => {
+    let active = true
+    void fetchMentors().then((data) => {
+      if (active) setMentors(data)
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [fetchMentors])
+
   const allLanguages = Array.from(new Set(mentors.flatMap(m => m.languages || [])))
 
   const filteredMentors = mentors.filter(mentor => {
     const matchesSearch = (mentor.full_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (mentor.expertise || []).some(e => e.toLowerCase().includes(searchQuery.toLowerCase()))
-    const matchesExpertise = !selectedExpertise || (mentor.expertise || []).includes(selectedExpertise)
     const matchesLanguage = !selectedLanguage || (mentor.languages || []).includes(selectedLanguage)
-    return matchesSearch && matchesExpertise && matchesLanguage
+    return matchesSearch && matchesLanguage
   })
 
   return (
@@ -74,8 +76,7 @@ export default function MentorPage() {
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-center gap-3">
             <AlertCircle className="w-5 h-5 text-blue-600 flex-shrink-0" />
             <p className="text-sm text-blue-900">
-              {t('in_crisis')}: {mentors.filter(m => m.in_crisis_mode).length} mentors are on standby for emergency support
-            </p>
+              {t('in_crisis')}<TranslatedText messageKey="ui_text.text_ceca32e90472" />{mentors.filter(m => m.in_crisis_mode).length}<TranslatedText messageKey="ui_text.text_e2f1e15a9842" /></p>
           </div>
         )}
 
@@ -95,9 +96,7 @@ export default function MentorPage() {
                   variant={selectedLanguage === null ? 'default' : 'outline'}
                   size="sm"
                   onClick={() => setSelectedLanguage(null)}
-                >
-                  All
-                </Button>
+                ><TranslatedText messageKey="ui_text.text_6a72085653e4" /></Button>
                 {allLanguages.map(lang => (
                   <Button
                     key={lang}
@@ -114,9 +113,9 @@ export default function MentorPage() {
             <div className="space-y-2">
               <label className="text-sm font-semibold">{t('filter_availability')}</label>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm">Full-time</Button>
-                <Button variant="outline" size="sm">Part-time</Button>
-                <Button variant="outline" size="sm">On-call</Button>
+                <Button variant="outline" size="sm"><TranslatedText messageKey="ui_text.text_6ae7a74919c9" /></Button>
+                <Button variant="outline" size="sm"><TranslatedText messageKey="ui_text.text_b670954b704a" /></Button>
+                <Button variant="outline" size="sm"><TranslatedText messageKey="ui_text.text_c107b449d57b" /></Button>
               </div>
             </div>
           </div>
@@ -125,7 +124,7 @@ export default function MentorPage() {
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 space-y-4">
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
-            <p className="text-muted-foreground">Finding mentors...</p>
+            <p className="text-muted-foreground"><TranslatedText messageKey="ui_text.text_8ecf723fa6ea" /></p>
           </div>
         ) : filteredMentors.length === 0 ? (
           <Card className="p-8 text-center">
@@ -159,13 +158,13 @@ export default function MentorPage() {
                     <div className="flex items-center gap-1 mt-1">
                       <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
                       <span className="text-sm font-semibold">{mentor.rating || 5.0}</span>
-                      <span className="text-xs text-muted-foreground">({mentor.total_ratings || 0})</span>
+                      <span className="text-xs text-muted-foreground"><TranslatedText messageKey="ui_text.text_28ed3a797da3" />{mentor.total_ratings || 0}<TranslatedText messageKey="ui_text.text_e7064f0b80f6" /></span>
                     </div>
                   </div>
                 </div>
 
                 {mentor.is_verified && (
-                  <Badge variant="default" className="w-fit">{t('profile')} Verified</Badge>
+                  <Badge variant="default" className="w-fit">{t('profile')}<TranslatedText messageKey="ui_text.text_69d8e56cc1f9" /></Badge>
                 )}
 
                 <div className="space-y-2">
@@ -193,12 +192,11 @@ export default function MentorPage() {
 
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <MapPin className="w-3 h-3" />
-                    {mentor.city}, {mentor.country}
+                    {mentor.city}<TranslatedText messageKey="ui_text.text_d3bc9a378daa" />{mentor.country}
                   </div>
 
                   <div className="text-xs text-muted-foreground">
-                    {t('response_time')}: ~{mentor.average_response_time_mins || 30} min
-                  </div>
+                    {t('response_time')}<TranslatedText messageKey="ui_text.text_08ed568b9758" />{mentor.average_response_time_mins || 30}<TranslatedText messageKey="ui_text.text_f4e8a8b4ab16" /></div>
                 </div>
 
                 <div className="flex gap-2 pt-2 border-t">

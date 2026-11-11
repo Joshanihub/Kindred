@@ -8,6 +8,28 @@ export interface EmergencyModeConfig {
   expectedDurationHours: number
 }
 
+interface QueuedEmergencyMessage {
+  id: string
+  user_id: string
+  message_content: string
+  message_type: string
+  intended_recipient_id: string | null
+  status: string
+  created_at: string
+}
+
+interface OfflineMessageInput {
+  id: string
+  userId: string
+  content: string
+  type: string
+}
+
+interface OfflineMessage extends OfflineMessageInput {
+  queuedAt: Date
+  attempts: number
+}
+
 // Activate emergency mode
 export async function activateEmergencyMode(config: EmergencyModeConfig): Promise<void> {
   try {
@@ -32,7 +54,7 @@ export async function activateEmergencyMode(config: EmergencyModeConfig): Promis
     await switchToSMSMode(config.regionId)
 
     // Clear cache and optimize for offline use
-    await optimizeForOfflineUse(config.regionId)
+    await optimizeForOfflineUse()
   } catch (error) {
     console.error('[Emergency Mode] Activation error:', error)
   }
@@ -51,7 +73,7 @@ export async function deactivateEmergencyMode(regionId: string): Promise<void> {
     console.log(`[Emergency Mode] Deactivated for ${regionId}`)
 
     // Sync queued messages
-    await syncQueuedMessages(regionId)
+    await syncQueuedMessages()
 
     // Restore normal mode
     await restoreNormalMode(regionId)
@@ -86,7 +108,7 @@ export async function queueMessage(userId: string, messageContent: string, messa
 }
 
 // Get queued messages
-export async function getQueuedMessages(userId: string): Promise<any[]> {
+export async function getQueuedMessages(userId: string): Promise<QueuedEmergencyMessage[]> {
   try {
     const { data, error } = await supabase
       .from('emergency_message_queue')
@@ -105,7 +127,7 @@ export async function getQueuedMessages(userId: string): Promise<any[]> {
 }
 
 // Sync queued messages when connection returns
-async function syncQueuedMessages(regionId: string): Promise<void> {
+async function syncQueuedMessages(): Promise<void> {
   try {
     // Get all queued messages in region
     const { data: messages, error } = await supabase
@@ -167,11 +189,11 @@ async function restoreNormalMode(regionId: string): Promise<void> {
 // Mesh network messaging (offline-first)
 export class OfflineMessaging {
   // Store messages locally first
-  private messageQueue: any[] = []
-  private syncTimer: NodeJS.Timeout | null = null
+  private messageQueue: OfflineMessage[] = []
+  private syncTimer: ReturnType<typeof setInterval> | null = null
 
   // Add message to local queue
-  addToQueue(message: any): void {
+  addToQueue(message: OfflineMessageInput): void {
     this.messageQueue.push({
       ...message,
       queuedAt: new Date(),
@@ -185,7 +207,7 @@ export class OfflineMessaging {
   }
 
   // Save to IndexedDB for offline access
-  private async saveToIndexedDB(message: any): Promise<void> {
+  private async saveToIndexedDB(message: OfflineMessageInput): Promise<void> {
     if (typeof window === 'undefined') return
 
     return new Promise((resolve, reject) => {
@@ -235,7 +257,7 @@ export class OfflineMessaging {
 
         // Remove from queue on success
         this.messageQueue = this.messageQueue.filter((m) => m.id !== message.id)
-      } catch (error) {
+      } catch {
         message.attempts++
 
         // Keep retrying
@@ -248,7 +270,7 @@ export class OfflineMessaging {
   }
 
   // Get pending messages
-  getPendingMessages(): any[] {
+  getPendingMessages(): OfflineMessage[] {
     return this.messageQueue
   }
 }
@@ -268,7 +290,7 @@ async function notifyRegionUsers(regionId: string): Promise<void> {
   console.log(`[Emergency Mode] Notifying users in region: ${regionId}`)
 }
 
-async function optimizeForOfflineUse(regionId: string): Promise<void> {
+async function optimizeForOfflineUse(): Promise<void> {
   console.log(`[Emergency Mode] Optimizing for offline use`)
 }
 

@@ -5,14 +5,27 @@ import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { decryptJsonPayload, encryptJsonPayload } from '@/lib/server-encryption'
 import { z } from 'zod'
 
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
+
+const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number().finite(),
+    z.boolean(),
+    z.null(),
+    z.array(jsonValueSchema),
+    z.record(z.string(), jsonValueSchema),
+  ]),
+)
+
 const medicalActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('create_record'),
     blood_type: z.string().trim().max(12).optional().nullable(),
-    allergies: z.any().optional().nullable(),
-    chronic_conditions: z.any().optional().nullable(),
-    medications: z.any().optional().nullable(),
-    emergency_contacts: z.any().optional().nullable(),
+    allergies: jsonValueSchema.optional().nullable(),
+    chronic_conditions: jsonValueSchema.optional().nullable(),
+    medications: jsonValueSchema.optional().nullable(),
+    emergency_contacts: jsonValueSchema.optional().nullable(),
   }),
   z.object({
     action: z.literal('add_history'),
@@ -22,7 +35,7 @@ const medicalActionSchema = z.discriminatedUnion('action', [
     description: z.string().trim().max(3000).optional().nullable(),
     provider_name: z.string().trim().max(160).optional().nullable(),
     provider_location: z.string().trim().max(180).optional().nullable(),
-    documents: z.any().optional().nullable(),
+    documents: jsonValueSchema.optional().nullable(),
   }),
   z.object({
     action: z.literal('grant_access'),
@@ -38,10 +51,10 @@ const medicalUpdateSchema = z.object({
   event_id: z.string().uuid().optional(),
   grant_id: z.string().uuid().optional(),
   blood_type: z.string().trim().max(12).optional(),
-  allergies: z.any().optional(),
-  chronic_conditions: z.any().optional(),
-  medications: z.any().optional(),
-  emergency_contacts: z.any().optional(),
+  allergies: jsonValueSchema.optional(),
+  chronic_conditions: jsonValueSchema.optional(),
+  medications: jsonValueSchema.optional(),
+  emergency_contacts: jsonValueSchema.optional(),
   event_type: z.string().trim().min(2).max(120).optional(),
   description: z.string().trim().max(3000).optional(),
   access_level: z.string().trim().min(2).max(80).optional(),
@@ -231,7 +244,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
 
   try {
     const limited = await rateLimit(request, 'medical:patch', 20)
@@ -265,7 +278,7 @@ export async function PATCH(request: NextRequest) {
         emergency_contacts,
       })
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, JsonValue> = {}
       if (blood_type) updateData.blood_type = blood_type
       if (allergies) updateData.allergies = allergies
       if (chronic_conditions) updateData.chronic_conditions = chronic_conditions
@@ -293,12 +306,12 @@ export async function PATCH(request: NextRequest) {
         .eq('id', event_id)
         .single()
 
-      if (eventError) throw eventError
+      if (eventError || !event) throw eventError ?? new Error('Medical history event was not found.')
 
       const { data: record, error: recordError } = await supabase
         .from('medical_records')
         .select('user_id')
-        .eq('id', (event as any).record_id)
+        .eq('id', event.record_id)
         .single()
 
       if (recordError || record?.user_id !== auth.user.id) {
@@ -310,7 +323,7 @@ export async function PATCH(request: NextRequest) {
         description,
       })
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, JsonValue> = {}
       if (event_type) updateData.event_type = event_type
       if (description) updateData.description = description
       if (encrypted.encryptedPayload) updateData.encrypted_payload = encrypted.encryptedPayload
@@ -335,19 +348,19 @@ export async function PATCH(request: NextRequest) {
         .eq('id', grant_id)
         .single()
 
-      if (grantError) throw grantError
+      if (grantError || !grant) throw grantError ?? new Error('Medical access grant was not found.')
 
       const { data: record, error: recordError } = await supabase
         .from('medical_records')
         .select('user_id')
-        .eq('id', (grant as any).record_id)
+        .eq('id', grant.record_id)
         .single()
 
       if (recordError || record?.user_id !== auth.user.id) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, JsonValue> = {}
       if (access_level) updateData.access_level = access_level
 
       const { data, error } = await supabase
@@ -372,7 +385,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
 
   try {
     const limited = await rateLimit(request, 'medical:delete', 10)
@@ -418,12 +431,12 @@ export async function DELETE(request: NextRequest) {
         .eq('id', id)
         .single()
 
-      if (eventError) throw eventError
+      if (eventError || !event) throw eventError ?? new Error('Medical history event was not found.')
 
       const { data: record, error: recordError } = await supabase
         .from('medical_records')
         .select('user_id')
-        .eq('id', (event as any).record_id)
+        .eq('id', event.record_id)
         .single()
 
       if (recordError || record?.user_id !== auth.user.id) {
@@ -447,12 +460,12 @@ export async function DELETE(request: NextRequest) {
         .eq('id', id)
         .single()
 
-      if (grantError) throw grantError
+      if (grantError || !grant) throw grantError ?? new Error('Medical access grant was not found.')
 
       const { data: record, error: recordError } = await supabase
         .from('medical_records')
         .select('user_id')
-        .eq('id', (grant as any).record_id)
+        .eq('id', grant.record_id)
         .single()
 
       if (recordError || record?.user_id !== auth.user.id) {

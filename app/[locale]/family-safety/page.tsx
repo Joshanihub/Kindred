@@ -1,6 +1,6 @@
 'use client'
 
-import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Heart, Search, ShieldAlert, Users } from 'lucide-react'
 import { ScreenReaderAnnouncer } from '@/components/sr-announcer'
@@ -47,7 +47,6 @@ async function getAccessToken() {
 
 export default function FamilySafetyPage() {
   const t = useTranslations('family_safety')
-  const common = useTranslations('common')
   const [tab, setTab] = useState<'checkin' | 'missing' | 'family'>('checkin')
   const [missingPeople, setMissingPeople] = useState<MissingPerson[]>([])
   const [checkins, setCheckins] = useState<SafetyCheckin[]>([])
@@ -67,52 +66,16 @@ export default function FamilySafetyPage() {
     ))
   }, [missingPeople, query])
 
-  useEffect(() => {
-    fetchMissingPeople()
-    fetchPrivateFamilyData()
+  const fetchMissingPeople = useCallback(async (): Promise<MissingPerson[]> => {
+    const response = await fetch('/api/family-safety?endpoint=missing', { cache: 'no-store' })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error || 'Failed to load missing persons')
+    return data.missing_persons || []
   }, [])
 
-  useEffect(() => {
-    let supabase: ReturnType<typeof createClient> | null = null
-    const channels: Array<ReturnType<ReturnType<typeof createClient>['channel']>> = []
-
-    try {
-      supabase = createClient()
-      channels.push(
-        supabase.channel('tier1-missing-persons')
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'missing_persons' }, fetchMissingPeople)
-          .subscribe()
-      )
-      channels.push(
-        supabase.channel('tier1-safety-checkins')
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'safety_checkins' }, fetchPrivateFamilyData)
-          .subscribe()
-      )
-    } catch {
-      supabase = null
-    }
-
-    return () => {
-      if (supabase) channels.forEach((channel) => supabase?.removeChannel(channel))
-    }
-  }, [])
-
-  async function fetchMissingPeople() {
-    try {
-      const response = await fetch('/api/family-safety?endpoint=missing', { cache: 'no-store' })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Failed to load missing persons')
-      setMissingPeople(data.missing_persons || [])
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Failed to load missing persons')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  async function fetchPrivateFamilyData() {
-    const token = await getAccessToken().catch(() => null)
-    if (!token) return
+  const fetchPrivateFamilyData = useCallback(async () => {
+    const token = await getAccessToken()
+    if (!token) return null
 
     const headers = { Authorization: `Bearer ${token}` }
     const [checkinsResponse, familyResponse] = await Promise.all([
@@ -124,9 +87,73 @@ export default function FamilySafetyPage() {
       familyResponse.json(),
     ])
 
-    if (checkinsResponse.ok) setCheckins(checkinsData.checkins || [])
-    if (familyResponse.ok) setFamily(familyData.family_members || [])
-  }
+    return {
+      checkins: checkinsResponse.ok ? checkinsData.checkins || [] : undefined,
+      family: familyResponse.ok ? familyData.family_members || [] : undefined,
+    }
+  }, [])
+
+  const refreshMissingPeople = useCallback(async () => {
+    try {
+      setMissingPeople(await fetchMissingPeople())
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Failed to load missing persons')
+    } finally {
+      setLoading(false)
+    }
+  }, [fetchMissingPeople])
+
+  const refreshPrivateFamilyData = useCallback(async () => {
+    const data = await fetchPrivateFamilyData()
+    if (data?.checkins) setCheckins(data.checkins)
+    if (data?.family) setFamily(data.family)
+  }, [fetchPrivateFamilyData])
+
+  useEffect(() => {
+    let active = true
+    void fetchMissingPeople().then((people) => {
+      if (active) setMissingPeople(people)
+    }).catch((error: unknown) => {
+      if (active) setMessage(error instanceof Error ? error.message : 'Failed to load missing persons')
+    }).finally(() => {
+      if (active) setLoading(false)
+    })
+    void fetchPrivateFamilyData().then((data) => {
+      if (!active || !data) return
+      if (data.checkins) setCheckins(data.checkins)
+      if (data.family) setFamily(data.family)
+    }).catch((error: unknown) => {
+      if (active) setMessage(error instanceof Error ? error.message : 'Failed to load family data')
+    })
+    return () => {
+      active = false
+    }
+  }, [fetchMissingPeople, fetchPrivateFamilyData])
+
+  useEffect(() => {
+    let supabase: ReturnType<typeof createClient> | null = null
+    const channels: Array<ReturnType<ReturnType<typeof createClient>['channel']>> = []
+
+    try {
+      supabase = createClient()
+      channels.push(
+        supabase.channel('tier1-missing-persons')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'missing_persons' }, refreshMissingPeople)
+          .subscribe()
+      )
+      channels.push(
+        supabase.channel('tier1-safety-checkins')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'safety_checkins' }, refreshPrivateFamilyData)
+          .subscribe()
+      )
+    } catch {
+      supabase = null
+    }
+
+    return () => {
+      if (supabase) channels.forEach((channel) => supabase?.removeChannel(channel))
+    }
+  }, [refreshMissingPeople, refreshPrivateFamilyData])
 
   async function postFamilyAction(payload: Record<string, unknown>, successMessage: string) {
     setSubmitting(true)

@@ -103,7 +103,7 @@ async function awsTranscribe(audioBlob: Blob, language: string): Promise<string>
 }
 
 // NLU - Intent Recognition
-export async function recognizeIntent(text: string, language: string = 'en'): Promise<{ intent: string; confidence: number; entities: Record<string, string> }> {
+export async function recognizeIntent(text: string): Promise<{ intent: string; confidence: number; entities: Record<string, string> }> {
   const intents: Record<string, string[]> = {
     FIND_MENTOR: ['mentor', 'help', 'talk to', 'therapist', 'doctor', 'lawyer'],
     REQUEST_SUPPLY: ['food', 'water', 'medicine', 'supplies', 'need', 'want'],
@@ -284,7 +284,7 @@ export async function processVoiceCommand(command: VoiceCommand): Promise<VoiceR
     }
 
     // Recognize intent
-    const { intent, confidence, entities } = await recognizeIntent(text, command.language)
+    const { intent, confidence } = await recognizeIntent(text)
 
     // Generate response based on intent
     let responseText = ''

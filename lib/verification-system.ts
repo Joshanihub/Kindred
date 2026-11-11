@@ -51,14 +51,14 @@ export async function submitVerificationVote(vote: VerificationVote): Promise<vo
     if (error) throw error
 
     // Update verification badge
-    await updateVerificationBadge(vote.entityId, vote.voteType)
+    await updateVerificationBadge(vote.entityId)
   } catch (error) {
     console.error('[Verification] Vote error:', error)
     throw error
   }
 }
 
-async function updateVerificationBadge(entityId: string, voteType: string): Promise<void> {
+async function updateVerificationBadge(entityId: string): Promise<void> {
   try {
     // Count votes
     const { data: votes, error } = await supabase
@@ -217,7 +217,7 @@ export async function flagEntity(
     if (error) throw error
 
     // Update badge
-    await updateVerificationBadge(entityId, 'FLAGGED')
+    await updateVerificationBadge(entityId)
 
     // Alert moderators if multiple flags
     const { data: flagCount } = await supabase
@@ -227,14 +227,14 @@ export async function flagEntity(
       .eq('vote_type', 'FLAGGED')
 
     if ((flagCount?.length || 0) > 3) {
-      await notifyModerators(entityId, entityType, reason)
+      await notifyModerators()
     }
   } catch (error) {
     console.error('[Verification] Flag error:', error)
   }
 }
 
-async function notifyModerators(entityId: string, entityType: string, reason: string): Promise<void> {
+async function notifyModerators(): Promise<void> {
   // Get moderators
   const { data: moderators } = await supabase.from('users').select('id, email').eq('role', 'MODERATOR')
 
@@ -306,14 +306,20 @@ export async function verifyOrganization(
   }
 }
 
-async function validateRegistration(credentials: any): Promise<boolean> {
-  // Placeholder for official registration validation
-  // In production, would call:
-  // - UN NGO registration
-  // - Charity Commission APIs
-  // - Country-specific NGO databases
+async function validateRegistration(credentials: {
+  registrationNumber: string
+  country: string
+  registrationDate: string
+}): Promise<boolean> {
+  if (
+    !credentials.registrationNumber.trim() ||
+    !credentials.country.trim() ||
+    !credentials.registrationDate.trim()
+  ) {
+    return false
+  }
 
-  return true
+  throw new Error('Official organization registry verification is not configured.')
 }
 
 // Verification score calculation

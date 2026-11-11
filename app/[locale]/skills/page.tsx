@@ -1,7 +1,6 @@
 'use client'
 
 import { FormEvent, useEffect, useState } from 'react'
-import { useTranslations } from 'next-intl'
 import { BookOpen, GraduationCap, Plus, Trophy } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -11,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
 import { postJsonWithOfflineQueue } from '@/lib/offline-actions'
+import { TranslatedText } from '@/components/translated-text'
 
 type SkillClass = {
   id: string
@@ -39,7 +39,7 @@ async function getAccessToken() {
   return data.session?.access_token ?? null
 }
 
-function splitLanguages(value: FormDataEntryValue | null) {
+function splitLanguages(value: string | File | null) {
   return String(value || 'en')
     .split(',')
     .map((item) => item.trim())
@@ -47,8 +47,6 @@ function splitLanguages(value: FormDataEntryValue | null) {
 }
 
 export default function SkillsPage() {
-  const t = useTranslations('skills')
-  const common = useTranslations('common')
   const [classes, setClasses] = useState<SkillClass[]>([])
   const [enrollments, setEnrollments] = useState<Enrollment[]>([])
   const [selectedCategory, setSelectedCategory] = useState('all')
@@ -168,12 +166,8 @@ export default function SkillsPage() {
       <div className="mx-auto max-w-6xl space-y-8">
         <div>
           <h1 className="mb-2 flex items-center gap-3 text-4xl font-bold text-foreground">
-            <BookOpen className="h-8 w-8" />
-            Skills Marketplace
-          </h1>
-          <p className="text-muted-foreground">
-            Free expert classes and peer-to-peer learning for livelihood recovery.
-          </p>
+            <BookOpen className="h-8 w-8" /><TranslatedText messageKey="ui_text.text_566227966c92" /></h1>
+          <p className="text-muted-foreground"><TranslatedText messageKey="ui_text.text_500f09b1c54e" /></p>
         </div>
 
         {message && <Card className="border-primary/20 bg-primary/5 p-4 text-sm">{message}</Card>}
@@ -194,9 +188,9 @@ export default function SkillsPage() {
             </div>
 
             {loading ? (
-              <Card className="p-8 text-center text-muted-foreground">Loading classes...</Card>
+              <Card className="p-8 text-center text-muted-foreground"><TranslatedText messageKey="ui_text.text_449e2a9f1319" /></Card>
             ) : classes.length === 0 ? (
-              <Card className="p-8 text-center text-muted-foreground">No classes available in this category.</Card>
+              <Card className="p-8 text-center text-muted-foreground"><TranslatedText messageKey="ui_text.text_8fb634ed9e94" /></Card>
             ) : (
               <div className="grid gap-6 md:grid-cols-2">
                 {classes.map((skillClass) => (
@@ -211,8 +205,8 @@ export default function SkillsPage() {
                         <Trophy className="h-4 w-4 text-blue-600" />
                         {skillClass.level || 'beginner'}
                       </span>
-                      <span>Languages: {skillClass.language_codes?.join(', ') || 'en'}</span>
-                      {skillClass.max_participants && <span>Max participants: {skillClass.max_participants}</span>}
+                      <span><TranslatedText messageKey="ui_text.text_a376b499edd5" />{skillClass.language_codes?.join(', ') || 'en'}</span>
+                      {skillClass.max_participants && <span><TranslatedText messageKey="ui_text.text_0291dcaea861" />{skillClass.max_participants}</span>}
                     </div>
                     <Button
                       className="w-full"
@@ -230,16 +224,14 @@ export default function SkillsPage() {
           <div className="space-y-6">
             <Card className="p-6">
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
-                <Plus className="h-5 w-5" />
-                Teach a class
-              </h2>
+                <Plus className="h-5 w-5" /><TranslatedText messageKey="ui_text.text_bdb27df25e2d" /></h2>
               <form onSubmit={createClass} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="skill_name">Class name</Label>
+                  <Label htmlFor="skill_name"><TranslatedText messageKey="ui_text.text_59d7bbe00f3d" /></Label>
                   <Input id="skill_name" name="skill_name" required />
                 </div>
                 <div className="space-y-2">
-                  <Label>Category</Label>
+                  <Label><TranslatedText messageKey="ui_text.text_a3c686e711e4" /></Label>
                   <Select name="skill_category" defaultValue="business">
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -250,47 +242,43 @@ export default function SkillsPage() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Level</Label>
+                  <Label><TranslatedText messageKey="skills.level" /></Label>
                   <Select name="level" defaultValue="beginner">
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="beginner">Beginner</SelectItem>
-                      <SelectItem value="intermediate">Intermediate</SelectItem>
-                      <SelectItem value="advanced">Advanced</SelectItem>
+                      <SelectItem value="beginner"><TranslatedText messageKey="translations.beginner" /></SelectItem>
+                      <SelectItem value="intermediate"><TranslatedText messageKey="translations.intermediate" /></SelectItem>
+                      <SelectItem value="advanced"><TranslatedText messageKey="translations.advanced" /></SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="language_codes">Languages</Label>
+                    <Label htmlFor="language_codes"><TranslatedText messageKey="mentor.languages" /></Label>
                     <Input id="language_codes" name="language_codes" placeholder="en, ar" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="max_participants">Seats</Label>
+                    <Label htmlFor="max_participants"><TranslatedText messageKey="ui_text.text_692aab502737" /></Label>
                     <Input id="max_participants" name="max_participants" type="number" min="1" />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="schedule">Schedule</Label>
+                  <Label htmlFor="schedule"><TranslatedText messageKey="ui_text.text_0a8adac9d6d5" /></Label>
                   <Input id="schedule" name="schedule" placeholder="Mondays 14:00 UTC" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="description">Description</Label>
+                  <Label htmlFor="description"><TranslatedText messageKey="common.description" /></Label>
                   <Textarea id="description" name="description" />
                 </div>
-                <Button type="submit" className="w-full" disabled={submitting}>
-                  Publish Class
-                </Button>
+                <Button type="submit" className="w-full" disabled={submitting}><TranslatedText messageKey="ui_text.text_597e1ce9ca5d" /></Button>
               </form>
             </Card>
 
             <Card className="p-6">
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
-                <GraduationCap className="h-5 w-5" />
-                My enrollments
-              </h2>
+                <GraduationCap className="h-5 w-5" /><TranslatedText messageKey="ui_text.text_2be5fd27f50b" /></h2>
               {enrollments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Sign in to track your enrollments.</p>
+                <p className="text-sm text-muted-foreground"><TranslatedText messageKey="ui_text.text_19542f4e2353" /></p>
               ) : (
                 <div className="space-y-3">
                   {enrollments.map((enrollment) => (

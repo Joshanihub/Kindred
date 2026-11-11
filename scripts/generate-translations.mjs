@@ -1,8 +1,13 @@
-const fs = require('fs');
-const path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // English source - all other languages will be a placeholder structure
-const enMessages = require('../messages/en.json');
+const enMessages = JSON.parse(
+  fs.readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8')
+);
 
 // Map of language codes to language names and base English-like templates
 const languages = {
@@ -71,7 +76,7 @@ function deepClone(obj) {
   if (Array.isArray(obj)) return obj.map(item => deepClone(item));
   const cloned = {};
   for (const key in obj) {
-    if (obj.hasOwnProperty(key)) {
+    if (Object.hasOwn(obj, key)) {
       cloned[key] = deepClone(obj[key]);
     }
   }

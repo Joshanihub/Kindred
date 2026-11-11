@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { TranslatedText } from '@/components/translated-text'
 
 interface ErrorStateProps {
   title?: string;
@@ -21,14 +22,10 @@ export function ErrorState({ title = 'An error occurred', message, onRetry, cont
           <button
             onClick={onRetry}
             className="px-6 py-2.5 bg-slate-900 text-white font-medium rounded-lg hover:bg-slate-800 transition-colors focus:ring-4 focus:ring-slate-200"
-          >
-            Try Again
-          </button>
+          ><TranslatedText messageKey="errors.try_again" /></button>
         )}
         {contactSupport && (
-          <button className="px-6 py-2.5 bg-white border border-slate-200 text-slate-700 font-medium rounded-lg hover:bg-slate-50 transition-colors focus:ring-4 focus:ring-slate-100">
-            Contact Support
-          </button>
+          <button className="px-6 py-2.5 bg-white border border-slate-200 text-slate-700 font-medium rounded-lg hover:bg-slate-50 transition-colors focus:ring-4 focus:ring-slate-100"><TranslatedText messageKey="ui_text.text_fe1a2922069b" /></button>
         )}
       </div>
     </div>

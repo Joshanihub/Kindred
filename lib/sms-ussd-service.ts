@@ -22,11 +22,20 @@ export interface USSDOption {
   action: string
 }
 
+type SMSProvider = 'TWILIO' | 'AFRICAS_TALKING' | 'AWS_SNS'
+
+function parseSMSProvider(value: string): SMSProvider {
+  if (value === 'TWILIO' || value === 'AFRICAS_TALKING' || value === 'AWS_SNS') {
+    return value
+  }
+  throw new Error(`Unknown SMS provider: ${value}`)
+}
+
 // SMS Service using Twilio/AfricasTalking
 export async function sendSMS(message: SMSMessage): Promise<{ success: boolean; messageId: string; error?: string }> {
   try {
-    const provider = process.env.SMS_PROVIDER || 'TWILIO'
-    let result: any
+    const provider = parseSMSProvider(process.env.SMS_PROVIDER || 'TWILIO')
+    let result: { messageId: string }
 
     if (provider === 'TWILIO') {
       result = await sendTwilioSMS(message)
@@ -47,7 +56,7 @@ export async function sendSMS(message: SMSMessage): Promise<{ success: boolean; 
         message_type: message.messageType,
         direction: 'OUTBOUND',
         user_id: message.userId,
-        provider: provider as any,
+        provider,
         provider_id: result.messageId,
         status: 'SENT',
       })
@@ -154,7 +163,7 @@ export async function createUSSDSession(
   try {
     const sessionId = `ussd_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
 
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from('ussd_sessions')
       .insert({
         phone_number: phoneNumber,
@@ -164,8 +173,6 @@ export async function createUSSDSession(
         status: 'ACTIVE',
         session_data: {},
       })
-      .select()
-      .single()
 
     if (error) throw error
 
@@ -303,6 +310,7 @@ export async function markSMSDelivered(messageId: string): Promise<void> {
 // Get inbound SMS
 export async function handleInboundSMS(phoneNumber: string, messageText: string, provider: string): Promise<void> {
   try {
+    const smsProvider = parseSMSProvider(provider)
     const { data: user } = await supabase
       .from('users')
       .select('id')
@@ -315,7 +323,7 @@ export async function handleInboundSMS(phoneNumber: string, messageText: string,
       message_type: 'REQUEST',
       direction: 'INBOUND',
       user_id: user?.id,
-      provider: provider as any,
+      provider: smsProvider,
       status: 'DELIVERED',
     })
   } catch (error) {

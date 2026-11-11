@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useContext, useState, useEffect } from 'react'
+import React, { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 
 interface ConnectivityContextType {
   lowBandwidth: boolean
@@ -8,24 +8,42 @@ interface ConnectivityContextType {
 }
 
 const ConnectivityContext = createContext<ConnectivityContextType | undefined>(undefined)
+const LOW_BANDWIDTH_EVENT = 'accord:low-bandwidth-change'
+let inMemoryPreference: boolean | undefined
+
+function subscribeToLowBandwidth(onStoreChange: () => void) {
+  window.addEventListener('storage', onStoreChange)
+  window.addEventListener(LOW_BANDWIDTH_EVENT, onStoreChange)
+  return () => {
+    window.removeEventListener('storage', onStoreChange)
+    window.removeEventListener(LOW_BANDWIDTH_EVENT, onStoreChange)
+  }
+}
+
+function getLowBandwidthSnapshot() {
+  const saved = localStorage.getItem('lowBandwidth')
+  return saved === null ? inMemoryPreference ?? false : saved === 'true'
+}
+
+function getServerLowBandwidthSnapshot() {
+  return false
+}
 
 export function ConnectivityProvider({ children }: { children: React.ReactNode }) {
-  const [lowBandwidth, setLowBandwidth] = useState(false)
+  const lowBandwidth = useSyncExternalStore(
+    subscribeToLowBandwidth,
+    getLowBandwidthSnapshot,
+    getServerLowBandwidthSnapshot,
+  )
 
-  // Persist preference
   useEffect(() => {
-    const saved = localStorage.getItem('lowBandwidth') === 'true'
-    setLowBandwidth(saved)
-  }, [])
+    document.documentElement.classList.toggle('low-bandwidth', lowBandwidth)
+  }, [lowBandwidth])
 
   const handleSetLowBandwidth = (value: boolean) => {
-    setLowBandwidth(value)
+    inMemoryPreference = value
     localStorage.setItem('lowBandwidth', String(value))
-    if (value) {
-      document.documentElement.classList.add('low-bandwidth')
-    } else {
-      document.documentElement.classList.remove('low-bandwidth')
-    }
+    window.dispatchEvent(new Event(LOW_BANDWIDTH_EVENT))
   }
 
   return (

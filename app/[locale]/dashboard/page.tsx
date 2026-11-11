@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter, usePathname, Link } from '@/lib/navigation'
+import { useRouter, Link } from '@/lib/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -10,9 +10,28 @@ import { getCurrentUser, signOut } from '@/lib/auth'
 import { User } from '@/lib/types'
 import { createClient } from '@/lib/supabase/client'
 import { useTranslations } from 'next-intl'
+import { TranslatedText } from '@/components/translated-text'
 
 
 const supabase = createClient()
+
+type DashboardDonationActivity = {
+  id: string
+  type: 'donation'
+  amount: number
+  status: string
+  created_at: string
+  campaign?: { title: string } | null
+}
+
+type DashboardCheckinActivity = {
+  id: string
+  type: 'checkin'
+  status: string
+  created_at: string
+}
+
+type DashboardActivity = DashboardDonationActivity | DashboardCheckinActivity
 
 export default function DashboardPage() {
   const t = useTranslations('dashboard')
@@ -24,7 +43,7 @@ export default function DashboardPage() {
     volunteerCount: 0,
     communityCount: 0,
   })
-  const [recentActivity, setRecentActivity] = useState<any[]>([])
+  const [recentActivity, setRecentActivity] = useState<DashboardActivity[]>([])
 
   useEffect(() => {
     async function loadData() {
@@ -76,9 +95,9 @@ export default function DashboardPage() {
           .order('created_at', { ascending: false })
           .limit(3)
 
-        const activity = [
-          ...(recentDonations || []).map(d => ({ ...d, type: 'donation' })),
-          ...(recentCheckins || []).map(c => ({ ...c, type: 'checkin' })),
+        const activity: DashboardActivity[] = [
+          ...(recentDonations || []).map(d => ({ ...d, type: 'donation' as const })),
+          ...(recentCheckins || []).map(c => ({ ...c, type: 'checkin' as const })),
         ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
 
         setRecentActivity(activity.slice(0, 5))
@@ -147,7 +166,7 @@ export default function DashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-foreground">${stats.totalDonated.toLocaleString()}</div>
+              <div className="text-3xl font-bold text-foreground"><TranslatedText messageKey="ui_text.text_3cdf2936da2f" />{stats.totalDonated.toLocaleString()}</div>
               <p className="text-xs text-muted-foreground mt-1">{t('verified_contributions')}</p>
             </CardContent>
           </Card>
@@ -207,7 +226,7 @@ export default function DashboardPage() {
                           <div>
                             <p className="text-sm font-medium">
                               {item.type === 'donation' 
-                                ? t('donated_to', { amount: '$' + (item.amount / 100).toLocaleString(), campaign: item.campaign?.title })
+                                ? t('donated_to', { amount: '$' + (item.amount / 100).toLocaleString(), campaign: item.campaign?.title ?? t('donate_campaign') })
                                 : t('safety_checkin', { status: item.status })
                               }
                             </p>

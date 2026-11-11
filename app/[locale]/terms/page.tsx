@@ -1,52 +1,43 @@
 'use client'
+import { TranslatedText } from '@/components/translated-text'
 
 export default function TermsPage() {
   return (
     <div className="min-h-screen bg-background py-20">
       <div className="container mx-auto px-4 max-w-3xl space-y-12">
         <div className="space-y-4">
-          <h1 className="text-4xl font-bold tracking-tight">Terms of Service</h1>
-          <p className="text-muted-foreground italic">Effective Date: May 16, 2026</p>
+          <h1 className="text-4xl font-bold tracking-tight"><TranslatedText messageKey="auth.terms" /></h1>
+          <p className="text-muted-foreground italic"><TranslatedText messageKey="ui_text.text_c73afa0af080" /></p>
         </div>
 
         <section className="space-y-4">
-          <h2 className="text-2xl font-bold">1. Acceptance of Terms</h2>
-          <p className="text-muted-foreground leading-relaxed">
-            By accessing or using the ACCORD platform, you agree to be bound by these Terms of Service and all applicable humanitarian laws and regulations.
-          </p>
+          <h2 className="text-2xl font-bold"><TranslatedText messageKey="ui_text.text_dc556ba4e82d" /></h2>
+          <p className="text-muted-foreground leading-relaxed"><TranslatedText messageKey="ui_text.text_a11431ddea9c" /></p>
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-2xl font-bold">2. Ethical Conduct</h2>
-          <p className="text-muted-foreground leading-relaxed">
-            ACCORD is a space for solidarity. Users agree not to:
-          </p>
+          <h2 className="text-2xl font-bold"><TranslatedText messageKey="ui_text.text_2f85074942c7" /></h2>
+          <p className="text-muted-foreground leading-relaxed"><TranslatedText messageKey="ui_text.text_f513a56c7280" /></p>
           <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
-            <li>Post misinformation or unverified crisis reports.</li>
-            <li>Use the platform for political propaganda or hate speech.</li>
-            <li>Attempt to bypass security measures or harvest user data.</li>
-            <li>Misrepresent their identity or organizational affiliation.</li>
+            <li><TranslatedText messageKey="ui_text.text_b454e6e1210f" /></li>
+            <li><TranslatedText messageKey="ui_text.text_6b156595457d" /></li>
+            <li><TranslatedText messageKey="ui_text.text_b45e980aa97d" /></li>
+            <li><TranslatedText messageKey="ui_text.text_49115d3401a9" /></li>
           </ul>
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-2xl font-bold">3. Financial Contributions</h2>
-          <p className="text-muted-foreground leading-relaxed">
-            ACCORD facilitates donations directly to verified organizations. While we audit all partners, we are not responsible for the final disbursement of funds by the recipient organization. All donations are non-refundable unless required by law.
-          </p>
+          <h2 className="text-2xl font-bold"><TranslatedText messageKey="ui_text.text_afd5b009bef1" /></h2>
+          <p className="text-muted-foreground leading-relaxed"><TranslatedText messageKey="ui_text.text_ff6a9cbf9fa2" /></p>
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-2xl font-bold">4. Moderation and Termination</h2>
-          <p className="text-muted-foreground leading-relaxed">
-            We reserve the right to moderate content and terminate accounts that violate our safety standards or ethical guidelines without prior notice.
-          </p>
+          <h2 className="text-2xl font-bold"><TranslatedText messageKey="ui_text.text_91121487238e" /></h2>
+          <p className="text-muted-foreground leading-relaxed"><TranslatedText messageKey="ui_text.text_979681d4b11b" /></p>
         </section>
 
         <div className="pt-8 border-t">
-          <p className="text-sm text-muted-foreground text-center">
-            For legal inquiries, please contact legal@accord.org
-          </p>
+          <p className="text-sm text-muted-foreground text-center"><TranslatedText messageKey="ui_text.text_94330e2e8a19" /></p>
         </div>
       </div>
     </div>

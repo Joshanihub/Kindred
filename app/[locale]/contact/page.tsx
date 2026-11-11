@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -8,15 +8,14 @@ import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Mail, MessageSquare, Globe, Send, Loader2, CheckCircle2 } from 'lucide-react'
-import { Link } from '@/lib/navigation'
+import { TranslatedText } from '@/components/translated-text'
 
 export default function ContactPage() {
   const t = useTranslations('contact')
-  const common = useTranslations('common')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSent, setIsSent] = useState(false)
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setIsSubmitting(true)
     // In production: await fetch('/api/contact', { method: 'POST', body: JSON.stringify(data) })
@@ -44,7 +43,7 @@ export default function ContactPage() {
                 </div>
                 <div>
                   <h4 className="font-bold">{t('inquiries_title')}</h4>
-                  <p className="text-muted-foreground text-sm">hello@accord.org</p>
+                  <p className="text-muted-foreground text-sm"><TranslatedText messageKey="ui_text.text_09749f5c45ad" /></p>
                 </div>
               </div>
 
@@ -64,7 +63,7 @@ export default function ContactPage() {
                 </div>
                 <div>
                   <h4 className="font-bold">{t('media_title')}</h4>
-                  <p className="text-muted-foreground text-sm">press@accord.org</p>
+                  <p className="text-muted-foreground text-sm"><TranslatedText messageKey="ui_text.text_4d38122de4ff" /></p>
                 </div>
               </div>
             </div>

@@ -17,7 +17,6 @@ const supabase = createClient()
 
 export default function AdminPage() {
   const t = useTranslations('admin')
-  const common = useTranslations('common')
   const router = useRouter()
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)

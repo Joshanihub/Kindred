@@ -24,6 +24,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { TranslatedText } from '@/components/translated-text'
 
 const SIDEBAR_COOKIE_NAME = 'sidebar_state'
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
@@ -196,8 +197,8 @@ function Sidebar({
           side={side}
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+            <SheetTitle><TranslatedText messageKey="ui_text.text_f5171c931c5c" /></SheetTitle>
+            <SheetDescription><TranslatedText messageKey="ui_text.text_5800c600e624" /></SheetDescription>
           </SheetHeader>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
@@ -274,7 +275,7 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeftIcon />
-      <span className="sr-only">Toggle Sidebar</span>
+      <span className="sr-only"><TranslatedText messageKey="ui_text.text_dffc47ca2b72" /></span>
     </Button>
   )
 }
@@ -606,10 +607,10 @@ function SidebarMenuSkeleton({
 }: React.ComponentProps<'div'> & {
   showIcon?: boolean
 }) {
-  // Random width between 50 to 90%.
-  const width = React.useMemo(() => {
-    return `${Math.floor(Math.random() * 40) + 50}%`
-  }, [])
+  const widthSeed = React.useId()
+    .split('')
+    .reduce((total, character) => total + character.charCodeAt(0), 0)
+  const width = `${50 + widthSeed % 41}%`
 
   return (
     <div

@@ -1,29 +1,48 @@
-import { getAdminClient } from '@/lib/supabase'
+import type { getAuthenticatedServerClient } from '@/lib/supabase'
 
-const supabase = getAdminClient()
+export type AuthenticatedClient = Awaited<ReturnType<typeof getAuthenticatedServerClient>>['client']
 
 export interface MatchRequest {
   requestType: string
   userId: string
-  requirements: Record<string, any>
+  requirements: Record<string, unknown>
   urgency: string
-  location: any
-  preferences: any
+  location: string | Record<string, unknown> | undefined
+  preferences: Record<string, unknown> | undefined
+}
+
+interface MatchItem {
+  id: string
+  quantity: number
+}
+
+export interface SupplyMatch {
+  request_id: string
+  offer_id: string
+  quantity_matched: number
 }
 
 export const aiMatchingEngine = {
-  match: async (supplies: any[], demands: any[]) => {
-    // Dummy implementation for tests
-    return supplies.map((s: any, i: number) => ({
-      request_id: s.id,
-      offer_id: demands[i % demands.length]?.id,
-      quantity_matched: Math.min(s.quantity, demands[i % demands.length]?.quantity || 0),
-    })).filter((m: any) => m.offer_id && m.quantity_matched > 0)
-  }
+  match: async (
+    supplies: readonly MatchItem[],
+    demands: readonly MatchItem[],
+  ): Promise<SupplyMatch[]> => {
+    return supplies.map((supply, index) => {
+      const demand = demands.length > 0 ? demands[index % demands.length] : undefined
+      return {
+        request_id: supply.id,
+        offer_id: demand?.id,
+        quantity_matched: Math.min(supply.quantity, demand?.quantity ?? 0),
+      }
+    }).filter((match): match is SupplyMatch => Boolean(match.offer_id) && match.quantity_matched > 0)
+  },
 }
 
-export async function findMatches(request: MatchRequest) {
-  // Uses supabase internally
-  const { data } = await supabase.from('supply_requests').select('*').limit(1)
+export async function findMatches(
+  request: MatchRequest,
+  supabase: AuthenticatedClient,
+): Promise<SupplyMatch[]> {
+  void request
+  void supabase
   return []
 }

@@ -1,15 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
+import { TranslatedText } from '@/components/translated-text'
 
-export function useFormState<T extends Record<string, any>>(
+export function useFormState<T extends Record<string, unknown>>(
   onSubmit: (data: T) => Promise<void>
 ) {
   const [state, setState] = useState<'idle' | 'touched' | 'validating' | 'submitting' | 'success' | 'error'>('idle');
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const handleChange = (field: keyof T, value: any) => {
+  const handleChange = <K extends keyof T>(field: K, value: T[K]) => {
     if (state === 'idle') setState('touched');
     setData(prev => prev ? { ...prev, [field]: value } : ({ [field]: value } as unknown as T));
   };
@@ -42,7 +43,7 @@ export function useFormState<T extends Record<string, any>>(
   return { state, data, error, handleChange, handleValidate, handleSubmit, setData, setError, setState };
 }
 
-export function Form7States<T extends Record<string, any>>({
+export function Form7States<T extends Record<string, unknown>>({
   onSubmit,
   children,
 }: {
@@ -53,10 +54,10 @@ export function Form7States<T extends Record<string, any>>({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {state === 'idle' && <p className="text-slate-500 sr-only">Ready to submit</p>}
-      {state === 'validating' && <p className="text-yellow-600 text-sm">Validating...</p>}
-      {state === 'submitting' && <p className="text-blue-600 text-sm">Submitting...</p>}
-      {state === 'success' && <p className="text-green-600 text-sm font-medium">✓ Success!</p>}
+      {state === 'idle' && <p className="text-slate-500 sr-only"><TranslatedText messageKey="ui_text.text_6275ab2b3a35" /></p>}
+      {state === 'validating' && <p className="text-yellow-600 text-sm"><TranslatedText messageKey="ui_text.text_257e3722a914" /></p>}
+      {state === 'submitting' && <p className="text-blue-600 text-sm"><TranslatedText messageKey="maps.submitting_report" /></p>}
+      {state === 'success' && <p className="text-green-600 text-sm font-medium"><TranslatedText messageKey="ui_text.text_c56b6e0e56a9" /></p>}
       {state === 'error' && (
         <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm" role="alert">
           {error || 'Something went wrong'}

@@ -236,7 +236,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
 
   try {
     const limited = await rateLimit(request, 'livelihood:patch', 20)
@@ -262,7 +262,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, string | null> = {}
       if (status) updateData.status = status
       if (description) updateData.description = description
       if (location) updateData.location = location
@@ -286,11 +286,16 @@ export async function PATCH(request: NextRequest) {
         .eq('id', microfinance_id)
         .single()
 
-      if (loanError || (loan as any)?.business_profiles?.user_id !== auth.user.id) {
+      const businessProfiles = loan?.business_profiles
+      const businessProfile = Array.isArray(businessProfiles) ? businessProfiles[0] : businessProfiles
+      const ownerId = businessProfile && typeof businessProfile === 'object' && 'user_id' in businessProfile
+        ? businessProfile.user_id
+        : undefined
+      if (loanError || ownerId !== auth.user.id) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, string> = {}
       if (status) updateData.status = status
 
       const { data, error } = await supabase
@@ -316,7 +321,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, string> = {}
       if (status) updateData.status = status
 
       const { data, error } = await supabase
@@ -342,7 +347,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, string> = {}
       if (status) updateData.status = status
 
       const { data, error } = await supabase
@@ -368,7 +373,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Record<string, string> = {}
       if (status) updateData.status = status
 
       const { data, error } = await supabase
@@ -393,7 +398,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: supabase } = await getAuthenticatedServerClient(request);
 
   try {
     const limited = await rateLimit(request, 'livelihood:delete', 10)

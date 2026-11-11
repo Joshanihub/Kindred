@@ -113,7 +113,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+  const { client: supabase } = await getAuthenticatedServerClient(request)
 
   try {
     const limited = await rateLimit(request, 'family-safety:post', 20)
@@ -191,7 +191,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+  const { client: supabase } = await getAuthenticatedServerClient(request)
 
   try {
     const limited = await rateLimit(request, 'family-safety:patch', 20)
@@ -240,7 +240,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const updateData: Record<string, any> = {}
+      const updateData: Partial<Record<'status' | 'description', string>> = {}
       if (payload.status) updateData.status = payload.status
       if (payload.description) updateData.description = payload.description
 
@@ -266,7 +266,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+  const { client: supabase } = await getAuthenticatedServerClient(request)
 
   try {
     const limited = await rateLimit(request, 'family-safety:delete', 10)

@@ -2,13 +2,12 @@
 
 import { useTranslations } from 'next-intl'
 import { Card, CardContent } from '@/components/ui/card'
-import { Heart, Shield, Globe, Users, Target, ShieldCheck } from 'lucide-react'
+import { Heart, ShieldCheck, Users, Globe } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Link } from '@/lib/navigation'
+import { TranslatedText } from '@/components/translated-text'
 
 export default function AboutPage() {
   const t = useTranslations('about')
-  const common = useTranslations('common')
 
   return (
     <div className="min-h-screen bg-background">
@@ -37,11 +36,11 @@ export default function AboutPage() {
               </p>
               <div className="grid grid-cols-2 gap-4 pt-4">
                 <div className="space-y-1">
-                  <p className="text-3xl font-bold text-primary">100%</p>
+                  <p className="text-3xl font-bold text-primary"><TranslatedText messageKey="ui_text.text_fae31ecec0fc" /></p>
                   <p className="text-xs text-muted-foreground uppercase tracking-widest">{t('stat_partners')}</p>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-3xl font-bold text-secondary">$0</p>
+                  <p className="text-3xl font-bold text-secondary"><TranslatedText messageKey="ui_text.text_67fcfaddec41" /></p>
                   <p className="text-xs text-muted-foreground uppercase tracking-widest">{t('stat_fees')}</p>
                 </div>
               </div>

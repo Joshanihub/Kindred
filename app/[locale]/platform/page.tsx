@@ -3,12 +3,12 @@
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Shield, Zap, Globe, Users, Heart, ArrowRight, BarChart3, Lock, MessageSquare } from 'lucide-react'
+import { Shield, Zap, Globe, Users, Heart, BarChart3, Lock, MessageSquare } from 'lucide-react'
 import { Link } from '@/lib/navigation'
+import { TranslatedText } from '@/components/translated-text'
 
 export default function PlatformPage() {
   const t = useTranslations('platform')
-  const common = useTranslations('common')
 
   return (
     <div className="min-h-screen bg-background">
@@ -118,22 +118,22 @@ export default function PlatformPage() {
                 <div className="grid grid-cols-2 gap-4 w-full">
                   <div className="bg-background rounded-2xl p-6 shadow-xl space-y-2">
                     <Users className="w-8 h-8 text-primary" />
-                    <p className="text-2xl font-bold">2.4M+</p>
+                    <p className="text-2xl font-bold"><TranslatedText messageKey="ui_text.text_01dd3cde2b15" /></p>
                     <p className="text-xs text-muted-foreground">{t('stat_members')}</p>
                   </div>
                   <div className="bg-background rounded-2xl p-6 shadow-xl space-y-2 translate-y-8">
                     <Globe className="h-8 w-8 text-secondary" />
-                    <p className="text-2xl font-bold">140+</p>
+                    <p className="text-2xl font-bold"><TranslatedText messageKey="ui_text.text_04c29264bbfe" /></p>
                     <p className="text-xs text-muted-foreground">{t('stat_countries')}</p>
                   </div>
                   <div className="bg-background rounded-2xl p-6 shadow-xl space-y-2">
                     <Shield className="h-8 w-8 text-accent" />
-                    <p className="text-2xl font-bold">100%</p>
+                    <p className="text-2xl font-bold"><TranslatedText messageKey="ui_text.text_fae31ecec0fc" /></p>
                     <p className="text-xs text-muted-foreground">{t('stat_campaigns')}</p>
                   </div>
                   <div className="bg-background rounded-2xl p-6 shadow-xl space-y-2 translate-y-8">
                     <Zap className="h-8 w-8 text-primary" />
-                    <p className="text-2xl font-bold">$180M</p>
+                    <p className="text-2xl font-bold"><TranslatedText messageKey="ui_text.text_41be70d5aa84" /></p>
                     <p className="text-xs text-muted-foreground">{t('stat_aid')}</p>
                   </div>
                 </div>

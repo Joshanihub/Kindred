@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Languages, Volume2, VolumeX, Loader2 } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
+import { TranslatedText } from '@/components/translated-text'
 
 interface PostProps {
   id: string
@@ -14,7 +15,7 @@ interface PostProps {
   timestamp: string
 }
 
-export function CommunityPost({ id, author, content, originalLanguage, timestamp }: PostProps) {
+export function CommunityPost({ author, content, originalLanguage, timestamp }: PostProps) {
   const locale = useLocale()
   const t = useTranslations('community')
   const [translatedContent, setTranslatedContent] = useState<string | null>(null)
@@ -95,7 +96,7 @@ export function CommunityPost({ id, author, content, originalLanguage, timestamp
         </p>
         {translatedContent && (
           <p className="text-[10px] text-muted-foreground mt-2 italic">
-            {t('original')}: {originalLanguage}
+            {t('original')}<TranslatedText messageKey="ui_text.text_ceca32e90472" />{originalLanguage}
           </p>
         )}
       </CardContent>

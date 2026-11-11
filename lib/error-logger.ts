@@ -8,7 +8,7 @@ type ErrorContext = {
   endpoint?: string
   method?: string
   statusCode?: number
-  [key: string]: any
+  [key: string]: unknown
 }
 
 /**
@@ -48,7 +48,7 @@ class ErrorLogger {
    * Never expose database details, API keys, or paths to client.
    */
   logServerError(error: unknown, context: ErrorContext = {}) {
-    const sanitized = this.sanitizeError(error, context)
+    const sanitized = this.sanitizeError(error)
 
     // In production, log with redacted details
     if (!this.isDev) {
@@ -81,7 +81,7 @@ class ErrorLogger {
     return 'An error occurred processing your request'
   }
 
-  private sanitizeError(error: unknown, context: ErrorContext) {
+  private sanitizeError(error: unknown) {
     const rawMessage = extractErrorMessage(error)
     // Remove paths and internals from error message
     const message = rawMessage

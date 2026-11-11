@@ -5,9 +5,9 @@ import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
 
 const mentorQuerySchema = z.object({
-  expertise: z.string().optional(),
-  language: z.string().optional(),
-  location: z.string().optional(),
+  expertise: z.string().trim().min(1).max(100).optional(),
+  language: z.string().trim().min(1).max(100).optional(),
+  location: z.string().trim().min(1).max(100).optional(),
   crisis: z.enum(['true', 'false']).optional(),
 });
 
@@ -26,12 +26,13 @@ export async function GET(req: NextRequest) {
 
   try {
     const { searchParams } = new URL(req.url)
-    
-    // Parse query params safely (Zod validation is just for types here, we extract manually)
-    const expertise = searchParams.get('expertise')
-    const language = searchParams.get('language')
-    const location = searchParams.get('location')
-    const inCrisisMode = searchParams.get('crisis') === 'true'
+    const parsedQuery = mentorQuerySchema.safeParse(Object.fromEntries(searchParams.entries()))
+    if (!parsedQuery.success) {
+      return NextResponse.json({ error: 'Invalid query parameters' }, { status: 400 })
+    }
+
+    const { expertise, language, location, crisis } = parsedQuery.data
+    const inCrisisMode = crisis === 'true'
 
     let query = supabase
       .from('mentors')
@@ -44,6 +45,10 @@ export async function GET(req: NextRequest) {
 
     if (language) {
       query = query.contains('languages', [language])
+    }
+
+    if (location) {
+      query = query.ilike('city', `%${location}%`)
     }
 
     if (inCrisisMode) {

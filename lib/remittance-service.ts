@@ -11,6 +11,19 @@ export interface RemittanceRequest {
   recipientCurrency: string
 }
 
+export interface RemittanceStatus {
+  transactionId: string
+  status: string
+  amount: number
+  senderCurrency: string
+  recipientAmount: number
+  recipientCurrency: string
+  fee: number
+  provider: string
+  sentAt: string | null
+  receivedAt: string | null
+}
+
 // Send remittance with minimal fees
 export async function sendRemittance(request: RemittanceRequest): Promise<{ transactionId: string; grossAmount: number; fee: number }> {
   try {
@@ -23,17 +36,17 @@ export async function sendRemittance(request: RemittanceRequest): Promise<{ tran
     const grossAmount = request.amount + fee
 
     // Select provider based on country and currencies
-    const provider = selectRemittanceProvider(request.recipientCountry, request.recipientCurrency)
+    const provider = selectRemittanceProvider(request.recipientCountry)
 
     // Process remittance
     let transactionId = ''
 
     if (provider === 'WISE') {
-      transactionId = await sendViaWise(request, recipientAmount, fee)
+      transactionId = await sendViaWise(request)
     } else if (provider === 'STELLAR') {
-      transactionId = await sendViaStellar(request, recipientAmount, fee)
+      transactionId = await sendViaStellar()
     } else if (provider === 'M_PESA') {
-      transactionId = await sendViaMPesa(request, recipientAmount, fee)
+      transactionId = await sendViaMPesa(request, recipientAmount)
     } else {
       throw new Error(`Unknown provider: ${provider}`)
     }
@@ -91,7 +104,7 @@ async function getExchangeRate(fromCurrency: string, toCurrency: string): Promis
   }
 }
 
-function selectRemittanceProvider(country: string, currency: string): string {
+function selectRemittanceProvider(country: string): string {
   const providers: Record<string, string> = {
     'KE': 'M_PESA',
     'UG': 'M_PESA',
@@ -108,7 +121,7 @@ function selectRemittanceProvider(country: string, currency: string): string {
   return providers[country] || 'WISE'
 }
 
-async function sendViaWise(request: RemittanceRequest, amount: number, fee: number): Promise<string> {
+async function sendViaWise(request: RemittanceRequest): Promise<string> {
   const apiKey = process.env.WISE_API_KEY
   const profileId = process.env.WISE_PROFILE_ID
 
@@ -150,31 +163,17 @@ async function sendViaWise(request: RemittanceRequest, amount: number, fee: numb
   }
 }
 
-async function sendViaStellar(request: RemittanceRequest, amount: number, fee: number): Promise<string> {
+async function sendViaStellar(): Promise<string> {
   const secretKey = process.env.STELLAR_SECRET_KEY
-  const network = process.env.STELLAR_NETWORK || 'TESTNET'
 
   if (!secretKey) {
     throw new Error('STELLAR_SECRET_KEY is missing. Cannot process Stellar transaction.')
   }
 
-  try {
-    // In production, use Stellar SDK to submit transaction to Horizon
-    // This assumes use of a bridge or anchor for USDC/AnchorUSD
-    
-    // Example transaction logic:
-    // const server = new StellarSdk.Server(network === 'PUBLIC' ? 'https://horizon.stellar.org' : 'https://horizon-testnet.stellar.org');
-    // const sourceKeypair = StellarSdk.Keypair.fromSecret(secretKey);
-    // ... submission logic ...
-
-    return `stellar_tx_${Date.now()}`
-  } catch (error) {
-    console.error('[Remittance] Stellar error:', error)
-    throw error
-  }
+  throw new Error('Stellar remittance processing is not implemented.')
 }
 
-async function sendViaMPesa(request: RemittanceRequest, amount: number, fee: number): Promise<string> {
+async function sendViaMPesa(request: RemittanceRequest, amount: number): Promise<string> {
   const consumerKey = process.env.MPESA_CONSUMER_KEY
   const consumerSecret = process.env.MPESA_CONSUMER_SECRET
   const shortCode = process.env.MPESA_SHORTCODE
@@ -216,7 +215,7 @@ async function sendViaMPesa(request: RemittanceRequest, amount: number, fee: num
 }
 
 // Track remittance status
-export async function trackRemittance(transactionId: string): Promise<any> {
+export async function trackRemittance(transactionId: string): Promise<RemittanceStatus | null> {
   try {
     const { data: transaction, error } = await supabase
       .from('remittance_transactions')

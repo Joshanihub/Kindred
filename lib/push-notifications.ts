@@ -10,7 +10,7 @@ interface NotificationPayload {
   tag?: string;
   requireInteraction?: boolean;
   actions?: NotificationAction[];
-  data?: Record<string, any>;
+  data?: Record<string, unknown>;
 }
 
 interface NotificationAction {
@@ -37,7 +37,7 @@ class PushNotificationManager {
     }
   }
 
-  async requestPermission(): Promise<NotificationPermission> {
+  async requestPermission(): Promise<typeof Notification.permission> {
     if (!('Notification' in window)) {
       return 'denied';
     }
@@ -72,7 +72,7 @@ class PushNotificationManager {
           requireInteraction: payload.requireInteraction ?? false,
           actions: payload.actions,
           data: payload.data,
-        } as NotificationOptions;
+        };
 
       await this.serviceWorkerRegistration.showNotification(payload.title, options);
     } else {
@@ -122,7 +122,7 @@ class PushNotificationManager {
   private urlBase64ToUint8Array(base64String: string): Uint8Array {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
     const base64 = (base64String + padding)
-      .replace(/\-/g, '+')
+      .replace(/-/g, '+')
       .replace(/_/g, '/');
 
     const rawData = window.atob(base64);

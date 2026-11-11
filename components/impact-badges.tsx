@@ -4,6 +4,7 @@ import React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { ShieldCheck, Award, Zap, Anchor } from 'lucide-react'
+import { TranslatedText } from '@/components/translated-text'
 
 interface ImpactBadge {
   id: string
@@ -24,9 +25,7 @@ export function ImpactBadges() {
     <Card>
       <CardHeader>
         <CardTitle className="text-lg flex items-center gap-2">
-          <Award className="h-5 w-5 text-secondary" />
-          Verifiable Impact
-        </CardTitle>
+          <Award className="h-5 w-5 text-secondary" /><TranslatedText messageKey="platform.verifiable_title" /></CardTitle>
       </CardHeader>
       <CardContent className="grid grid-cols-1 gap-4">
         {DEMO_BADGES.map((badge) => (
@@ -40,9 +39,7 @@ export function ImpactBadges() {
               <div className="flex items-center justify-between">
                 <p className="text-sm font-bold">{badge.label}</p>
                 {badge.stellar_tx_id && (
-                  <Badge variant="outline" className="text-[10px] font-mono">
-                    Stellar Verified
-                  </Badge>
+                  <Badge variant="outline" className="text-[10px] font-mono"><TranslatedText messageKey="ui_text.text_e3b3f4d5ed40" /></Badge>
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">{badge.description}</p>
