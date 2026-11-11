@@ -8,9 +8,12 @@ passwords, or sessions were migrated without reconciliation evidence.
 
 ## Current status (verified 2026-11-11)
 
-- Production branch `br-holy-unit-bal8qapm` was not modified. Read-only
-  inspection found its `neondb` public schema has no application tables and
-  Neon Auth is not enabled. No historical Supabase data was imported.
+- Production branch `br-holy-unit-bal8qapm` is the verified default branch of
+  project `patient-wildflower-96726851` (`Kindred`). Neon Managed Auth is now
+  enabled on Production only; its Auth URL is
+  `https://ep-divine-meadow-baucitju.neonauth.c-8.eu-central-1.aws.neon.tech/neondb/auth`.
+  The application schema was not migrated or otherwise changed, and no
+  historical Supabase data was imported.
 - Isolated branch `br-little-night-bahla261` has migrations 0001–0005 recorded
   in `schema_migrations` with matching local SHA-256 checksums. All application
   tables have RLS enabled; the migration ledger itself does not. Public
@@ -21,15 +24,29 @@ passwords, or sessions were migrated without reconciliation evidence.
   Migration 0005 is also reversible via `db/rollback/0005_awareness_verified_public_read.sql`.
   Four focused integration tests pass; the Neon branch has no awareness-update
   rows, so live response fixtures were not available.
-- Neon Managed Auth is enabled only on the validation branch. Signup, OTP,
-  password reset, session refresh, and live profile synchronization have not
-  been verified end to end; no test mailbox was authorized.
-- Vercel project `kindred` is accessible. Its Production and Preview
-  environments currently do not list `NEON_AUTH_BASE_URL` or
-  `NEON_AUTH_COOKIE_SECRET`. The production Neon branch has no Auth integration,
-  so do not point deployments at the validation branch or invent production
-  values. The latest listed Kindred deployments are failing; no new deployment
-  has been triggered from the current local changes.
+- Production email/password Auth is enabled with required email verification
+  by OTP, and verification email is sent at sign-up. The configured mail
+  provider is Neon's shared SMTP, which is for development/testing and is
+  rate-limited; configure custom SMTP before production rollout. No test
+  mailbox was authorized, so signup, OTP delivery/verification, sessions, and
+  profile synchronization remain unverified end to end.
+- Vercel project `kindred` (`prj_iE5LsTp5QGDNtv41f0s2c5BUsaKF`) is accessible.
+  Production now has `NEON_AUTH_BASE_URL` set to the exact Production Auth URL
+  above and a newly generated `NEON_AUTH_COOKIE_SECRET`; both are stored as
+  hidden secrets. The current Production deployment has not yet been
+  redeployed with these values.
+- Production Google OAuth is not configured. Vercel refuses to pull its
+  sensitive `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; the CLI wrote
+  `[SENSITIVE]` placeholders, so that attempted configuration was removed
+  immediately. No placeholder or shared development provider is active.
+  Google must be configured from a verified production credential source.
+  Neon reported the exact authorized redirect URI:
+  `https://ep-divine-meadow-baucitju.neonauth.c-8.eu-central-1.aws.neon.tech/neondb/auth/callback/google`.
+- Project-local Neon skills (Neon, Auth, Postgres) and an OAuth MCP entry
+  scoped to project `patient-wildflower-96726851` are installed. `neon.ts`
+  declares Auth only; `neon deploy` applied it to Production with env pulling
+  disabled, leaving `.env` and `.env.local` untouched. The validation branch
+  remains separate and unchanged.
 - Local `.env` and `.env.local` database URLs resolve to the production branch
   and migration-owner role, not the validation branch/app role. Do not use
   those URLs for application tests or writes. Neon MCP read checks against
@@ -38,19 +55,20 @@ passwords, or sessions were migrated without reconciliation evidence.
   `package.json`; only the Awareness Updates route was migrated in this slice.
   Source credentials or a verified historical export are still unavailable.
 - Google OAuth and Stripe webhook delivery have not been verified end to end.
-  Production OAuth/Auth configuration and durable rate-limiter configuration
+  Custom Google OAuth, production SMTP, and durable rate-limiter configuration
   remain blockers.
-- Local checks: production build passed with `NEON_AUTH_BASE_URL` and
-  `NEON_AUTH_COOKIE_SECRET` absent; TypeScript passed; all 54 tests passed;
-  targeted ESLint passed for the Awareness Updates files; migration checksum
-  validation passed for 0001–0005. Runtime tests confirm missing Neon Auth
-  configuration returns a safe 503 instead of failing during module import.
+- Local checks: the production build passed after Neon tooling setup;
+  TypeScript passed; all 54 tests passed; targeted ESLint passed for
+  `neon.ts` and the Awareness Updates files; migration checksum validation
+  passed for 0001–0005. Runtime tests confirm missing Neon Auth configuration
+  returns a safe 503 instead of failing during module import. Existing dotenv
+  files were not overwritten.
   Full ESLint still fails with 781 errors and 11 warnings. `routes:audit`
   reports 0 issue rows, and `i18n:audit` reports 60 high-severity locale gaps.
 - GitHub Actions status could not be retrieved through the GitHub API (404).
-  Local `main` is one commit ahead of `origin/main` at `43bda6c`, with the
-  Awareness Updates slice still uncommitted. Untracked lint-report files are
-  pre-existing artifacts and must not be staged.
+  Local `main` is at `c472afbb6ff1be6172f1c38f518fdb9f2e6823a1`; Neon tooling
+  configuration changes are currently uncommitted. Untracked lint-report
+  files are pre-existing artifacts and must not be staged.
 
 ## Next task
 
@@ -63,10 +81,10 @@ Capture and review schema, functions, triggers, policies, and data counts
 before designing the data mapping. Do not run destructive source operations.
 
 Continue migrating one feature slice at a time while source access is pursued.
-Establish Neon CLI project access to configure and test custom Google OAuth.
-Verify local database URLs as validation-branch least-privilege credentials
-before exercising `/api/me` against a live database. Do not use the migration
-owner as the app role.
+Configure and test custom Google OAuth after obtaining a verified Production
+credential source. Verify local database URLs as validation-branch
+least-privilege credentials before exercising `/api/me` against a live
+database. Do not use the migration owner as the app role.
 
 ## Commands to run first
 
@@ -90,11 +108,15 @@ app must use a separate least-privilege runtime role.
 
 ## Outstanding verification
 
+- Redeploy the verified Vercel Production target so it receives the newly
+  configured Auth secrets, then test the app Auth endpoint and confirm the
+  deployment status.
 - Exercise signup, OTP send/verify, sign-in, session reload, sign-out, and reset
   using an explicitly approved test mailbox.
-- Establish correct Neon CLI project access, configure the custom Google Web
-  Client, and verify OAuth end to end; credentials are present but the provider
-  remains shared.
+- Configure Google OAuth from credentials verified as the Production Google
+  OAuth app, add the redirect URI above in Google Cloud, and verify OAuth end
+  to end. Vercel CLI does not reveal sensitive env values; do not copy a
+  redaction placeholder or assume local values match Production.
 - Confirm local `DATABASE_URL` and `DIRECT_URL` are validation-branch
   least-privilege runtime credentials before calling `/api/me`.
 - Test `/api/me` only after local DB URLs are confirmed as validation-branch
