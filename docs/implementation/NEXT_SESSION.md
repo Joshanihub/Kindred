@@ -33,8 +33,11 @@ passwords, or sessions were migrated without reconciliation evidence.
 - Vercel project `kindred` (`prj_iE5LsTp5QGDNtv41f0s2c5BUsaKF`) is accessible.
   Production now has `NEON_AUTH_BASE_URL` set to the exact Production Auth URL
   above and a newly generated `NEON_AUTH_COOKIE_SECRET`; both are stored as
-  hidden secrets. The current Production deployment has not yet been
-  redeployed with these values.
+  hidden secrets. Deployment `kindred-hip18gcar-joshua-amanis-projects.vercel.app`
+  from commit `e2cd8ef` completed successfully and is Ready; its stable
+  Production alias is `kindred-psi-lyart.vercel.app`. The live JWKS and
+  unauthenticated `/api/auth/get-session` checks returned HTTP 200, with an
+  empty session as expected. Logged-in session behavior is not yet verified.
 - Production Google OAuth is not configured. Vercel refuses to pull its
   sensitive `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; the CLI wrote
   `[SENSITIVE]` placeholders, so that attempted configuration was removed
@@ -66,8 +69,11 @@ passwords, or sessions were migrated without reconciliation evidence.
   Full ESLint still fails with 781 errors and 11 warnings. `routes:audit`
   reports 0 issue rows, and `i18n:audit` reports 60 high-severity locale gaps.
 - GitHub Actions status could not be retrieved through the GitHub API (404).
-  Local `main` is at `c472afbb6ff1be6172f1c38f518fdb9f2e6823a1`; Neon tooling
-  configuration changes are currently uncommitted. Untracked lint-report
+  The local workflow `.github/workflows/ci.yml` exists and Git fetch/push to
+  `Joshanihub/Kindred` succeeds, but the GitHub Actions API returns 404 for
+  both workflow and run listings; the exact access/configuration cause is not
+  confirmed. Do not claim a remote CI result. Local `main` and `origin/main`
+  are at `e2cd8eff17c48d928554912a4d4d18b46b641020`. Untracked lint-report
   files are pre-existing artifacts and must not be staged.
 
 ## Next task
@@ -108,9 +114,6 @@ app must use a separate least-privilege runtime role.
 
 ## Outstanding verification
 
-- Redeploy the verified Vercel Production target so it receives the newly
-  configured Auth secrets, then test the app Auth endpoint and confirm the
-  deployment status.
 - Exercise signup, OTP send/verify, sign-in, session reload, sign-out, and reset
   using an explicitly approved test mailbox.
 - Configure Google OAuth from credentials verified as the Production Google
