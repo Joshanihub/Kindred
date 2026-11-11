@@ -1,5 +1,5 @@
-import { getAuthenticatedServerClient } from '@/lib/supabase'
-import { NextRequest } from 'next/server'
+import { z } from 'zod'
+import { withUserContext } from '@/lib/neon'
 
 export interface FeatureFlag {
   id: string
@@ -8,59 +8,55 @@ export interface FeatureFlag {
   rollout_percentage: number
 }
 
-// In-memory cache to avoid hitting Supabase for every flag check
-let flagsCache: Record<string, FeatureFlag> = {}
-let lastCacheUpdate = 0
-const CACHE_TTL_MS = 60000 // 1 minute
+const featureFlagSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1),
+  is_enabled: z.boolean(),
+  rollout_percentage: z.number().int().min(0).max(100),
+})
 
-export async function getFeatureFlags(request: NextRequest): Promise<Record<string, FeatureFlag>> {
-  if (Date.now() - lastCacheUpdate < CACHE_TTL_MS && Object.keys(flagsCache).length > 0) {
+const CACHE_TTL_MS = 60_000
+let flagsCache: Record<string, FeatureFlag> | null = null
+let lastCacheUpdate = 0
+
+export async function getFeatureFlags(): Promise<Record<string, FeatureFlag>> {
+  if (flagsCache !== null && Date.now() - lastCacheUpdate < CACHE_TTL_MS) {
     return flagsCache
   }
 
-  const { client: supabase } = await getAuthenticatedServerClient(request)
-  const { data: flags, error } = await supabase.from('feature_flags').select('*')
-  
-  if (error || !flags) {
-    console.error('Failed to load feature flags:', error)
-    return flagsCache // Return old cache if database is down
+  const { rows } = await withUserContext(null, (client) => client.query<FeatureFlag>(
+    `SELECT id, name, is_enabled, rollout_percentage
+     FROM public.feature_flags
+     ORDER BY name`,
+  ))
+  const validatedFlags = z.array(featureFlagSchema).parse(rows)
+  const nextCache: Record<string, FeatureFlag> = {}
+
+  for (const flag of validatedFlags) {
+    nextCache[flag.name] = flag
   }
 
-  const newCache: Record<string, FeatureFlag> = {}
-  flags.forEach(flag => {
-    newCache[flag.name] = flag
-  })
-
-  flagsCache = newCache
+  flagsCache = nextCache
   lastCacheUpdate = Date.now()
-  return flagsCache
+  return nextCache
 }
 
-export async function isFeatureEnabled(request: NextRequest, flagName: string, userId?: string): Promise<boolean> {
-  const flags = await getFeatureFlags(request)
+export async function isFeatureEnabled(flagName: string, userId?: string): Promise<boolean> {
+  const flags = await getFeatureFlags()
   const flag = flags[flagName]
 
-  // If flag doesn't exist, default to disabled
   if (!flag) return false
-
-  // If globally enabled, or rollout is 100%, return true
   if (flag.is_enabled || flag.rollout_percentage === 100) return true
-
-  // If rollout is 0%, return false
   if (flag.rollout_percentage === 0) return false
 
-  // If there's a partial rollout, determine deterministically based on user ID
   if (userId) {
-    // Simple hash of userId to determine if they fall within rollout percentage
     let hash = 0
-    for (let i = 0; i < userId.length; i++) {
-      hash = ((hash << 5) - hash) + userId.charCodeAt(i)
-      hash |= 0 // Convert to 32bit int
+    for (let index = 0; index < userId.length; index += 1) {
+      hash = ((hash << 5) - hash) + userId.charCodeAt(index)
+      hash |= 0
     }
-    const userPercentage = Math.abs(hash) % 100
-    return userPercentage < flag.rollout_percentage
+    return Math.abs(hash) % 100 < flag.rollout_percentage
   }
 
-  // If partial rollout but no user ID (anonymous), roll the dice randomly (not ideal for sticky sessions, but acceptable for stateless)
   return Math.random() * 100 < flag.rollout_percentage
 }

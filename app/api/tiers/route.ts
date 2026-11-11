@@ -197,57 +197,57 @@ export async function POST(request: NextRequest) {
     switch (action) {
       // TIER 3
       case 'find-matches':
-        if (!(await isFeatureEnabled(request, 'tier_3_ai_matching', payload.userId))) {
+        if (!(await isFeatureEnabled('tier_3_ai_matching', payload.userId))) {
           return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
         }
         return await handleMatching(payload, supabase)
 
       // TIER 5
       case 'send-sms':
-        if (!(await isFeatureEnabled(request, 'tier_5_sms_ussd', payload.userId))) {
+        if (!(await isFeatureEnabled('tier_5_sms_ussd', payload.userId))) {
           return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
         }
         return await handleSendSMS(payload)
       case 'create-ussd-session':
-        if (!(await isFeatureEnabled(request, 'tier_5_sms_ussd', payload.userId))) {
+        if (!(await isFeatureEnabled('tier_5_sms_ussd', payload.userId))) {
           return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
         }
         return await handleUSSDSession(payload)
       
       // TIER 4
       case 'blockchain-donation':
-        if (!(await isFeatureEnabled(request, 'tier_4_blockchain', payload.userId))) {
+        if (!(await isFeatureEnabled('tier_4_blockchain', payload.userId))) {
           return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
         }
         return await handleBlockchainDonation(payload)
 
       // TIER 6
       case 'ngo-credentials':
-        if (!(await isFeatureEnabled(request, 'tier_6_ngo_ingestion', payload.userId))) {
+        if (!(await isFeatureEnabled('tier_6_ngo_ingestion', payload.userId))) {
           return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
         }
         return await handleNGOCredentials(payload)
       case 'ingest-ngo-data':
-        if (!(await isFeatureEnabled(request, 'tier_6_ngo_ingestion', payload.userId))) {
+        if (!(await isFeatureEnabled('tier_6_ngo_ingestion', payload.userId))) {
           return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
         }
         return await handleNGODataIngestion(payload)
 
       // TIER 7
       case 'enroll-biometric':
-        if (!(await isFeatureEnabled(request, 'tier_7_biometrics', payload.userId))) {
+        if (!(await isFeatureEnabled('tier_7_biometrics', payload.userId))) {
           return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
         }
         return await handleBiometricEnroll(payload)
       case 'verify-biometric':
-        if (!(await isFeatureEnabled(request, 'tier_7_biometrics', payload.userId))) {
+        if (!(await isFeatureEnabled('tier_7_biometrics', payload.userId))) {
           return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
         }
         return await handleBiometricVerify(payload)
 
       // TIER 8
       case 'emergency-mode':
-        if (!(await isFeatureEnabled(request, 'tier_8_emergency_mode', payload.userId))) {
+        if (!(await isFeatureEnabled('tier_8_emergency_mode', payload.userId))) {
           return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
         }
         return await handleEmergencyMode(payload)
