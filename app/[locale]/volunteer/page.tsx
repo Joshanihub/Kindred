@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -8,50 +8,48 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Calendar, MapPin, Users, Search, Filter, Loader2, Globe } from 'lucide-react'
 import { Link } from '@/lib/navigation'
-import { createClient } from '@/lib/supabase/client'
 
 interface VolunteerEvent {
   id: string
   title: string
-  description: string
-  location: string
+  description: string | null
+  location: string | null
   event_date: string
   needed_volunteers: number
   confirmed_volunteers: number
-  category: string
+  category: string | null
   skills_required: string[]
   created_at: string
 }
-
-
-const supabase = createClient()
 
 export default function VolunteerPage() {
   const t = useTranslations('volunteer')
   const common = useTranslations('common')
   const [events, setEvents] = useState<VolunteerEvent[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [search, setSearch] = useState('')
 
-  useEffect(() => {
-    async function fetchEvents() {
-      try {
-        setLoading(true)
-        const { data, error } = await supabase
-          .from('volunteer_events')
-          .select('*')
-          .order('event_date', { ascending: true })
-
-        if (error) throw error
-        setEvents(data || [])
-      } catch (err) {
-        console.error('Failed to fetch volunteer events:', err)
-      } finally {
-        setLoading(false)
-      }
+  const fetchEvents = useCallback(async () => {
+    setLoading(true)
+    setLoadError(false)
+    try {
+      const response = await fetch('/api/volunteer', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      })
+      if (!response.ok) throw new Error('Volunteer events request failed.')
+      setEvents(await response.json() as VolunteerEvent[])
+    } catch {
+      setLoadError(true)
+    } finally {
+      setLoading(false)
     }
-    fetchEvents()
   }, [])
+
+  useEffect(() => {
+    void Promise.resolve().then(fetchEvents)
+  }, [fetchEvents])
 
   const filteredEvents = events.filter(e => 
     e.title?.toLowerCase().includes(search.toLowerCase()) || 
@@ -98,6 +96,13 @@ export default function VolunteerPage() {
             <Loader2 className="w-10 h-10 animate-spin text-primary" />
             <p className="text-muted-foreground">{common('loading')}</p>
           </div>
+        ) : loadError ? (
+          <div className="text-center py-32 border-2 border-dashed rounded-2xl" role="alert">
+            <h3 className="text-xl font-bold">{common('error')}</h3>
+            <Button className="mt-4" variant="outline" onClick={() => void fetchEvents()}>
+              {common('try_again')}
+            </Button>
+          </div>
         ) : filteredEvents.length === 0 ? (
           <div className="text-center py-32 border-2 border-dashed rounded-2xl">
             <Users className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
@@ -109,7 +114,7 @@ export default function VolunteerPage() {
               <Card key={event.id} className="hover:shadow-lg transition-all flex flex-col group">
                 <CardHeader>
                   <div className="flex items-center justify-between mb-2">
-                    <Badge variant="outline">{event.category}</Badge>
+                    {event.category && <Badge variant="outline">{event.category}</Badge>}
                     <Badge variant="secondary" className="bg-primary/5 text-primary border-primary/20">
                       {event.needed_volunteers - event.confirmed_volunteers} {t('slots_left')}
                     </Badge>

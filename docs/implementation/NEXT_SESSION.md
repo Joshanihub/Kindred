@@ -1,12 +1,56 @@
 # Next session handoff
 
+## Latest update — 2026-11-11
+
+This update supersedes older summary counts and branch/worktree status below.
+See the current [Supabase-to-Neon audit](../migration/SUPABASE_NEON_AUDIT.md)
+for the classified remaining integrations and validation evidence.
+
+- Current local branch: `main`, HEAD `056d3f6`; commits `fd58244` and
+  `056d3f6` are present. `origin/main` remains at `e7803ec`; no push or
+  deployment was performed.
+- The pre-existing unstaged changes in `lib/ai-matching-engine.ts` and
+  `tests/unit/ai-matching.test.ts`, along with generated lint reports, were
+  preserved and excluded.
+- Added the volunteer Neon slice in this worktree: Neon API/repository,
+  localized volunteer listing and dashboard count, tests, migration 0007, and
+  rollback. Migration 0007 is applied only to validation branch
+  `br-little-night-bahla261`; its checksum is recorded in the audit.
+- Neon issued a direct `accord_local_dev` connection for the validation
+  branch. Real database tests verified public event access, owner-only
+  registration visibility/update behavior, and capacity enforcement. The
+  migration rollback/reapply test ran in a transaction and was rolled back.
+- Validation: 82 tests passed, TypeScript passed, full ESLint 0 errors / 10
+  warnings, production build passed, route audit 0 issues, and migration
+  checksum validation passed for 0001–0007.
+- Supabase is still active: source scans find 25 API route callers, localized
+  session/data callers, 3 pages with realtime subscriptions, and a
+  Supabase-backed Inngest supply-matching function. Direct Supabase packages
+  and env validation remain. See the audit for category details.
+- No production schema or application data was modified for this volunteer
+  slice; the previously configured Neon Auth/Vercel settings are documented
+  in the historical verification below. Historical Supabase data is not
+  migrated. Google OAuth, email signup/session E2E, Stripe delivery,
+  production schema reconciliation, and remote CI remain unverified.
+
+Next: inspect and migrate a bounded route/service slice whose required tables
+are present and verified on the validation branch. For every new table, add a
+checksummed migration and test RLS using the validation runtime role. Continue
+to preserve existing user changes; do not stage generated reports, push, or
+deploy. Obtain authorized source/export access before planning historical
+data transfer, and obtain explicit authorization before production schema
+changes.
+
 Continue the Supabase-to-Neon migration from
 [STATE.md](STATE.md) and [../migration/ARCHITECTURE.md](../migration/ARCHITECTURE.md).
 Neon is the target platform. The latest mandate requires historical data
 migration and a Neon-only application. Do not claim source data, accounts,
 passwords, or sessions were migrated without reconciliation evidence.
 
-## Current status (verified 2026-11-11)
+## Prior verified state — 2026-11-11
+
+The following captures earlier Neon Auth/Vercel setup and remains historical
+context; the latest migration and worktree state is summarized above.
 
 - Production branch `br-holy-unit-bal8qapm` is the verified default branch of
   project `patient-wildflower-96726851` (`Kindred`). Neon Managed Auth is now

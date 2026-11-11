@@ -11,6 +11,7 @@ import { User } from '@/lib/types'
 import { createClient } from '@/lib/supabase/client'
 import { useTranslations } from 'next-intl'
 import { TranslatedText } from '@/components/translated-text'
+import { z } from 'zod'
 
 
 const supabase = createClient()
@@ -64,10 +65,16 @@ export default function DashboardPage() {
 
         const totalDonated = donations?.reduce((sum, d) => sum + d.amount, 0) || 0
 
-        const { count: volunteerCount } = await supabase
-          .from('volunteer_registrations')
-          .select('*', { count: 'exact', head: true })
-          .eq('user_id', currentUser.id)
+        const volunteerResponse = await fetch(
+          `/api/volunteer?userId=${encodeURIComponent(currentUser.id)}`,
+          { cache: 'no-store', credentials: 'same-origin' },
+        )
+        if (!volunteerResponse.ok) {
+          throw new Error('Failed to load volunteer registrations.')
+        }
+        const volunteerRegistrations = z.array(
+          z.object({ id: z.string().uuid() }),
+        ).parse(await volunteerResponse.json())
 
         const { count: communityCount } = await supabase
           .from('community_memberships')
@@ -76,7 +83,7 @@ export default function DashboardPage() {
 
         setStats({
           totalDonated: totalDonated / 100, // Cents to dollars
-          volunteerCount: volunteerCount || 0,
+          volunteerCount: volunteerRegistrations.length,
           communityCount: communityCount || 0,
         })
 
