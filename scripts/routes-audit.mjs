@@ -31,7 +31,7 @@ for (const file of routeFiles) {
     || rel === 'app/api/inngest/route.ts';
   const signedWebhook = rel.includes('/webhooks/')
     && /constructEvent\(|signature/i.test(text);
-  const hasAuth = /requireUser\(|requireRole\(|getAuthenticatedServerClient\(|getCurrentApplicationUser\(|auth\.getSession\(|auth\.getUser\(/.test(text);
+  const hasAuth = /requireUser\(|requireRole\(|getAuthenticatedServerClient\(|getCurrentApplicationUser\(|getAuth\(\)\.getSession\(|auth\.getSession\(|auth\.getUser\(/.test(text);
 
   const auth = providerManaged ? 'provider' : signedWebhook ? 'signature' : hasAuth ? 'yes' : 'no';
   const zod = providerManaged || signedWebhook

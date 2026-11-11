@@ -6,81 +6,51 @@ Neon is the target platform. The latest mandate requires historical data
 migration and a Neon-only application. Do not claim source data, accounts,
 passwords, or sessions were migrated without reconciliation evidence.
 
-## Current status
+## Current status (verified 2026-11-11)
 
-- Production branch `br-holy-unit-bal8qapm` and its database/Auth settings were
-  not modified.
-- Validation branch `br-little-night-bahla261` has Neon migrations 0001–0004
-  applied. The 13-table core schema and migration 0003 ownership/idempotency
-  behavior were verified previously; migration 0004's checksum and
-  `accord_local_dev` execute privilege were verified in this turn. No active
-  campaign rows were present for a live campaign-read fixture check.
-- Neon Managed Auth is enabled on validation only, with email/password and OTP
-  verification configured. The local ignored `.env.local` contains validation
-  Auth URL and a locally generated cookie secret. Do not print secret values.
-- Auth client helpers, localized sign-up/reset/verification pages, `/api/auth`,
-  `/api/me`, and Neon middleware are implemented. An unauthenticated
-  `GET /api/auth/get-session` against the production build returned `200`
-  JSON; this does not verify signup, email delivery, OTP, password reset, or
-  database profile access.
-- The Google sign-in action is present on both sign-in and sign-up pages. The
-  localized OAuth callback checks the Neon session, invokes `GET /api/me` to
-  create/synchronize the application profile, then redirects to the dashboard.
-  The new `/api/me` route tests pass, but use mocked Neon/Auth boundaries.
-- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are confirmed nonempty and
-  identical in `.env` and `.env.local`; values were not read or printed.
-  Validation still uses Neon's shared Google provider. A custom-provider
-  update explicitly scoped to the ACCORD project and validation branch failed
-  with `project not found`; no Neon Auth change occurred. The current Neon CLI
-  account's access to ACCORD is unresolved. The provider callback URI is
-  `https://ep-twilight-cell-bao279w2.neonauth.c-8.eu-central-1.aws.neon.tech/neondb/auth/callback/google`.
-  The local ACCORD callback is `http://localhost:3000/en/auth/callback`.
-  `allow_localhost=true`; no trusted-domain change was made.
-- Production database URLs remain in local environment files. Do not call
-  `/api/me` or run data-changing application flows until `DATABASE_URL` and
-  `DIRECT_URL` are verified to target validation with least-privilege
-  credentials.
-- Supabase is still an active dependency throughout the app, services, and
-  routes. Do not remove its packages/config until all callers and protections
-  have Neon replacements.
-- `npm run lint` currently fails with 837 errors and 11 warnings. Targeted
-  Auth/profile and Stripe webhook files pass lint; no rules were disabled.
-  `npm run i18n:audit` reports 60
-  high-severity locale gaps (209-286 missing keys in non-English files).
-- Historical user/data migration is required by the latest mandate but remains
-  unstarted. There are no Supabase connection/service credentials in `.env` or
-  `.env.local`, and the Supabase CLI is unavailable. Obtain authorized source
-  access or a verified export; do not assume the source is empty.
-- The new `tests/integration/neon-profile.test.ts` has four route tests
-  passing. They do not prove live Neon RLS behavior.
-- `app/api/webhooks/stripe/route.ts` now applies the shared durable rate limiter
-  after signature verification. Its two focused tests pass. Local Upstash
-  Redis rate-limit URL/token assignments are empty; production webhook
-  delivery will receive 503 after signature verification if the durable
-  limiter is not configured.
-- The 13-table schema is only a foundation; feature schemas, route parity,
-  ownership checks, Stripe/Twilio flows, realtime replacements, and data
-  reconciliation remain incomplete.
-- Donation API and campaign API/list/detail pages now use Neon repositories
-  locally. Donations use requester ownership and idempotency checks.
-  Campaign creation is moderator/admin-only, updates require campaign
-  ownership, deletes archive, and public donor counts use a restricted
-  aggregate function. Focused integration tests are mocked and do not prove
-  live campaign/Auth behavior.
-- The Vercel build failure from eager Supabase initialization on
-  `/api/donations` was addressed by separating Stripe helpers from the
-  legacy SMS/external API module. The legacy admin client now validates
-  credentials on first use rather than at module import. `npm run build`
-  succeeds with `SUPABASE_SERVICE_ROLE_KEY` empty during route collection;
-  actual admin operations still require valid credentials, and other active
-  Supabase callers remain.
-- Latest checks: `npx vitest run` passed (11 files, 46 tests);
-  `npx tsc --noEmit` passed; targeted ESLint for changed campaign/donation
-  files passed; `npm run db:migrate -- --check` validated migrations 0001–0004;
-  `npm run routes:audit` found 35 route files and 0 issue rows; `npm run build`
-  passed without the prior Supabase service-role initialization failure.
-  Removed the deprecated `fetchConnectionCache` assignment, so the final build
-  no longer reports that warning. `git diff --check` passed.
+- Production branch `br-holy-unit-bal8qapm` was not modified. Read-only
+  inspection found its `neondb` public schema has no application tables and
+  Neon Auth is not enabled. No historical Supabase data was imported.
+- Isolated branch `br-little-night-bahla261` has migrations 0001–0005 recorded
+  in `schema_migrations` with matching local SHA-256 checksums. All application
+  tables have RLS enabled; the migration ledger itself does not. Public
+  `awareness_updates` reads now require `verified = true`, and moderator writes
+  remain protected.
+- `app/api/awareness-updates` now uses Neon repositories and Neon Auth profile
+  authorization, validates query/body inputs, and rate-limits GET/POST.
+  Migration 0005 is also reversible via `db/rollback/0005_awareness_verified_public_read.sql`.
+  Four focused integration tests pass; the Neon branch has no awareness-update
+  rows, so live response fixtures were not available.
+- Neon Managed Auth is enabled only on the validation branch. Signup, OTP,
+  password reset, session refresh, and live profile synchronization have not
+  been verified end to end; no test mailbox was authorized.
+- Vercel project `kindred` is accessible. Its Production and Preview
+  environments currently do not list `NEON_AUTH_BASE_URL` or
+  `NEON_AUTH_COOKIE_SECRET`. The production Neon branch has no Auth integration,
+  so do not point deployments at the validation branch or invent production
+  values. The latest listed Kindred deployments are failing; no new deployment
+  has been triggered from the current local changes.
+- Local `.env` and `.env.local` database URLs resolve to the production branch
+  and migration-owner role, not the validation branch/app role. Do not use
+  those URLs for application tests or writes. Neon MCP read checks against
+  validation used the `accord_local_dev` role where applicable.
+- Supabase remains an active dependency in app routes/pages/services and
+  `package.json`; only the Awareness Updates route was migrated in this slice.
+  Source credentials or a verified historical export are still unavailable.
+- Google OAuth and Stripe webhook delivery have not been verified end to end.
+  Production OAuth/Auth configuration and durable rate-limiter configuration
+  remain blockers.
+- Local checks: production build passed with `NEON_AUTH_BASE_URL` and
+  `NEON_AUTH_COOKIE_SECRET` absent; TypeScript passed; all 54 tests passed;
+  targeted ESLint passed for the Awareness Updates files; migration checksum
+  validation passed for 0001–0005. Runtime tests confirm missing Neon Auth
+  configuration returns a safe 503 instead of failing during module import.
+  Full ESLint still fails with 781 errors and 11 warnings. `routes:audit`
+  reports 0 issue rows, and `i18n:audit` reports 60 high-severity locale gaps.
+- GitHub Actions status could not be retrieved through the GitHub API (404).
+  Local `main` is one commit ahead of `origin/main` at `43bda6c`, with the
+  Awareness Updates slice still uncommitted. Untracked lint-report files are
+  pre-existing artifacts and must not be staged.
 
 ## Next task
 
