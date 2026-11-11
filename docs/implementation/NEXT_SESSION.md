@@ -33,11 +33,11 @@ passwords, or sessions were migrated without reconciliation evidence.
 - Vercel project `kindred` (`prj_iE5LsTp5QGDNtv41f0s2c5BUsaKF`) is accessible.
   Production now has `NEON_AUTH_BASE_URL` set to the exact Production Auth URL
   above and a newly generated `NEON_AUTH_COOKIE_SECRET`; both are stored as
-  hidden secrets. Deployment `kindred-hip18gcar-joshua-amanis-projects.vercel.app`
-  from commit `e2cd8ef` completed successfully and is Ready; its stable
-  Production alias is `kindred-psi-lyart.vercel.app`. The live JWKS and
-  unauthenticated `/api/auth/get-session` checks returned HTTP 200, with an
-  empty session as expected. Logged-in session behavior is not yet verified.
+  hidden secrets. Deployment `dpl_GJPH7fFuu1rh4TeoZYt1fmd2vjvR` from commit
+  `6d34f3d` completed successfully and is Ready; its stable Production alias
+  is `kindred-psi-lyart.vercel.app`. The live JWKS and unauthenticated
+  `/api/auth/get-session` checks returned HTTP 200, with an empty session as
+  expected. Logged-in session behavior is not yet verified.
 - Production Google OAuth is not configured. Vercel refuses to pull its
   sensitive `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; the CLI wrote
   `[SENSITIVE]` placeholders, so that attempted configuration was removed
@@ -73,8 +73,8 @@ passwords, or sessions were migrated without reconciliation evidence.
   `Joshanihub/Kindred` succeeds, but the GitHub Actions API returns 404 for
   both workflow and run listings; the exact access/configuration cause is not
   confirmed. Do not claim a remote CI result. Local `main` and `origin/main`
-  are at `e2cd8eff17c48d928554912a4d4d18b46b641020`. Untracked lint-report
-  files are pre-existing artifacts and must not be staged.
+  were aligned after the verified push. Untracked lint-report files are
+  pre-existing artifacts and must not be staged.
 
 ## Next task
 
