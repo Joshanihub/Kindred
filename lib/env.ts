@@ -1,105 +1,63 @@
-/**
- * Strict environment variable validation.
- * Ensures all critical variables are set and valid in production.
- */
+import { z } from 'zod'
 
-type EnvironmentConfig = {
-  supabaseUrl: string
-  supabasePublishableKey: string
-  supabaseServiceRoleKey: string
-  stripeSecretKey: string
-  stripePublishableKey: string
+const environmentSchema = z.object({
+  DATABASE_URL: z.string().min(1),
+  DIRECT_URL: z.string().min(1).optional(),
+  NEON_AUTH_BASE_URL: z.string().url(),
+  NEON_AUTH_COOKIE_SECRET: z.string().min(32),
+  STRIPE_SECRET_KEY: z.string().min(1).optional(),
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().min(1).optional(),
+  NEXT_PUBLIC_APP_URL: z.string().url(),
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+})
+
+export type EnvironmentConfig = {
+  databaseUrl: string
+  directUrl?: string
+  neonAuthBaseUrl: string
+  neonAuthCookieSecret: string
+  stripeSecretKey?: string
+  stripePublishableKey?: string
   nodeEnv: 'development' | 'production' | 'test'
   appUrl: string
 }
 
 function validateEnv(): EnvironmentConfig {
-  const nodeEnv = process.env.NODE_ENV ?? 'development'
-  if (nodeEnv !== 'development' && nodeEnv !== 'production' && nodeEnv !== 'test') {
-    throw new Error('NODE_ENV must be development, production, or test')
-  }
-  const isDev = nodeEnv === 'development'
-
-  // Supabase is always required
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  if (!supabaseUrl || !supabaseUrl.startsWith('https://')) {
-    throw new Error(
-      'NEXT_PUBLIC_SUPABASE_URL must be set to a valid HTTPS URL. Got: ' +
-      (supabaseUrl ? supabaseUrl.slice(0, 20) + '...' : 'undefined')
-    )
+  const parsed = environmentSchema.safeParse(process.env)
+  if (!parsed.success) {
+    const missingKeys = parsed.error.issues
+      .map((issue) => issue.path.join('.'))
+      .filter(Boolean)
+    throw new Error(`Invalid environment configuration: ${[...new Set(missingKeys)].join(', ')}`)
   }
 
-  const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-  if (!supabasePublishableKey) {
-    throw new Error('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is not configured')
+  const env = parsed.data
+  if (env.NODE_ENV === 'production' && (!env.STRIPE_SECRET_KEY || !env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)) {
+    throw new Error('Stripe keys are required in production.')
   }
 
-  // Service role key only used server-side
-  const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!supabaseServiceRoleKey) {
-    throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured (server-side only)')
-  }
-
-  // Stripe is required in production
-  const stripeSecretKey = process.env.STRIPE_SECRET_KEY
-  if (!stripeSecretKey && !isDev) {
-    throw new Error('STRIPE_SECRET_KEY is required in production')
-  }
-
-  const stripePublishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
-  if (!stripePublishableKey && !isDev) {
-    throw new Error('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is required in production')
-  }
-
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL
-  if (!appUrl) {
-    throw new Error('NEXT_PUBLIC_APP_URL is not configured')
+  const databaseUrl = new URL(env.DATABASE_URL)
+  if (databaseUrl.protocol !== 'postgres:' && databaseUrl.protocol !== 'postgresql:') {
+    throw new Error('DATABASE_URL must use the PostgreSQL protocol.')
   }
 
   return {
-    supabaseUrl,
-    supabasePublishableKey,
-    supabaseServiceRoleKey,
-    stripeSecretKey: stripeSecretKey || 'sk_test_placeholder',
-    stripePublishableKey: stripePublishableKey || 'pk_test_placeholder',
-    nodeEnv,
-    appUrl,
-  }
-}
-
-// Validate once at module load time
-let config: EnvironmentConfig | null = null
-let configError: Error | null = null
-
-try {
-  config = validateEnv()
-} catch (error) {
-  configError = error as Error
-  // In production, this will crash the app immediately
-  if (process.env.NODE_ENV === 'production') {
-    console.error('❌ Environment validation failed:', configError.message)
-    throw configError
+    databaseUrl: env.DATABASE_URL,
+    directUrl: env.DIRECT_URL,
+    neonAuthBaseUrl: env.NEON_AUTH_BASE_URL,
+    neonAuthCookieSecret: env.NEON_AUTH_COOKIE_SECRET,
+    stripeSecretKey: env.STRIPE_SECRET_KEY,
+    stripePublishableKey: env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
+    nodeEnv: env.NODE_ENV,
+    appUrl: env.NEXT_PUBLIC_APP_URL,
   }
 }
 
 export function getEnv(): EnvironmentConfig {
-  if (configError && process.env.NODE_ENV === 'production') {
-    throw configError
-  }
-
-  if (!config) {
-    // Development fallback - but still validate
-    try {
-      config = validateEnv()
-    } catch (error) {
-      throw new Error('Environment not properly configured', { cause: error })
-    }
-  }
-
-  return config
+  return validateEnv()
 }
 
-export function assertServerEnv() {
+export function assertServerEnv(): EnvironmentConfig {
   if (typeof window !== 'undefined') {
     throw new Error('Server-only environment variables accessed on client')
   }

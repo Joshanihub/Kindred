@@ -3,8 +3,8 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypt
 const algorithm = 'aes-256-gcm'
 
 function getKey() {
-  const source = process.env.MEDICAL_RECORDS_ENCRYPTION_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!source) {
+  const source = process.env.MEDICAL_RECORDS_ENCRYPTION_KEY
+  if (!source || source.length < 32) {
     throw new Error('MEDICAL_RECORDS_ENCRYPTION_KEY is not configured')
   }
 

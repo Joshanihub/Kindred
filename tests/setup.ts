@@ -1,9 +1,11 @@
 import { beforeAll, afterAll, vi } from 'vitest'
 
 // Mock standard environment variables (dummy values; do not include real secrets)
-process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://mock.invalid'
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'mock-anon-key'
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key'
+process.env.DATABASE_URL = 'postgresql://test:test@database.example.test/app'
+process.env.NEON_AUTH_BASE_URL = 'https://auth.example.test/neondb/auth'
+process.env.NEON_AUTH_COOKIE_SECRET = 'test-auth-cookie-secret'.repeat(2)
+process.env.MEDICAL_RECORDS_ENCRYPTION_KEY = 'test-medical-encryption-key'.repeat(2)
+process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
 process.env.STRIPE_SECRET_KEY = 'mock-stripe-secret-key'
 process.env.TWILIO_ACCOUNT_SID = 'mock-account-sid'
 process.env.TWILIO_AUTH_TOKEN = 'mock-twilio-auth-token'
