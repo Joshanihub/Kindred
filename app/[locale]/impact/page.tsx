@@ -4,8 +4,6 @@ import { useEffect, useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { TrendingUp, Users, Heart, MapPin, Loader2 } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
-import { getCurrentUser } from '@/lib/auth'
 import Link from 'next/link'
 import { TranslatedText } from '@/components/translated-text'
 
@@ -20,9 +18,6 @@ interface Story {
   story_text: string
   impact_type: string
 }
-
-
-const supabase = createClient()
 
 export default function ImpactPage() {
   const [metrics, setMetrics] = useState<ImpactMetric[]>([])
@@ -39,62 +34,17 @@ export default function ImpactPage() {
   })
 
   async function fetchImpactData() {
-      // Fetch platform-wide metrics
-      const [metricsRes, storiesRes] = await Promise.all([
-        fetch('/api/impact?endpoint=campaign_metrics&campaign_id=all'),
-        fetch('/api/impact?endpoint=stories')
-      ])
-      const metricsData = await metricsRes.json()
-      const storiesData = await storiesRes.json()
-
-      // Fetch global totals
-      const { data: globalDonations } = await supabase
-        .from('donations')
-        .select('amount')
-        .eq('status', 'succeeded')
-      
-      const { data: regions } = await supabase
-        .from('crisis_alerts')
-        .select('location_name')
-
-      const totalGlobal = globalDonations?.reduce((sum, d) => sum + d.amount, 0) || 0
-      const uniqueRegions = new Set(regions?.map(r => r.location_name)).size
-
-      const globalStats = {
-        totalDonations: totalGlobal / 100,
-        regionsServed: uniqueRegions || 0,
-      }
-
-      // Fetch user specific impact if logged in
-      let userStats: { totalDonated: number; livesTouched: number; campaignsSupported: number } | undefined
-      try {
-        const user = await getCurrentUser()
-        if (user) {
-          const { data: myDonations } = await supabase
-            .from('donations')
-            .select('amount, campaign_id')
-            .eq('user_id', user.id)
-            .eq('status', 'succeeded')
-
-          const myTotal = myDonations?.reduce((sum, d) => sum + d.amount, 0) || 0
-          const myCampaigns = new Set(myDonations?.map(d => d.campaign_id)).size
-
-          userStats = {
-            totalDonated: myTotal / 100,
-            livesTouched: Math.floor(myTotal / 2500), // Estimate 1 life per $25 (cents) -> wait, totalDonated is in dollars here
-            campaignsSupported: myCampaigns,
-          }
-        }
-      } catch (error) {
-        console.error('Failed to fetch user-specific impact data:', error)
-      }
-
-      return {
-        metrics: metricsData.metrics || [],
-        stories: storiesData.stories || [],
-        globalStats,
-        userStats,
-      }
+    const response = await fetch('/api/impact?endpoint=dashboard', {
+      cache: 'no-store',
+      credentials: 'same-origin',
+    })
+    if (!response.ok) throw new Error('Failed to load impact data.')
+    return response.json() as Promise<{
+      metrics: ImpactMetric[]
+      stories: Story[]
+      globalStats: { totalDonations: number; regionsServed: number }
+      userStats: { totalDonated: number; livesTouched: number; campaignsSupported: number }
+    }>
   }
 
   useEffect(() => {
