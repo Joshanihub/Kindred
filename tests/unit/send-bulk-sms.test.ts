@@ -19,7 +19,7 @@ describe('bulk SMS delivery', () => {
       { phone: '+15557654321' },
       { phone: '+15559876543' },
     ]
-    const result = await deliverSmsBatch(recipients, 'Check in')
+    const result = await deliverSmsBatch(recipients, 'Check in', 'delivery-key')
 
     expect(result.successful).toBe(1)
     expect(result.failedRecipients).toEqual(recipients.slice(1))
@@ -27,7 +27,7 @@ describe('bulk SMS delivery', () => {
 
   it('retries only failed recipients with exponential delay and stops after five retries', () => {
     const failedRecipients = [{ phone: '+15551234567' }]
-    const retry = createSmsRetry(failedRecipients, 'Check in', 'request-hash', 2)
+    const retry = createSmsRetry(failedRecipients, 'Check in', 'request-hash', 2, 'delivery-key')
 
     expect(retry).toEqual({
       nextAttempt: 3,
@@ -36,6 +36,7 @@ describe('bulk SMS delivery', () => {
         recipients: failedRecipients,
         message: 'Check in',
         idempotencyKey: 'request-hash:retry:3',
+        deliveryKey: 'delivery-key',
         attempt: 3,
       },
     })

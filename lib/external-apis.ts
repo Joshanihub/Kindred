@@ -4,11 +4,16 @@ import { sendSMS as originalSendSMS, SMSMessage } from './sms-ussd-service'
 // 2. TWILIO / SMS
 export const safeSendSMS = async (message: SMSMessage) => {
   return circuitBreakers.twilio.execute(
-    async () => originalSendSMS(message),
     async () => {
-      console.log('Twilio fallback engaged, queueing SMS for later')
-      // Note: Inngest will already retry failed jobs, so returning success=false is handled
-      return { success: false, messageId: '', error: 'Circuit Open - Queued for later' }
+      const result = await originalSendSMS(message)
+      if (!result.success) {
+        throw new Error(result.error ?? 'SMS delivery failed.')
+      }
+      return result
+    },
+    async () => {
+      console.warn(JSON.stringify({ event: 'sms_circuit_breaker_fallback', provider: 'sms' }))
+      return { success: false, messageId: '', error: 'Circuit open; Inngest retry required.' }
     }
   )
 }

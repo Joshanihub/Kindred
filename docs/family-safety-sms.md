@@ -2,7 +2,8 @@
 
 ## Encryption
 
-Family relationship labels and safety check-in details are encrypted with
+Family relationship labels, safety check-in details, SMS bodies and phone
+numbers, and USSD session data are encrypted with
 `MEDICAL_RECORDS_ENCRYPTION_KEY`. Configure a canonical Base64 encoding of 32
 cryptographically random bytes in both Vercel Production and Preview, using a
 different key for each environment. Keep recoverable copies in an approved

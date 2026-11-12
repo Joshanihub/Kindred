@@ -2,23 +2,21 @@
 
 ## Latest verified state
 
-Audit date: 2026-11-11. This report supersedes earlier repository-wide
-Supabase counts in the handoff documents. It is an inventory of remaining work,
-not a claim that the migration is complete.
-
-The local branch is `main` at `056d3f6`, two commits ahead of `origin/main`.
-The profile and feature-flag Neon migrations are committed locally. The
-volunteer migration described below is applied only to validation branch
-`br-little-night-bahla261` and is not yet committed. Nothing was pushed or
-deployed for this audit.
+Audit date: 2026-11-12. This is a working inventory of remaining work, not a
+claim that the migration is complete. `main` is at `dce796b`, matching
+`origin/main` before the current SMS/USSD implementation batch.
 
 ## Completed slices
 
 | Area | Neon implementation | Verification |
 | --- | --- | --- |
 | Legacy profile endpoint | `app/api/profile/route.ts`, authenticated with Neon Auth and using the Neon profile repository pattern | `tests/integration/neon-legacy-profile.test.ts` |
-| Feature-flag storage | `lib/feature-flags.ts` uses Neon; migration `0006_feature_flags.sql` | `tests/unit/feature-flags.test.ts`; validation-branch schema, seed rows, policies, and checksum verified. The `/api/tiers` handler still uses Supabase for authentication and legacy actions, so that route is not fully migrated. |
+| Feature-flag storage | `lib/feature-flags.ts` uses Neon; migration `0006_feature_flags.sql` | `tests/unit/feature-flags.test.ts`; validation-branch schema, seed rows, policies, and checksum verified. |
 | Volunteer events and registrations | `app/api/volunteer/route.ts`, `lib/db/volunteers.ts`, volunteer listing page, and dashboard volunteer count use the Neon API/repository | `tests/integration/volunteer-route.test.ts`, `tests/unit/volunteers-repository.test.ts`; validation-branch runtime-role/RLS and capacity checks passed |
+| Core supply chain | `app/api/supply-chain/route.ts` uses Neon; migration 0013 | Deployed in commit `0c088af`; authenticated endpoint behavior still requires live user/workflow verification. |
+| Medical-record encryption | `lib/db/medical-records.ts`, `lib/server-encryption.ts`; migration 0014 | Commit `8668b8d`; encryption/key validation tests pass. Production/Preview key configuration and live authorized workflow remain unverified. |
+| Family safety and matching | Neon family repositories, encrypted relationship labels, idempotent check-ins, Inngest matching; migrations 0012 and 0015–0017 | Commits `1f22817`, `5695f79`, and `dce796b`; family/matching tests and schema checks passed. Live workflows remain blocked by missing provider configuration and empty production records. |
+| SMS/USSD persistence | Neon-backed `lib/sms-ussd-service.ts`; migrations 0018 for `sms_messages` and `ussd_sessions`; SMS/USSD tier actions use Neon Auth | Migration checksum `fb6c3e924d19fb83ae91bf844ccd2ace160d905b9f1369ad17b515cafbd54b84` applied to validation and Production on 2026-11-12; both tables have RLS enabled and four policies each. This code batch is pending commit/deployment; live delivery remains unverified. |
 
 Migration 0007 is `db/migrations/0007_volunteer_metadata_and_registration.sql`;
 its SHA-256 recorded in the validation ledger is
@@ -28,7 +26,7 @@ events and installs a security-definer trigger to atomically increment the
 confirmed count and reject registrations after capacity is reached.
 `db/rollback/0007_volunteer_metadata_and_registration.sql` was exercised
 followed by migration reapplication inside a transaction that was rolled back.
-No production database was contacted for writes.
+No production write was made during the original migration 0007 validation.
 
 The volunteer GET endpoint no longer returns every registrant's profile data
 when fetching an event. Public event reads return event/cause data; a user's
@@ -42,19 +40,18 @@ The source scan covered `app/`, `components/`, `hooks/`, `lib/`, `utils/`,
 `inngest/`, and `tests/`, using imports and calls such as
 `@supabase/*`, `supabase.from`, `supabase.auth`, `supabase.channel`,
 `supabase.storage`, `supabase.rpc`, and the repository's Supabase helper
-names. The combined scan matched 71 source paths. This count includes shared
-helpers and callers; it is not a count of endpoints or independent features.
+names. The scan found 48 matching paths across the audited directories. This
+count includes shared helpers and callers; it is not a count of endpoints or
+independent features.
 
 ### Routes and API handlers
 
-Twenty-five API route files still match active Supabase client imports/calls:
+Sixteen API route files still match active Supabase client imports/calls:
 
-- `admin`, `aid-centers`, `community`, `crisis-alerts`,
-  `family-reunification`, `family-reunification/sms`, `family-safety`,
-  `impact`, `legal-aid`, `livelihood`, `medical`, `mental-health`,
+- `admin`, `aid-centers`, `legal-aid`, `livelihood`, `mental-health`,
   `mentor-scheduling`, `mentor/messages`, `mentor`, `news`, `organizations`,
-  `resources`, `safe-routes`, `skills`, `supply-chain`, `supply-matching`,
-  `tiers`, `translations`, and `verification`.
+  `resources`, `safe-routes`, `skills`, `tiers`, `translations`, and
+  `verification`.
 - Campaigns, donations, the Stripe webhook, Awareness Updates, `/api/me`,
   `/api/profile`, and volunteer routes have Neon-backed implementations, but
   their live external workflows and/or production schema are not thereby
@@ -62,42 +59,42 @@ Twenty-five API route files still match active Supabase client imports/calls:
 
 ### Pages, authentication, and session handling
 
-Multiple localized pages still create/use Supabase clients for data reads,
-session checks, and/or realtime subscriptions. Remaining session calls include
-the crisis, family safety, legal aid, livelihood, maps, medical, mental health,
-news, skills, supply hub, and translations pages. The dashboard still reads
-donations, community memberships, and safety check-ins directly from Supabase;
-its volunteer registration count alone now uses the Neon API. The migration
-must replace these with Neon Auth and server API/repository calls, not with a
-compatibility client.
+Multiple localized pages still create/use Supabase clients for session checks.
+Remaining session calls include
+the legal aid, livelihood, maps, mental health, news, skills, and translations
+pages. The dashboard still reads donations, community memberships, and safety
+check-ins directly from Supabase; its volunteer registration count alone now
+uses the Neon API. The migration must replace these with Neon Auth and server
+API/repository calls, not with a compatibility client.
 
 `lib/api-security.ts` still has a Supabase-client-shaped authentication
 contract used by legacy routes. The helpers under `lib/supabase/` and
 `utils/supabase/` remain, as does `lib/test-rls.ts`. Do not delete these until
-all their callers and tests have been migrated.
+all their callers and tests have been migrated. SMS/USSD actions in
+`/api/tiers` use Neon Auth; other tier actions still use the legacy contract.
 
 ### Database repositories and services
 
 Remaining Supabase-backed services include admin analytics, biometric and
 verification workflows, blockchain transparency, community utilities,
 crisis detection, displacement tracking, emergency mode, knowledge base, NGO
-integration, peer review, remittance, resource forecasting, SMS/USSD, voice,
-and data loaders. `lib/campaign-utils.ts` is also a Supabase client module but
-has no current source callers identified; verify this before deciding whether
-to migrate or remove it.
+integration, peer review, remittance, resource forecasting, voice, and data
+loaders. The SMS/USSD service implementation now uses Neon, but it is pending
+commit/deployment and provider-backed verification. `lib/campaign-utils.ts`
+is also a Supabase client module but has no current source callers identified;
+verify this before deciding whether to migrate or remove it.
 
-The Inngest `match-supplies` background function still reads and writes
-`supply_requests`, `supply_offers`, and `supply_matches` through the Supabase
-admin client. These feature tables are not in the current Neon core migration;
-the job needs an independently designed schema/repository migration before
-switching its data access.
+The Inngest `match-supplies` background function now reads and writes
+`supply_requests`, `supply_offers`, and `supply_matches` through Neon, with
+migrations 0010 and 0011. Its retry/idempotency and repository tests pass; live
+Inngest execution remains blocked by missing provider configuration.
 
 ### Realtime, storage, and webhooks
 
-- Supabase Realtime subscriptions remain in the crisis, family-safety, and
-  supply-hub pages. Their crisis, missing-person, safety-check-in, and supply
-  tables need a Neon Realtime or other explicitly selected replacement,
-  including subscription ownership/privacy tests.
+- No `supabase.channel` subscription matched in the current application scan.
+  The dashboard still reads safety check-ins directly from Supabase; this is a
+  data-access migration, not evidence that a Realtime workflow has been
+  migrated or verified.
 - No direct `supabase.storage`, storage bucket, upload, or signed-URL calls
   matched in the audited TypeScript source. This is not evidence that no
   external upload workflow exists; inspect non-TypeScript integrations and
@@ -123,22 +120,25 @@ switching its data access.
 ## Environment and data blockers
 
 - Validation branch: `br-little-night-bahla261`, project
-  `patient-wildflower-96726851`. Migration 0007 is applied and verified there.
-  The `accord_local_dev` connection was issued for that branch and used for
-  the transactional ownership test: public event reads succeeded, own
-  registrations were visible, another user's registration was not visible,
-  updating that registration affected zero rows, and a full event rejected a
-  second registration without changing the count.
-- Production branch: `br-holy-unit-bal8qapm`. No production schema or data was
-  changed. The previously observed production branch lacks the application
-  tables/migration ledger needed by these APIs; production reconciliation and
-  explicit authorization are required before any production DDL or cutover.
+  `patient-wildflower-96726851`. Migrations 0015–0018 are recorded there;
+  migration 0018's checksum and table columns, indexes, RLS flags, and four
+  policies per table were verified. The SMS/USSD tables are empty.
+- Production branch: `br-holy-unit-bal8qapm`. Migrations 0015–0018 are
+  recorded there. Migration 0018's checksum and RLS/policy state were verified;
+  the SMS/USSD tables are empty. This schema change does not establish that
+  historical Supabase SMS/USSD data was exported or transferred.
 - No authorized Supabase source connection or verified historical export has
   been supplied. User/profile records, passwords, sessions, and application
   data are not claimed as migrated.
+- Production and Preview still require separate recoverable
+  `MEDICAL_RECORDS_ENCRYPTION_KEY` values and environment-scoped Twilio and
+  Inngest configuration. See `docs/family-safety-sms.md`.
+- The Production database role used by the application has not been verified
+  as a least-privilege role that is subject to RLS. Do not claim runtime RLS
+  enforcement until the role and policy behavior are tested with it.
 - Google OAuth credentials/provider setup, custom production SMTP, live signup
-  and session verification, Stripe delivery, Vercel deployment, and GitHub CI
-  status remain blockers/unverified.
+  and session verification, actual Stripe delivery, external provider
+  workflows, and current Vercel deployment status remain unverified.
 
 ## Reproducible scan and checks
 
@@ -148,8 +148,8 @@ Representative source scan:
 rg --glob "*.{ts,tsx}" "@supabase|supabase\.(from|rpc|auth|storage|channel)|getAuthenticatedServerClient|getAdminClient|getServerSupabase" app components hooks lib utils inngest
 ```
 
-Latest full local checks for the volunteer slice: all 82 tests passed;
-TypeScript passed; full ESLint reported 0 errors and 10 existing warnings;
-the production build passed; route audit reported 0 issue rows; migration
-checksum validation passed for 0001–0007. These are local results, not
-production, Vercel, or remote CI results.
+Latest full local checks for the uncommitted SMS/USSD slice: 35 test files and
+147 tests passed; TypeScript passed; full ESLint reported 0 errors and 5
+warnings in maps, news, skills, `SkillClassForm`, and `use-focus-trap`; the
+production build passed. These are local results, not live provider,
+Production endpoint, Vercel, or remote CI verification.

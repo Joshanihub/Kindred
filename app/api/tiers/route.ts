@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
@@ -6,21 +6,8 @@ import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-securi
 import { z } from 'zod'
 import { createUSSDSession } from '@/lib/sms-ussd-service'
 import { inngest } from '@/inngest/client'
-import { processVoiceCommand } from '@/lib/voice-interface'
 import { findMatches } from '@/lib/ai-matching-engine'
 import { getCurrentApplicationUser } from '@/lib/auth/application-user'
-import { monitorCrisisSources } from '@/lib/crisis-detection'
-import { submitVerificationVote } from '@/lib/verification-system'
-import { createNGOAPICredentials, ingestNGOData } from '@/lib/ngo-integration'
-import { recordDonationOnBlockchain } from '@/lib/blockchain-transparency'
-import { generateForecast } from '@/lib/resource-forecasting'
-import { sendRemittance } from '@/lib/remittance-service'
-import { createArticle, searchKnowledge } from '@/lib/knowledge-base'
-import { enrollBiometric, verifyBiometric } from '@/lib/biometric-id'
-import { submitPeerReview } from '@/lib/peer-review'
-import { getDashboardData } from '@/lib/admin-analytics'
-import { activateEmergencyMode, queueMessage } from '@/lib/emergency-mode'
-import { predictDisplacementFlows, registerDisplacementFlow } from '@/lib/displacement-tracking'
 import { isFeatureEnabled } from '@/lib/feature-flags'
 
 const tierActions = [
@@ -188,19 +175,33 @@ export async function POST(request: NextRequest) {
       return await handleMatching(payload, user.id)
     }
 
+    if (action === 'send-sms' || action === 'create-ussd-session') {
+      const user = await getCurrentApplicationUser()
+      if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      if (action === 'send-sms' && user.role !== 'admin' && user.role !== 'moderator') {
+        return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 })
+      }
+      if (!(await isFeatureEnabled('tier_5_sms_ussd', user.id))) {
+        return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
+      }
+
+      payload.userId = user.id
+      if (action === 'send-sms') {
+        const idempotencyKey = smsIdempotencyKeySchema.safeParse(request.headers.get('idempotency-key'))
+        if (!idempotencyKey.success) {
+          return NextResponse.json({ error: 'A valid idempotency-key header is required' }, { status: 400 })
+        }
+        return await handleSendSMS(payload, user.id, idempotencyKey.data)
+      }
+      return await handleUSSDSession(payload, user.id)
+    }
+
     const { client: supabase } = await getAuthenticatedServerClient(request)
     const auth = adminActions.has(action)
       ? await requireRole(request, supabase, ['admin', 'moderator'])
       : await requireUser(request, supabase)
 
     if (auth.error || !auth.user) return auth.error
-
-    const smsIdempotencyKey = action === 'send-sms'
-      ? smsIdempotencyKeySchema.safeParse(request.headers.get('idempotency-key'))
-      : null
-    if (action === 'send-sms' && smsIdempotencyKey && !smsIdempotencyKey.success) {
-      return NextResponse.json({ error: 'A valid idempotency-key header is required' }, { status: 400 })
-    }
 
     payload.userId = payload.userId || auth.user.id
     payload.authorId = payload.authorId || auth.user.id
@@ -210,17 +211,6 @@ export async function POST(request: NextRequest) {
     switch (action) {
       // TIER 3
       // TIER 5
-      case 'send-sms':
-        if (!(await isFeatureEnabled('tier_5_sms_ussd', payload.userId))) {
-          return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
-        }
-        return await handleSendSMS(payload, auth.user.id, required(smsIdempotencyKey?.data, 'idempotency-key'))
-      case 'create-ussd-session':
-        if (!(await isFeatureEnabled('tier_5_sms_ussd', payload.userId))) {
-          return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
-        }
-        return await handleUSSDSession(payload)
-      
       // TIER 4
       case 'blockchain-donation':
         if (!(await isFeatureEnabled('tier_4_blockchain', payload.userId))) {
@@ -288,8 +278,16 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
     }
   } catch (error) {
-    errorLogger.logServerError(error, { endpoint: 'tiers', context: '[API] Error:' })
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })
+    const requestId = request.headers.get('x-request-id') ?? randomUUID()
+    errorLogger.logServerError(error, {
+      endpoint: 'tiers',
+      context: 'Tier action failed',
+      requestId,
+    })
+    return NextResponse.json(
+      { error: 'Something went wrong', code: 'INTERNAL_SERVER_ERROR', statusCode: 500, requestId },
+      { status: 500, headers: { 'X-Request-Id': requestId } },
+    )
   }
 }
 
@@ -309,6 +307,8 @@ async function handleSendSMS(payload: TierPayload, actorUserId: string, idempote
       recipients: [{ phone: sms.phoneNumber }],
       message: sms.message,
       idempotencyKey: eventId,
+      deliveryKey: eventId,
+      userId: actorUserId,
       attempt: 0,
     }
   })
@@ -316,12 +316,13 @@ async function handleSendSMS(payload: TierPayload, actorUserId: string, idempote
   return NextResponse.json({ jobId: sent.ids[0] ?? `sms_${eventId}`, status: 'processing' }, { status: 202 })
 }
 
-async function handleUSSDSession(payload: TierPayload) {
-  const result = await createUSSDSession(required(payload.phoneNumber, 'phoneNumber'), payload.language || 'en')
+async function handleUSSDSession(payload: TierPayload, actorUserId: string) {
+  const result = await createUSSDSession(required(payload.phoneNumber, 'phoneNumber'), payload.language || 'en', actorUserId)
   return NextResponse.json(result)
 }
 
 async function handleVoiceCommand(payload: TierPayload) {
+  const { processVoiceCommand } = await import('@/lib/voice-interface')
   const result = await processVoiceCommand({
     text: required(payload.text, 'text'),
     language: payload.language || 'en',
@@ -345,11 +346,13 @@ async function handleMatching(payload: TierPayload, applicationUserId: string) {
 }
 
 async function handleCrisisDetection() {
+  const { monitorCrisisSources } = await import('@/lib/crisis-detection')
   const signals = await monitorCrisisSources()
   return NextResponse.json({ signals })
 }
 
 async function handleVerification(payload: TierPayload) {
+  const { submitVerificationVote } = await import('@/lib/verification-system')
   await submitVerificationVote({
     voterId: required(payload.voterId, 'voterId'),
     entityId: required(payload.entityId, 'entityId'),
@@ -362,11 +365,13 @@ async function handleVerification(payload: TierPayload) {
 }
 
 async function handleNGOCredentials(payload: TierPayload) {
+  const { createNGOAPICredentials } = await import('@/lib/ngo-integration')
   const creds = await createNGOAPICredentials(required(payload.organizationId, 'organizationId'))
   return NextResponse.json(creds)
 }
 
 async function handleNGODataIngestion(payload: TierPayload) {
+  const { ingestNGOData } = await import('@/lib/ngo-integration')
   await ingestNGOData(required(payload.apiKey, 'apiKey'), {
     feedType: required(payload.feedType, 'feedType'),
     data: required(payload.data, 'data'),
@@ -376,6 +381,7 @@ async function handleNGODataIngestion(payload: TierPayload) {
 }
 
 async function handleBlockchainDonation(payload: TierPayload) {
+  const { recordDonationOnBlockchain } = await import('@/lib/blockchain-transparency')
   const result = await recordDonationOnBlockchain(
     required(payload.donationId, 'donationId'),
     required(payload.amount, 'amount'),
@@ -385,6 +391,7 @@ async function handleBlockchainDonation(payload: TierPayload) {
 }
 
 async function handleResourceForecast(payload: TierPayload) {
+  const { generateForecast } = await import('@/lib/resource-forecasting')
   const forecast = await generateForecast({
     regionId: required(payload.regionId, 'regionId'),
     forecastType: forecastTypeSchema.parse(required(payload.type, 'type')),
@@ -394,6 +401,7 @@ async function handleResourceForecast(payload: TierPayload) {
 }
 
 async function handleRemittance(payload: TierPayload) {
+  const { sendRemittance } = await import('@/lib/remittance-service')
   const result = await sendRemittance({
     senderId: required(payload.senderId, 'senderId'),
     recipientPhone: required(payload.recipientPhone, 'recipientPhone'),
@@ -406,6 +414,7 @@ async function handleRemittance(payload: TierPayload) {
 }
 
 async function handleKnowledgeArticle(payload: TierPayload) {
+  const { createArticle } = await import('@/lib/knowledge-base')
   const articleId = await createArticle({
     title: required(payload.title, 'title'),
     content: required(payload.content, 'content'),
@@ -417,11 +426,13 @@ async function handleKnowledgeArticle(payload: TierPayload) {
 }
 
 async function handleKnowledgeSearch(payload: TierPayload) {
+  const { searchKnowledge } = await import('@/lib/knowledge-base')
   const results = await searchKnowledge(required(payload.query, 'query'), payload.category, payload.language)
   return NextResponse.json({ results })
 }
 
 async function handleBiometricEnroll(payload: TierPayload) {
+  const { enrollBiometric } = await import('@/lib/biometric-id')
   const result = await enrollBiometric({
     userId: required(payload.userId, 'userId'),
     faceImage: payload.faceImage ? new Blob([Buffer.from(payload.faceImage, 'base64')]) : undefined,
@@ -430,12 +441,14 @@ async function handleBiometricEnroll(payload: TierPayload) {
 }
 
 async function handleBiometricVerify(payload: TierPayload) {
+  const { verifyBiometric } = await import('@/lib/biometric-id')
   const userId = required(payload.userId, 'userId')
   const result = await verifyBiometric(userId, { userId }, payload.method || 'FACIAL')
   return NextResponse.json(result)
 }
 
 async function handlePeerReview(payload: TierPayload) {
+  const { submitPeerReview } = await import('@/lib/peer-review')
   const reviewId = await submitPeerReview({
     reviewerId: required(payload.reviewerId, 'reviewerId'),
     entityId: required(payload.entityId, 'entityId'),
@@ -449,11 +462,13 @@ async function handlePeerReview(payload: TierPayload) {
 }
 
 async function handleAdminDashboard(payload: TierPayload) {
+  const { getDashboardData } = await import('@/lib/admin-analytics')
   const dashboard = await getDashboardData(payload.regionId)
   return NextResponse.json(dashboard)
 }
 
 async function handleEmergencyMode(payload: TierPayload) {
+  const { activateEmergencyMode } = await import('@/lib/emergency-mode')
   await activateEmergencyMode({
     regionId: required(payload.regionId, 'regionId'),
     modeType: required(payload.modeType, 'modeType'),
@@ -463,6 +478,7 @@ async function handleEmergencyMode(payload: TierPayload) {
 }
 
 async function handleMessageQueue(payload: TierPayload) {
+  const { queueMessage } = await import('@/lib/emergency-mode')
   const messageId = await queueMessage(
     required(payload.userId, 'userId'),
     required(payload.content, 'content'),
@@ -473,11 +489,13 @@ async function handleMessageQueue(payload: TierPayload) {
 }
 
 async function handleDisplacementPrediction() {
+  const { predictDisplacementFlows } = await import('@/lib/displacement-tracking')
   const predictions = await predictDisplacementFlows()
   return NextResponse.json({ predictions })
 }
 
 async function handleDisplacementRegistration(payload: TierPayload) {
+  const { registerDisplacementFlow } = await import('@/lib/displacement-tracking')
   const trackingId = await registerDisplacementFlow(
     required(payload.userId, 'userId'),
     required(payload.sourceRegionId, 'sourceRegionId'),
