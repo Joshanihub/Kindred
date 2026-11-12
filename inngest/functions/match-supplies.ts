@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 export const supplyCreatedEventSchema = z.object({
   crisis_id: z.union([z.literal('global'), z.string().uuid()]),
+  supply_id: z.string().uuid().optional(),
 })
 
 type SupplyItem = {
@@ -15,20 +16,23 @@ type SupplyItem = {
 }
 
 export const matchSupplies = inngest.createFunction(
-  { id: 'match-supplies', triggers: [{ event: 'supply.created' }] },
+  { id: 'match-supplies', retries: 5, idempotency: 'event.id', triggers: [{ event: 'supply.created' }] },
   async ({ event, step }) => {
     const { crisis_id: crisisId } = supplyCreatedEventSchema.parse(event.data)
 
     const matchCount = await step.run('match-and-store', async () => {
       return withUserContext(null, async (client) => {
         const crisisFilter = crisisId === 'global' ? null : crisisId
+        await client.query(
+          "SELECT pg_advisory_xact_lock(hashtext('accord-supply-matching'))",
+        )
         const requestResult = await client.query<SupplyItem>(
           `SELECT id, supply_type, quantity::float8 AS quantity, unit
            FROM public.supply_requests
            WHERE status = 'open' AND ($1::uuid IS NULL OR crisis_id = $1)
            ORDER BY id
            LIMIT 100
-           FOR UPDATE`,
+           `,
           [crisisFilter],
         )
         const offerResult = await client.query<SupplyItem>(
@@ -37,7 +41,7 @@ export const matchSupplies = inngest.createFunction(
            WHERE status = 'available' AND ($1::uuid IS NULL OR crisis_id = $1)
            ORDER BY id
            LIMIT 100
-           FOR UPDATE`,
+           `,
           [crisisFilter],
         )
 

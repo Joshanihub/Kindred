@@ -9,7 +9,12 @@ vi.mock('server-only', () => ({}))
 vi.mock('@/lib/neon', () => ({ getSql: vi.fn(), withUserContext }))
 
 import { encryptJsonPayload } from '@/lib/server-encryption'
-import { listMissingPersons } from '@/lib/db/family-safety'
+import {
+  createFamilyConnection,
+  createSafetyCheckin,
+  listFamilyData,
+  listMissingPersons,
+} from '@/lib/db/family-safety'
 
 describe('family safety repository', () => {
   beforeEach(() => {
@@ -55,5 +60,88 @@ describe('family safety repository', () => {
     expect(people[0]).not.toHaveProperty('reporter_contact_email')
     expect(people[0]).not.toHaveProperty('relationship')
     expect(withUserContext).toHaveBeenCalledWith(null, expect.any(Function))
+  })
+
+  it('encrypts family relationship labels before storing them', async () => {
+    const encrypted = encryptJsonPayload({ relation: 'Sibling' })
+    query.mockResolvedValue({
+      rows: [{
+        id: 'family-1',
+        user_id: '550e8400-e29b-41d4-a716-446655440000',
+        family_member_id: '550e8400-e29b-41d4-a716-446655440001',
+        relation: 'encrypted',
+        encrypted_relation: encrypted.encryptedPayload,
+        relation_key_id: encrypted.keyId,
+        status: 'accepted',
+        is_safe: true,
+        last_contact: null,
+        created_at: '2026-01-01T00:00:00.000Z',
+      }],
+    })
+
+    const family = await createFamilyConnection(
+      '550e8400-e29b-41d4-a716-446655440000',
+      '550e8400-e29b-41d4-a716-446655440001',
+      'Sibling',
+    )
+
+    expect(family?.relation).toBe('Sibling')
+    expect(query.mock.calls[0]?.[1]).not.toContain('Sibling')
+    expect(query.mock.calls[0]?.[1]?.[2]).not.toBe('Sibling')
+  })
+
+  it('returns the original persisted check-in when Twilio retries a message', async () => {
+    const encrypted = encryptJsonPayload({ location: null, message: 'I am safe' })
+    query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 'checkin-1',
+          user_id: '550e8400-e29b-41d4-a716-446655440000',
+          crisis_id: null,
+          status: 'safe',
+          encrypted_details: encrypted.encryptedPayload,
+          details_hash: encrypted.hash,
+          sent_via: 'sms',
+          provider_message_id: 'SM0123456789abcdef0123456789abcdef',
+          created_at: '2026-01-01T00:00:00.000Z',
+        }],
+      })
+
+    const checkin = await createSafetyCheckin(
+      '550e8400-e29b-41d4-a716-446655440000',
+      {
+        status: 'safe',
+        message: 'I am safe',
+        sentVia: 'sms',
+        providerMessageId: 'SM0123456789abcdef0123456789abcdef',
+      },
+    )
+
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(checkin).toMatchObject({ id: 'checkin-1', message: 'I am safe', sent_via: 'sms' })
+  })
+
+  it('continues reading legacy family rows during the schema rollout', async () => {
+    query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [{
+          id: 'family-legacy',
+          user_id: '550e8400-e29b-41d4-a716-446655440000',
+          family_member_id: '550e8400-e29b-41d4-a716-446655440001',
+          relation: 'Sibling',
+          encrypted_relation: null,
+          relation_key_id: null,
+          status: 'accepted',
+          is_safe: true,
+          last_contact: null,
+          created_at: '2026-01-01T00:00:00.000Z',
+        }],
+      })
+
+    const data = await listFamilyData('550e8400-e29b-41d4-a716-446655440000')
+
+    expect(data.family[0]?.relation).toBe('Sibling')
   })
 })

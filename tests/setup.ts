@@ -50,14 +50,28 @@ vi.mock('next/server', () => {
         return typeof this.body === 'string' ? JSON.parse(this.body) : this.body
       }
     },
-    NextResponse: {
-      json: (data: unknown, init?: MockNextResponseInit) => {
-        return {
-          status: init?.status || 200,
-          headers: new Headers(init?.headers),
-          json: async () => data,
-        }
-      },
+    NextResponse: class MockNextResponse {
+      status: number
+      headers: Headers
+      body: unknown
+
+      constructor(body: unknown, init?: MockNextResponseInit) {
+        this.body = body
+        this.status = init?.status ?? 200
+        this.headers = new Headers(init?.headers)
+      }
+
+      static json(data: unknown, init?: MockNextResponseInit) {
+        return new this(data, init)
+      }
+
+      async json() {
+        return this.body
+      }
+
+      async text() {
+        return typeof this.body === 'string' ? this.body : JSON.stringify(this.body)
+      }
     },
   }
 })

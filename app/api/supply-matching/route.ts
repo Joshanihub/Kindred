@@ -135,6 +135,7 @@ export async function POST(request: NextRequest) {
     let matchingQueued = true
     try {
       await inngest.send({
+        id: `supply-match:${item.id}`,
         name: 'supply.created',
         data: { crisis_id: item.crisis_id ?? 'global', supply_id: item.id },
       })

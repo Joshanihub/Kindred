@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
 import { getAuthenticatedServerClient } from '@/lib/supabase'
@@ -100,6 +101,11 @@ const tierPayloadSchema = z.object({
 type TierPayload = z.infer<typeof tierPayloadSchema>
 type TierAction = typeof tierActions[number]
 const forecastTypeSchema = z.enum(['SUPPLY_DEMAND', 'SHELTER_NEEDS', 'MEDICAL_SUPPLY', 'FOOD'])
+const smsIdempotencyKeySchema = z.string().trim().min(1).max(255).regex(/^[A-Za-z0-9._:-]+$/)
+const outboundSmsSchema = z.object({
+  phoneNumber: z.string().regex(/^\+[1-9]\d{6,14}$/),
+  message: z.string().trim().min(1).max(1600),
+})
 
 const requiredPayloadFields: Partial<Record<TierAction, (keyof TierPayload)[]>> = {
   'find-matches': ['type'],
@@ -132,7 +138,6 @@ const tierActionSchema = z.object({
         path: ['payload', field],
         message: `${field} is required for ${action}`,
       })
-
     }
   }
   if (action === 'forecast-resources' && !forecastTypeSchema.safeParse(payload.type).success) {
@@ -190,6 +195,13 @@ export async function POST(request: NextRequest) {
 
     if (auth.error || !auth.user) return auth.error
 
+    const smsIdempotencyKey = action === 'send-sms'
+      ? smsIdempotencyKeySchema.safeParse(request.headers.get('idempotency-key'))
+      : null
+    if (action === 'send-sms' && smsIdempotencyKey && !smsIdempotencyKey.success) {
+      return NextResponse.json({ error: 'A valid idempotency-key header is required' }, { status: 400 })
+    }
+
     payload.userId = payload.userId || auth.user.id
     payload.authorId = payload.authorId || auth.user.id
     payload.senderId = payload.senderId || auth.user.id
@@ -202,7 +214,7 @@ export async function POST(request: NextRequest) {
         if (!(await isFeatureEnabled('tier_5_sms_ussd', payload.userId))) {
           return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
         }
-        return await handleSendSMS(payload)
+        return await handleSendSMS(payload, auth.user.id, required(smsIdempotencyKey?.data, 'idempotency-key'))
       case 'create-ussd-session':
         if (!(await isFeatureEnabled('tier_5_sms_ussd', payload.userId))) {
           return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
@@ -282,16 +294,26 @@ export async function POST(request: NextRequest) {
 }
 
 // Handlers
-async function handleSendSMS(payload: TierPayload) {
-  await inngest.send({
+async function handleSendSMS(payload: TierPayload, actorUserId: string, idempotencyKey: string) {
+  const sms = outboundSmsSchema.parse({
+    phoneNumber: required(payload.phoneNumber, 'phoneNumber'),
+    message: required(payload.message, 'message'),
+  })
+  const eventId = createHash('sha256')
+    .update(JSON.stringify({ actorUserId, idempotencyKey, ...sms }))
+    .digest('hex')
+  const sent = await inngest.send({
+    id: `sms_${eventId}`,
     name: 'sms.bulk-send',
     data: {
-      recipients: [{ phone: required(payload.phoneNumber, 'phoneNumber') }],
-      message: required(payload.message, 'message'),
+      recipients: [{ phone: sms.phoneNumber }],
+      message: sms.message,
+      idempotencyKey: eventId,
+      attempt: 0,
     }
   })
   
-  return NextResponse.json({ jobId: 'queued', status: 'processing' }, { status: 202 })
+  return NextResponse.json({ jobId: sent.ids[0] ?? `sms_${eventId}`, status: 'processing' }, { status: 202 })
 }
 
 async function handleUSSDSession(payload: TierPayload) {

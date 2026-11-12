@@ -31,6 +31,10 @@ const checkinDetailsSchema = z.object({
   message: z.string().nullable(),
 })
 
+const familyConnectionPayloadSchema = z.object({
+  relation: z.string().trim().min(1).max(80),
+}).strict()
+
 type MissingPersonRow = {
   id: string
   reported_by_user_id: string
@@ -49,7 +53,14 @@ type CheckinRow = {
   encrypted_details: string
   details_hash: string
   sent_via: 'web' | 'sms' | 'ussd'
+  provider_message_id?: string | null
   created_at: string
+}
+
+type FamilyConnectionRow = Omit<FamilyConnection, 'relation'> & {
+  relation: string
+  encrypted_relation: string | null
+  relation_key_id: string | null
 }
 
 export type MissingPersonInput = z.input<typeof missingPersonDataSchema>
@@ -100,6 +111,22 @@ function toPublicMissingPerson(
   }
 }
 
+function mapFamilyConnection(row: FamilyConnectionRow): FamilyConnection {
+  const relation = row.encrypted_relation
+    ? familyConnectionPayloadSchema.parse(decryptJsonPayload(row.encrypted_relation)).relation
+    : familyConnectionPayloadSchema.parse({ relation: row.relation }).relation
+  return {
+    id: row.id,
+    user_id: row.user_id,
+    family_member_id: row.family_member_id,
+    relation,
+    status: row.status,
+    is_safe: row.is_safe,
+    last_contact: row.last_contact,
+    created_at: row.created_at,
+  }
+}
+
 export async function listMissingPersons(): Promise<MissingPerson[]> {
   return withUserContext(null, async (client) => {
     const result = await client.query<MissingPersonRow>(
@@ -127,9 +154,10 @@ export async function listFamilyData(userId: string): Promise<FamilySafetyData> 
          LIMIT 50`,
         [userId],
       ),
-      client.query<FamilyConnection>(
-        `SELECT id, user_id, family_member_id, relation, status, is_safe,
-                last_contact::text AS last_contact, created_at::text AS created_at
+      client.query<FamilyConnectionRow>(
+        `SELECT id, user_id, family_member_id, relation, encrypted_relation, relation_key_id,
+                status, is_safe, last_contact::text AS last_contact,
+                created_at::text AS created_at
          FROM public.family_connections
          WHERE user_id = $1
          ORDER BY created_at DESC`,
@@ -147,7 +175,7 @@ export async function listFamilyData(userId: string): Promise<FamilySafetyData> 
         created_at: row.created_at,
         ...checkinDetailsSchema.parse(decryptJsonPayload(row.encrypted_details)),
       })),
-      family: family.rows,
+      family: family.rows.map(mapFamilyConnection),
     }
   })
 }
@@ -173,7 +201,14 @@ export async function createMissingPerson(userId: string, input: MissingPersonIn
 
 export async function createSafetyCheckin(
   userId: string,
-  input: { status: CheckinRow['status']; location?: string | null; message?: string | null; sentVia: CheckinRow['sent_via']; crisisId?: string | null },
+  input: {
+    status: CheckinRow['status']
+    location?: string | null
+    message?: string | null
+    sentVia: CheckinRow['sent_via']
+    crisisId?: string | null
+    providerMessageId?: string | null
+  },
 ) {
   const encrypted = encryptJsonPayload(checkinDetailsSchema.parse({
     location: input.location ?? null,
@@ -182,13 +217,26 @@ export async function createSafetyCheckin(
   return withUserContext(userId, async (client) => {
     const result = await client.query<CheckinRow>(
       `INSERT INTO public.safety_checkins
-         (user_id, crisis_id, status, encrypted_details, details_hash, sent_via)
-       VALUES ($1, $2, $3, $4, $5, $6)
+         (user_id, crisis_id, status, encrypted_details, details_hash, sent_via, provider_message_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (provider_message_id) WHERE provider_message_id IS NOT NULL DO NOTHING
        RETURNING id, user_id, crisis_id, status, encrypted_details, details_hash,
                  sent_via, created_at::text AS created_at`,
-      [userId, input.crisisId ?? null, input.status, encrypted.encryptedPayload, encrypted.hash, input.sentVia],
+      [userId, input.crisisId ?? null, input.status, encrypted.encryptedPayload, encrypted.hash,
+        input.sentVia, input.providerMessageId ?? null],
     )
-    const row = result.rows[0]
+    let row = result.rows[0]
+    if (!row && input.providerMessageId) {
+      const existing = await client.query<CheckinRow>(
+        `SELECT id, user_id, crisis_id, status, encrypted_details, details_hash,
+                sent_via, provider_message_id, created_at::text AS created_at
+         FROM public.safety_checkins
+         WHERE user_id = $1 AND provider_message_id = $2
+         LIMIT 1`,
+        [userId, input.providerMessageId],
+      )
+      row = existing.rows[0]
+    }
     return row ? {
       id: row.id,
       user_id: row.user_id,
@@ -202,31 +250,42 @@ export async function createSafetyCheckin(
 }
 
 export async function createFamilyConnection(userId: string, familyMemberId: string, relation: string) {
+  const encrypted = encryptJsonPayload(familyConnectionPayloadSchema.parse({ relation }))
   return withUserContext(userId, async (client) => {
-    const result = await client.query(
-      `INSERT INTO public.family_connections (user_id, family_member_id, relation)
-       VALUES ($1, $2, $3)
+    const result = await client.query<FamilyConnectionRow>(
+      `INSERT INTO public.family_connections
+         (user_id, family_member_id, relation, encrypted_relation, relation_hash, relation_key_id)
+       VALUES ($1, $2, 'encrypted', $3, $4, $5)
        ON CONFLICT (user_id, family_member_id)
-       DO UPDATE SET relation = EXCLUDED.relation
-       RETURNING id, user_id, family_member_id, relation, status, is_safe,
+       DO UPDATE SET relation = 'encrypted',
+                     encrypted_relation = EXCLUDED.encrypted_relation,
+                     relation_hash = EXCLUDED.relation_hash,
+                     relation_key_id = EXCLUDED.relation_key_id
+       RETURNING id, user_id, family_member_id, relation, encrypted_relation, relation_key_id,
+                 status, is_safe,
                  last_contact::text AS last_contact, created_at::text AS created_at`,
-      [userId, familyMemberId, relation],
+      [userId, familyMemberId, encrypted.encryptedPayload, encrypted.hash, encrypted.keyId],
     )
-    return result.rows[0] ?? null
+    return result.rows[0] ? mapFamilyConnection(result.rows[0]) : null
   })
 }
 
 export async function updateFamilyConnection(userId: string, id: string, relation: string) {
+  const encrypted = encryptJsonPayload(familyConnectionPayloadSchema.parse({ relation }))
   return withUserContext(userId, async (client) => {
-    const result = await client.query(
+    const result = await client.query<FamilyConnectionRow>(
       `UPDATE public.family_connections
-       SET relation = $3
+       SET relation = 'encrypted',
+           encrypted_relation = $3,
+           relation_hash = $4,
+           relation_key_id = $5
        WHERE id = $1 AND user_id = $2
-       RETURNING id, user_id, family_member_id, relation, status, is_safe,
+       RETURNING id, user_id, family_member_id, relation, encrypted_relation, relation_key_id,
+                 status, is_safe,
                  last_contact::text AS last_contact, created_at::text AS created_at`,
-      [id, userId, relation],
+      [id, userId, encrypted.encryptedPayload, encrypted.hash, encrypted.keyId],
     )
-    return result.rows[0] ?? null
+    return result.rows[0] ? mapFamilyConnection(result.rows[0]) : null
   })
 }
 
