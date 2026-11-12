@@ -3,37 +3,46 @@
 import { useState, useEffect } from 'react'
 import { useTranslations } from 'next-intl'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Users, Search, Loader2, MessageSquare, ShieldCheck, Heart, ArrowRight, Plus } from 'lucide-react'
 import { Link } from '@/lib/navigation'
-import { createClient } from '@/lib/supabase/client'
 import { CommunityPost } from '@/components/community-post'
+import { z } from 'zod'
 
 interface CommunityGroup {
   id: string
   name: string
-  description: string
+  description: string | null
   member_count: number
-  category: string
-  is_private: boolean
   created_at: string
 }
 
 interface Post {
   id: string
-  user_id: string
+  user_id: string | null
   content: string
   created_at: string
   language?: string
-  users: {
-    display_name: string
-  }
+  users: { display_name: string | null } | null
 }
 
+const groupSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  description: z.string().nullable(),
+  member_count: z.number(),
+  created_at: z.string(),
+})
 
-const supabase = createClient()
+const postSchema = z.object({
+  id: z.string().uuid(),
+  user_id: z.string().uuid().nullable(),
+  content: z.string(),
+  created_at: z.string(),
+  language: z.string().optional(),
+  users: z.object({ display_name: z.string().nullable() }).nullable(),
+})
 
 export default function CommunityPage() {
   const t = useTranslations('community')
@@ -47,26 +56,17 @@ export default function CommunityPage() {
       try {
         setLoading(true)
         
-        // Fetch Groups
-        const { data: groupsData, error: groupsError } = await supabase
-          .from('community_groups')
-          .select('*')
-          .eq('active', true)
-          .order('member_count', { ascending: false })
+        const [groupsResponse, postsResponse] = await Promise.all([
+          fetch('/api/community', { cache: 'no-store', credentials: 'same-origin' }),
+          fetch('/api/community?view=posts', { cache: 'no-store', credentials: 'same-origin' }),
+        ])
+        if (!groupsResponse.ok || !postsResponse.ok) {
+          throw new Error('Failed to load community data.')
+        }
 
-        if (groupsError) throw groupsError
-        setGroups(groupsData || [])
-
-        // Fetch Recent Posts
-        const { data: postsData, error: postsError } = await supabase
-          .from('community_posts')
-          .select('*, users(display_name)')
-          .eq('status', 'approved')
-          .order('created_at', { ascending: false })
-          .limit(10)
-
-        if (postsError) throw postsError
-        setRecentPosts(postsData || [])
+        setGroups(z.array(groupSchema).parse(await groupsResponse.json()))
+        const postPayload = z.object({ posts: z.array(postSchema) }).parse(await postsResponse.json())
+        setRecentPosts(postPayload.posts)
 
       } catch (err) {
         console.error('Failed to fetch community data:', err)
@@ -140,7 +140,6 @@ export default function CommunityPage() {
                       <Card key={group.id} className="hover:border-primary transition-colors cursor-pointer group">
                         <CardHeader className="p-4">
                           <div className="flex items-center justify-between mb-1">
-                            <Badge variant="outline" className="text-[10px]">{group.category}</Badge>
                             <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
                               <Users className="w-3 h-3" />
                               {group.member_count}
