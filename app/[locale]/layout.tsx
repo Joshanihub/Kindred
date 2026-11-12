@@ -50,13 +50,13 @@ export default async function LocaleLayout({ children, params }: Props) {
         />
       </head>
       <body className="font-sans antialiased">
-        <SkipToMain />
-        <ErrorBoundary>
-          <NextIntlClientProvider 
-            messages={messages} 
-            locale={locale}
-            timeZone={timeZone}
-          >
+        <NextIntlClientProvider
+          messages={messages}
+          locale={locale}
+          timeZone={timeZone}
+        >
+          <ErrorBoundary>
+            <SkipToMain />
             <ConnectivityProvider>
               <div className="min-h-screen flex flex-col bg-background">
                 <Header />
@@ -66,9 +66,9 @@ export default async function LocaleLayout({ children, params }: Props) {
                 <Footer />
               </div>
             </ConnectivityProvider>
-          </NextIntlClientProvider>
-        </ErrorBoundary>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+          </ErrorBoundary>
+          {process.env.NODE_ENV === 'production' && <Analytics />}
+        </NextIntlClientProvider>
       </body>
     </html>
   )
