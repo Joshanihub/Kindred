@@ -3,17 +3,18 @@
 ## Latest verified state
 
 Audit date: 2026-11-12. This is a working inventory of remaining work, not a
-claim that the migration is complete. `main` and `origin/main` are at
-`a151b9d` before the current Inngest configuration guard.
+claim that the migration is complete. The last functional change is
+`9d01b20`; the Inngest configuration guard and SMS/USSD persistence are
+deployed to Production.
 
-The Production deployment for `a151b9d` (`dpl_2vwdsxRZ9WDMLZi3FCtPTmfRs2K7`)
-is Ready, and `kindred-psi-lyart.vercel.app` resolves to that deployment.
-Production smoke checks returned 200 for `/api/health` and `/en/supply-hub`,
-401 for unauthenticated `/api/tiers` and `/api/supply-chain`, and 200 for the
-public missing-person list. The unsigned Twilio webhook returned 503 because
-its auth token is not configured. `/api/inngest` returned 500 before the
-configuration guard in the current local batch; the guard changes this to an
-explicit 503 when either Inngest key is absent and awaits deployment.
+The Production deployment for `9d01b20`
+(`dpl_6c1trsy45teFc1p983fC7nufZKbc`) is Ready, and
+`kindred-psi-lyart.vercel.app` resolves to it. Production smoke checks returned
+200 for `/api/health` and `/en/supply-hub`, 401 for unauthenticated
+`/api/tiers` and `/api/supply-chain`, and 200 for the public missing-person
+list. The unsigned Twilio webhook returned 503 because its auth token is not
+configured. `/api/inngest` now returns the request-ID-bearing
+`INNGEST_NOT_CONFIGURED` 503 because the required Inngest keys are absent.
 
 ## Completed slices
 
@@ -161,10 +162,8 @@ Representative source scan:
 rg --glob "*.{ts,tsx}" "@supabase|supabase\.(from|rpc|auth|storage|channel)|getAuthenticatedServerClient|getAdminClient|getServerSupabase" app components hooks lib utils inngest
 ```
 
-Latest full local checks before the current Inngest route guard: 35 test files
-and 147 tests passed; TypeScript passed; full ESLint reported 0 errors and 5
-warnings in maps, news, skills, `SkillClassForm`, and `use-focus-trap`; the
-production build passed. The current Inngest guard has 2 focused tests; the
-latest complete local checks now pass 36 test files and 149 tests, TypeScript,
-and production build, with the same 5 lint warnings. Production smoke checks
-are recorded above; the Inngest guard still needs deployment verification.
+Latest full local checks pass 36 test files and 149 tests, TypeScript, and
+production build. Full ESLint reports 0 errors and 5 warnings in maps, news,
+skills, `SkillClassForm`, and `use-focus-trap`. Production smoke checks are
+recorded above; live Twilio and Inngest execution remain blocked by missing
+provider configuration.
