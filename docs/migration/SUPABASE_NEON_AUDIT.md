@@ -3,8 +3,17 @@
 ## Latest verified state
 
 Audit date: 2026-11-12. This is a working inventory of remaining work, not a
-claim that the migration is complete. `main` is at `dce796b`, matching
-`origin/main` before the current SMS/USSD implementation batch.
+claim that the migration is complete. `main` and `origin/main` are at
+`a151b9d` before the current Inngest configuration guard.
+
+The Production deployment for `a151b9d` (`dpl_2vwdsxRZ9WDMLZi3FCtPTmfRs2K7`)
+is Ready, and `kindred-psi-lyart.vercel.app` resolves to that deployment.
+Production smoke checks returned 200 for `/api/health` and `/en/supply-hub`,
+401 for unauthenticated `/api/tiers` and `/api/supply-chain`, and 200 for the
+public missing-person list. The unsigned Twilio webhook returned 503 because
+its auth token is not configured. `/api/inngest` returned 500 before the
+configuration guard in the current local batch; the guard changes this to an
+explicit 503 when either Inngest key is absent and awaits deployment.
 
 ## Completed slices
 
@@ -16,7 +25,7 @@ claim that the migration is complete. `main` is at `dce796b`, matching
 | Core supply chain | `app/api/supply-chain/route.ts` uses Neon; migration 0013 | Deployed in commit `0c088af`; authenticated endpoint behavior still requires live user/workflow verification. |
 | Medical-record encryption | `lib/db/medical-records.ts`, `lib/server-encryption.ts`; migration 0014 | Commit `8668b8d`; encryption/key validation tests pass. Production/Preview key configuration and live authorized workflow remain unverified. |
 | Family safety and matching | Neon family repositories, encrypted relationship labels, idempotent check-ins, Inngest matching; migrations 0012 and 0015–0017 | Commits `1f22817`, `5695f79`, and `dce796b`; family/matching tests and schema checks passed. Live workflows remain blocked by missing provider configuration and empty production records. |
-| SMS/USSD persistence | Neon-backed `lib/sms-ussd-service.ts`; migrations 0018 for `sms_messages` and `ussd_sessions`; SMS/USSD tier actions use Neon Auth | Migration checksum `fb6c3e924d19fb83ae91bf844ccd2ace160d905b9f1369ad17b515cafbd54b84` applied to validation and Production on 2026-11-12; both tables have RLS enabled and four policies each. This code batch is pending commit/deployment; live delivery remains unverified. |
+| SMS/USSD persistence | Neon-backed `lib/sms-ussd-service.ts`; migrations 0018 for `sms_messages` and `ussd_sessions`; SMS/USSD tier actions use Neon Auth | Migration checksum `fb6c3e924d19fb83ae91bf844ccd2ace160d905b9f1369ad17b515cafbd54b84` applied to validation and Production on 2026-11-12; both tables have RLS enabled and four policies each. Commit `a151b9d` is deployed and its unauthenticated tier path returns 401. Live SMS delivery remains unverified. |
 
 Migration 0007 is `db/migrations/0007_volunteer_metadata_and_registration.sql`;
 its SHA-256 recorded in the validation ledger is
@@ -132,7 +141,11 @@ Inngest execution remains blocked by missing provider configuration.
   data are not claimed as migrated.
 - Production and Preview still require separate recoverable
   `MEDICAL_RECORDS_ENCRYPTION_KEY` values and environment-scoped Twilio and
-  Inngest configuration. See `docs/family-safety-sms.md`.
+  Inngest configuration. A read-only Vercel environment-name check confirmed
+  that `MEDICAL_RECORDS_ENCRYPTION_KEY`, `TWILIO_ACCOUNT_SID`,
+  `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, `INNGEST_EVENT_KEY`, and
+  `INNGEST_SIGNING_KEY` are absent from both Production and Preview. See
+  `docs/family-safety-sms.md` for exact requirements.
 - The Production database role used by the application has not been verified
   as a least-privilege role that is subject to RLS. Do not claim runtime RLS
   enforcement until the role and policy behavior are tested with it.
@@ -148,8 +161,10 @@ Representative source scan:
 rg --glob "*.{ts,tsx}" "@supabase|supabase\.(from|rpc|auth|storage|channel)|getAuthenticatedServerClient|getAdminClient|getServerSupabase" app components hooks lib utils inngest
 ```
 
-Latest full local checks for the uncommitted SMS/USSD slice: 35 test files and
-147 tests passed; TypeScript passed; full ESLint reported 0 errors and 5
+Latest full local checks before the current Inngest route guard: 35 test files
+and 147 tests passed; TypeScript passed; full ESLint reported 0 errors and 5
 warnings in maps, news, skills, `SkillClassForm`, and `use-focus-trap`; the
-production build passed. These are local results, not live provider,
-Production endpoint, Vercel, or remote CI verification.
+production build passed. The current Inngest guard has 2 focused tests; the
+latest complete local checks now pass 36 test files and 149 tests, TypeScript,
+and production build, with the same 5 lint warnings. Production smoke checks
+are recorded above; the Inngest guard still needs deployment verification.

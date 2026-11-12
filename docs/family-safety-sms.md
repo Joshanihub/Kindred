@@ -59,4 +59,6 @@ Register the stable Preview deployment separately with Preview's Inngest
 environment. The endpoint exposes the supply matcher and bulk-SMS functions.
 Supply listings enqueue matching automatically. Bulk SMS delivery counts
 provider-level failures and retries failed recipients with bounded exponential
-backoff.
+backoff. Until both `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` are present,
+the endpoint returns a request-ID-bearing `503` instead of attempting to serve
+with incomplete configuration.
