@@ -4,7 +4,7 @@ import { beforeAll, afterAll, vi } from 'vitest'
 process.env.DATABASE_URL = 'postgresql://test:test@database.example.test/app'
 process.env.NEON_AUTH_BASE_URL = 'https://auth.example.test/neondb/auth'
 process.env.NEON_AUTH_COOKIE_SECRET = 'test-auth-cookie-secret'.repeat(2)
-process.env.MEDICAL_RECORDS_ENCRYPTION_KEY = 'test-medical-encryption-key'.repeat(2)
+process.env.MEDICAL_RECORDS_ENCRYPTION_KEY = Buffer.alloc(32, 1).toString('base64')
 process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
 process.env.STRIPE_SECRET_KEY = 'mock-stripe-secret-key'
 process.env.TWILIO_ACCOUNT_SID = 'mock-account-sid'

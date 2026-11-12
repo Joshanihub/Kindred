@@ -66,3 +66,18 @@ export async function completeIdempotency(
     if (result.rowCount !== 1) throw new Error('Unable to persist the idempotent response.')
   })
 }
+
+export async function releaseIdempotency(
+  userId: string,
+  endpoint: string,
+  key: string,
+): Promise<void> {
+  await withUserContext(userId, async (client) => {
+    await client.query(
+      `DELETE FROM public.idempotency_keys
+       WHERE user_id = $1 AND endpoint = $2 AND idempotency_key = $3
+         AND response_status IS NULL`,
+      [userId, endpoint, key],
+    )
+  })
+}

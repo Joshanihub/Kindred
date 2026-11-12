@@ -1,489 +1,395 @@
+import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
-import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
-import { decryptJsonPayload, encryptJsonPayload } from '@/lib/server-encryption'
 import { z } from 'zod'
+import { getCurrentApplicationUser } from '@/lib/auth/application-user'
+import { completeIdempotency, releaseIdempotency, reserveIdempotency } from '@/lib/db/idempotency'
+import {
+  addMedicalHistory,
+  createMedicalRecord,
+  deleteMedicalResource,
+  getMedicalHistory,
+  getMedicalRecord,
+  grantMedicalAccess,
+  medicalActionSchema,
+  medicalDeleteSchema,
+  medicalQuerySchema,
+  medicalUpdateSchema,
+  updateMedicalGrant,
+  updateMedicalHistory,
+  updateMedicalRecord,
+} from '@/lib/db/medical'
+import { errorLogger } from '@/lib/error-logger'
+import { hashJsonPayload, encryptJsonPayload, decryptJsonPayload } from '@/lib/server-encryption'
+import { parseJson, rateLimit } from '@/lib/api-security'
 
-type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
+const idempotencyKeyPattern = /^[A-Za-z0-9._:-]{8,128}$/
+const encryptedResponseSchema = z.object({
+  status: z.number().int().min(200).max(599),
+  body: z.record(z.string(), z.unknown()),
+}).strict()
+const encryptedResponseEnvelopeSchema = z.object({
+  encryptedPayload: z.string().min(1),
+}).strict()
 
-const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
-  z.union([
-    z.string(),
-    z.number().finite(),
-    z.boolean(),
-    z.null(),
-    z.array(jsonValueSchema),
-    z.record(z.string(), jsonValueSchema),
-  ]),
-)
+type MedicalResponse = {
+  status: number
+  body: Record<string, unknown>
+}
 
-const medicalActionSchema = z.discriminatedUnion('action', [
-  z.object({
-    action: z.literal('create_record'),
-    blood_type: z.string().trim().max(12).optional().nullable(),
-    allergies: jsonValueSchema.optional().nullable(),
-    chronic_conditions: jsonValueSchema.optional().nullable(),
-    medications: jsonValueSchema.optional().nullable(),
-    emergency_contacts: jsonValueSchema.optional().nullable(),
-  }),
-  z.object({
-    action: z.literal('add_history'),
-    record_id: z.string().uuid(),
-    event_type: z.string().trim().min(2).max(120),
-    event_date: z.string().datetime().optional().nullable(),
-    description: z.string().trim().max(3000).optional().nullable(),
-    provider_name: z.string().trim().max(160).optional().nullable(),
-    provider_location: z.string().trim().max(180).optional().nullable(),
-    documents: jsonValueSchema.optional().nullable(),
-  }),
-  z.object({
-    action: z.literal('grant_access'),
-    record_id: z.string().uuid(),
-    doctor_id: z.string().uuid(),
-    access_level: z.string().trim().min(2).max(80),
-    expires_at: z.string().datetime().optional().nullable(),
-  }),
-])
-
-const medicalUpdateSchema = z.object({
-  record_id: z.string().uuid().optional(),
-  event_id: z.string().uuid().optional(),
-  grant_id: z.string().uuid().optional(),
-  blood_type: z.string().trim().max(12).optional(),
-  allergies: jsonValueSchema.optional(),
-  chronic_conditions: jsonValueSchema.optional(),
-  medications: jsonValueSchema.optional(),
-  emergency_contacts: jsonValueSchema.optional(),
-  event_type: z.string().trim().min(2).max(120).optional(),
-  description: z.string().trim().max(3000).optional(),
-  access_level: z.string().trim().min(2).max(80).optional(),
-})
-
-export async function GET(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
-  console.log(JSON.stringify({
+function logRequest(
+  request: NextRequest,
+  action: string,
+  status: number,
+  startedAt: number,
+  userId: string | null,
+  requestId: string,
+): void {
+  console.info(JSON.stringify({
     timestamp: new Date().toISOString(),
-    route: request.nextUrl.pathname,
-    clientType: 'authenticated',
-    userId: authContext?.data?.user?.id,
-    action: 'GET',
-    status: 'attempt',
-    rlsEnforced: true,
-  }));
+    userId,
+    endpoint: request.nextUrl.pathname,
+    action,
+    status,
+    executionTimeMs: Date.now() - startedAt,
+    requestId,
+  }))
+}
+
+function errorResponse(
+  message: string,
+  code: string,
+  status: number,
+  requestId: string,
+) {
+  return NextResponse.json(
+    { error: message, code, statusCode: status, requestId },
+    { status, headers: { 'x-request-id': requestId } },
+  )
+}
+
+function getIdempotencyKey(request: NextRequest): string | null {
+  const key = request.headers.get('idempotency-key')
+  return key && idempotencyKeyPattern.test(key) ? key : null
+}
+
+async function idempotentResponse(
+  request: NextRequest,
+  userId: string,
+  endpoint: string,
+  requestId: string,
+  requestPayload: unknown,
+  operation: (requestId: string) => Promise<MedicalResponse>,
+): Promise<NextResponse> {
+  const key = getIdempotencyKey(request)
+  if (!key) {
+    return errorResponse(
+      'A valid Idempotency-Key header is required.',
+      'INVALID_IDEMPOTENCY_KEY',
+      400,
+      requestId,
+    )
+  }
+
+  const requestHash = hashJsonPayload(requestPayload)
+  const reservation = await reserveIdempotency(userId, endpoint, key, requestHash)
+  if (reservation.kind === 'mismatch') {
+    return errorResponse('The idempotency key was already used for a different request.', 'IDEMPOTENCY_MISMATCH', 409, requestId)
+  }
+  if (reservation.kind === 'pending') {
+    return errorResponse('This request is already being processed.', 'REQUEST_IN_PROGRESS', 409, requestId)
+  }
+  if (reservation.kind === 'replay') {
+    const envelope = encryptedResponseEnvelopeSchema.parse(reservation.body)
+    const cached = encryptedResponseSchema.parse(decryptJsonPayload(envelope.encryptedPayload))
+    return NextResponse.json(cached.body, {
+      status: cached.status,
+      headers: { 'x-request-id': requestId },
+    })
+  }
 
   try {
-    const limited = await rateLimit(request, 'medical:get', 30)
-    if (limited) return limited
-
-    const { searchParams } = new URL(request.url)
-    const endpoint = searchParams.get('endpoint') // records, history
-    if (endpoint === 'records') {
-      const auth = await requireUser(request, supabase)
-      if (auth.error || !auth.user) return auth.error
-
-      const { data, error } = await supabase
-        .from('medical_records')
-        .select('*')
-        .eq('user_id', auth.user.id)
-
-      if (error) throw error
-      const record = data?.[0] || null
-      return NextResponse.json({
-        records: record ? {
-          ...record,
-          decrypted: decryptJsonPayload(record.encrypted_payload),
-        } : null,
-      })
-    }
-
-    if (endpoint === 'history') {
-      const auth = await requireUser(request, supabase)
-      if (auth.error || !auth.user) return auth.error
-      const recordId = searchParams.get('record_id')
-      if (!recordId) return NextResponse.json({ error: 'record_id is required' }, { status: 400 })
-
-      const { data: record } = await supabase
-        .from('medical_records')
-        .select('id')
-        .eq('id', recordId)
-        .eq('user_id', auth.user.id)
-        .single()
-
-      if (!record) return NextResponse.json({ error: 'Record not found' }, { status: 404 })
-
-      const { data, error } = await supabase
-        .from('medical_history_events')
-        .select('*')
-        .eq('record_id', recordId)
-        .order('event_date', { ascending: false })
-
-      if (error) throw error
-      return NextResponse.json({
-        history: (data || []).map((event) => ({
-          ...event,
-          decrypted: decryptJsonPayload(event.encrypted_payload),
-        })),
-      })
-    }
-
-    return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
+    const response = await operation(requestId)
+    const encryptedResponse = encryptJsonPayload(response)
+    await completeIdempotency(userId, endpoint, key, response.status, {
+      encryptedPayload: encryptedResponse.encryptedPayload,
+    })
+    return NextResponse.json(response.body, {
+      status: response.status,
+      headers: { 'x-request-id': requestId },
+    })
   } catch (error) {
-    errorLogger.logServerError(error, { endpoint: 'medical', context: 'Error fetching medical data:' })
-    return NextResponse.json(
-      { error: 'Failed to fetch medical data' },
-      { status: 500 }
-    )
+    await releaseIdempotency(userId, endpoint, key)
+    throw error
+  }
+}
+
+async function getAuthenticatedUser() {
+  try {
+    return { user: await getCurrentApplicationUser(), unavailable: false }
+  } catch (error) {
+    errorLogger.logServerError(error, { endpoint: '/api/medical', context: 'medical-authentication' })
+    return { user: null, unavailable: true }
+  }
+}
+
+function isEncryptionConfigurationError(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('MEDICAL_RECORDS_ENCRYPTION_KEY')
+}
+
+export async function GET(request: NextRequest) {
+  const startedAt = Date.now()
+  const requestId = randomUUID()
+  const finish = (response: NextResponse, userId: string | null = null) => {
+    logRequest(request, 'GET', response.status, startedAt, userId, requestId)
+    return response
+  }
+  const limited = await rateLimit(request, 'medical:get', 30)
+  if (limited) return finish(limited)
+
+  const authentication = await getAuthenticatedUser()
+  if (!authentication.user) {
+    return finish(errorResponse(
+      authentication.unavailable ? 'Authentication is temporarily unavailable.' : 'Authentication required.',
+      authentication.unavailable ? 'AUTHENTICATION_UNAVAILABLE' : 'UNAUTHORIZED',
+      authentication.unavailable ? 503 : 401,
+      requestId,
+    ))
+  }
+  const user = authentication.user
+
+  const parsedQuery = medicalQuerySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams))
+  if (!parsedQuery.success) {
+    return finish(errorResponse('Invalid medical data query.', 'INVALID_QUERY', 400, requestId), user.id)
+  }
+
+  try {
+    if (parsedQuery.data.endpoint === 'records') {
+      const record = await getMedicalRecord(user.id, parsedQuery.data.record_id)
+      if (parsedQuery.data.record_id && !record) {
+        return finish(errorResponse('Medical record not found.', 'MEDICAL_RECORD_NOT_FOUND', 404, requestId), user.id)
+      }
+      return finish(NextResponse.json({ records: record }, { headers: { 'x-request-id': requestId } }), user.id)
+    }
+
+    const recordId = parsedQuery.data.record_id
+    if (!recordId) {
+      return finish(errorResponse('A medical record is required.', 'INVALID_QUERY', 400, requestId), user.id)
+    }
+    const history = await getMedicalHistory(user.id, recordId)
+    if (!history) {
+      return finish(errorResponse('Medical record not found.', 'MEDICAL_RECORD_NOT_FOUND', 404, requestId), user.id)
+    }
+    return finish(NextResponse.json({ history }, { headers: { 'x-request-id': requestId } }), user.id)
+  } catch (error) {
+    errorLogger.logServerError(error, {
+      endpoint: '/api/medical',
+      context: 'medical-get',
+      userId: user.id,
+      requestId,
+    })
+    const status = isEncryptionConfigurationError(error) ? 503 : 500
+    return finish(errorResponse(
+      status === 503 ? 'Medical data encryption is not configured.' : 'Unable to load medical data.',
+      status === 503 ? 'ENCRYPTION_UNAVAILABLE' : 'MEDICAL_READ_FAILED',
+      status,
+      requestId,
+    ), user.id)
   }
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
-  console.log(JSON.stringify({
-    timestamp: new Date().toISOString(),
-    route: request.nextUrl.pathname,
-    clientType: 'authenticated',
-    userId: authContext?.data?.user?.id,
-    action: 'POST',
-    status: 'attempt',
-    rlsEnforced: true,
-  }));
-
-  try {
-    const limited = await rateLimit(request, 'medical:post', 20)
-    if (limited) return limited
-
-    const auth = await requireUser(request, supabase)
-    if (auth.error || !auth.user) return auth.error
-
-    const parsed = await parseJson(request, medicalActionSchema)
-    if (parsed.error || !parsed.data) return parsed.error
-
-    if (parsed.data.action === 'create_record') {
-      const encrypted = encryptJsonPayload({
-        blood_type: parsed.data.blood_type,
-        allergies: parsed.data.allergies,
-        chronic_conditions: parsed.data.chronic_conditions,
-        medications: parsed.data.medications,
-        emergency_contacts: parsed.data.emergency_contacts,
-      })
-
-      const { data, error } = await supabase
-        .from('medical_records')
-        .insert([{
-          user_id: auth.user.id,
-          blood_type: null,
-          allergies: [],
-          chronic_conditions: [],
-          medications: [],
-          emergency_contacts: null,
-          encrypted_payload: encrypted.encryptedPayload,
-          encrypted_payload_hash: encrypted.hash,
-          encryption_key_id: encrypted.keyId,
-          record_encrypted: true
-        }])
-        .select()
-
-      if (error) throw error
-      return NextResponse.json({ record: data?.[0] }, { status: 201 })
-    }
-
-    if (parsed.data.action === 'add_history') {
-      const encrypted = encryptJsonPayload({
-        event_type: parsed.data.event_type,
-        event_date: parsed.data.event_date || new Date().toISOString(),
-        description: parsed.data.description,
-        provider_name: parsed.data.provider_name,
-        provider_location: parsed.data.provider_location,
-        documents: parsed.data.documents,
-      })
-
-      const { data, error } = await supabase
-        .from('medical_history_events')
-        .insert([{
-          record_id: parsed.data.record_id,
-          event_type: parsed.data.event_type,
-          event_date: parsed.data.event_date || new Date(),
-          description: null,
-          provider_name: null,
-          provider_location: null,
-          documents: null,
-          encrypted_payload: encrypted.encryptedPayload,
-          encrypted_payload_hash: encrypted.hash,
-          encryption_key_id: encrypted.keyId
-        }])
-        .select()
-
-      if (error) throw error
-      return NextResponse.json({ event: data?.[0] }, { status: 201 })
-    }
-
-    if (parsed.data.action === 'grant_access') {
-      const { data, error } = await supabase
-        .from('medical_access_grants')
-        .insert([{
-          record_id: parsed.data.record_id,
-          doctor_id: parsed.data.doctor_id,
-          access_level: parsed.data.access_level,
-          expires_at: parsed.data.expires_at || new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
-        }])
-        .select()
-
-      if (error) throw error
-      return NextResponse.json({ grant: data?.[0] }, { status: 201 })
-    }
-
-    return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
-  } catch (error) {
-    errorLogger.logServerError(error, { endpoint: 'medical', context: 'Error in medical:' })
-    return NextResponse.json(
-      { error: 'Failed to process medical request' },
-      { status: 500 }
-    )
+  const startedAt = Date.now()
+  const requestId = randomUUID()
+  const finish = (response: NextResponse, userId: string | null = null) => {
+    logRequest(request, 'POST', response.status, startedAt, userId, requestId)
+    return response
   }
+  const limited = await rateLimit(request, 'medical:post', 20)
+  if (limited) return finish(limited)
+
+  const authentication = await getAuthenticatedUser()
+  if (!authentication.user) {
+    return finish(errorResponse(
+      authentication.unavailable ? 'Authentication is temporarily unavailable.' : 'Authentication required.',
+      authentication.unavailable ? 'AUTHENTICATION_UNAVAILABLE' : 'UNAUTHORIZED',
+      authentication.unavailable ? 503 : 401,
+      requestId,
+    ))
+  }
+  const user = authentication.user
+
+  const parsed = await parseJson(request, medicalActionSchema)
+  if (parsed.error || !parsed.data) {
+    const status = parsed.error?.status ?? 400
+    return finish(errorResponse(
+      status === 403 ? 'Request origin verification failed.' : 'Invalid request body.',
+      status === 403 ? 'CSRF_REJECTED' : 'INVALID_BODY',
+      status,
+      requestId,
+    ), user.id)
+  }
+
+  const payload = parsed.data
+  return idempotentResponse(request, user.id, 'medical:POST', requestId, payload, async (id) => {
+    if (payload.action === 'create_record') {
+      const recordPayload = {
+        blood_type: payload.blood_type,
+        allergies: payload.allergies,
+        chronic_conditions: payload.chronic_conditions,
+        medications: payload.medications,
+        emergency_contacts: payload.emergency_contacts,
+      }
+      const record = await createMedicalRecord(user.id, recordPayload)
+      return record
+        ? { status: 201, body: { record } }
+        : { status: 409, body: { error: 'A medical record already exists.', code: 'MEDICAL_RECORD_EXISTS', statusCode: 409, requestId: id } }
+    }
+    if (payload.action === 'add_history') {
+      const historyPayload = {
+        record_id: payload.record_id,
+        event_type: payload.event_type,
+        event_date: payload.event_date,
+        description: payload.description,
+        provider_name: payload.provider_name,
+        provider_location: payload.provider_location,
+        documents: payload.documents,
+      }
+      const event = await addMedicalHistory(user.id, historyPayload)
+      return event
+        ? { status: 201, body: { event } }
+        : { status: 404, body: { error: 'Medical record not found.', code: 'MEDICAL_RECORD_NOT_FOUND', statusCode: 404, requestId: id } }
+    }
+
+    if (payload.expires_at && Date.parse(payload.expires_at) <= Date.now()) {
+      return { status: 400, body: { error: 'Access expiration must be in the future.', code: 'INVALID_EXPIRATION', statusCode: 400, requestId: id } }
+    }
+    const grant = await grantMedicalAccess(user.id, payload)
+    return grant
+      ? { status: 201, body: { grant } }
+      : { status: 404, body: { error: 'Medical record or provider not found.', code: 'MEDICAL_GRANT_TARGET_NOT_FOUND', statusCode: 404, requestId: id } }
+  }).catch((error: unknown) => {
+    errorLogger.logServerError(error, { endpoint: '/api/medical', context: 'medical-post', userId: user.id, requestId })
+    const status = isEncryptionConfigurationError(error) ? 503 : 500
+    return errorResponse(
+      status === 503 ? 'Medical data encryption is not configured.' : 'Unable to save medical data.',
+      status === 503 ? 'ENCRYPTION_UNAVAILABLE' : 'MEDICAL_WRITE_FAILED',
+      status,
+      requestId,
+    )
+  }).then((response) => finish(response, user.id))
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request);
-
-  try {
-    const limited = await rateLimit(request, 'medical:patch', 20)
-    if (limited) return limited
-
-    const auth = await requireUser(request, supabase)
-    if (auth.error || !auth.user) return auth.error
-
-    const parsed = await parseJson(request, medicalUpdateSchema)
-    if (parsed.error || !parsed.data) return parsed.error
-
-    const { record_id, event_id, grant_id, blood_type, allergies, chronic_conditions, medications, emergency_contacts, event_type, description, access_level } = parsed.data
-
-    if (record_id) {
-      // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
-        .from('medical_records')
-        .select('user_id')
-        .eq('id', record_id)
-        .single()
-
-      if (fetchError || existing?.user_id !== auth.user.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-      }
-
-      const encrypted = encryptJsonPayload({
-        blood_type,
-        allergies,
-        chronic_conditions,
-        medications,
-        emergency_contacts,
-      })
-
-      const updateData: Record<string, JsonValue> = {}
-      if (blood_type) updateData.blood_type = blood_type
-      if (allergies) updateData.allergies = allergies
-      if (chronic_conditions) updateData.chronic_conditions = chronic_conditions
-      if (medications) updateData.medications = medications
-      if (emergency_contacts) updateData.emergency_contacts = emergency_contacts
-      if (encrypted.encryptedPayload) updateData.encrypted_payload = encrypted.encryptedPayload
-      if (encrypted.hash) updateData.encrypted_payload_hash = encrypted.hash
-
-      const { data, error } = await supabase
-        .from('medical_records')
-        .update(updateData)
-        .eq('id', record_id)
-        .select()
-        .single()
-
-      if (error) throw error
-      return NextResponse.json({ record: data })
-    }
-
-    if (event_id) {
-      // Verify through record ownership
-      const { data: event, error: eventError } = await supabase
-        .from('medical_history_events')
-        .select('record_id')
-        .eq('id', event_id)
-        .single()
-
-      if (eventError || !event) throw eventError ?? new Error('Medical history event was not found.')
-
-      const { data: record, error: recordError } = await supabase
-        .from('medical_records')
-        .select('user_id')
-        .eq('id', event.record_id)
-        .single()
-
-      if (recordError || record?.user_id !== auth.user.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-      }
-
-      const encrypted = encryptJsonPayload({
-        event_type,
-        description,
-      })
-
-      const updateData: Record<string, JsonValue> = {}
-      if (event_type) updateData.event_type = event_type
-      if (description) updateData.description = description
-      if (encrypted.encryptedPayload) updateData.encrypted_payload = encrypted.encryptedPayload
-      if (encrypted.hash) updateData.encrypted_payload_hash = encrypted.hash
-
-      const { data, error } = await supabase
-        .from('medical_history_events')
-        .update(updateData)
-        .eq('id', event_id)
-        .select()
-        .single()
-
-      if (error) throw error
-      return NextResponse.json({ event: data })
-    }
-
-    if (grant_id) {
-      // Verify through record ownership
-      const { data: grant, error: grantError } = await supabase
-        .from('medical_access_grants')
-        .select('record_id')
-        .eq('id', grant_id)
-        .single()
-
-      if (grantError || !grant) throw grantError ?? new Error('Medical access grant was not found.')
-
-      const { data: record, error: recordError } = await supabase
-        .from('medical_records')
-        .select('user_id')
-        .eq('id', grant.record_id)
-        .single()
-
-      if (recordError || record?.user_id !== auth.user.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-      }
-
-      const updateData: Record<string, JsonValue> = {}
-      if (access_level) updateData.access_level = access_level
-
-      const { data, error } = await supabase
-        .from('medical_access_grants')
-        .update(updateData)
-        .eq('id', grant_id)
-        .select()
-        .single()
-
-      if (error) throw error
-      return NextResponse.json({ grant: data })
-    }
-
-    return NextResponse.json({ error: 'Missing required ID parameter' }, { status: 400 })
-  } catch (error) {
-    errorLogger.logServerError(error, { endpoint: 'medical', context: 'Error updating medical:' })
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
-    }
-    return NextResponse.json({ error: 'Failed to update medical' }, { status: 500 })
+  const startedAt = Date.now()
+  const requestId = randomUUID()
+  const finish = (response: NextResponse, userId: string | null = null) => {
+    logRequest(request, 'PATCH', response.status, startedAt, userId, requestId)
+    return response
   }
+  const limited = await rateLimit(request, 'medical:patch', 20)
+  if (limited) return finish(limited)
+
+  const authentication = await getAuthenticatedUser()
+  if (!authentication.user) {
+    return finish(errorResponse(
+      authentication.unavailable ? 'Authentication is temporarily unavailable.' : 'Authentication required.',
+      authentication.unavailable ? 'AUTHENTICATION_UNAVAILABLE' : 'UNAUTHORIZED',
+      authentication.unavailable ? 503 : 401,
+      requestId,
+    ))
+  }
+  const user = authentication.user
+
+  const parsed = await parseJson(request, medicalUpdateSchema)
+  if (parsed.error || !parsed.data) {
+    const status = parsed.error?.status ?? 400
+    return finish(errorResponse(
+      status === 403 ? 'Request origin verification failed.' : 'Invalid request body.',
+      status === 403 ? 'CSRF_REJECTED' : 'INVALID_BODY',
+      status,
+      requestId,
+    ), user.id)
+  }
+  const patch = parsed.data
+  return idempotentResponse(request, user.id, 'medical:PATCH', requestId, patch, async (id) => {
+    if (patch.record_id) {
+      const record = await updateMedicalRecord(user.id, patch.record_id, {
+        blood_type: patch.blood_type,
+        allergies: patch.allergies,
+        chronic_conditions: patch.chronic_conditions,
+        medications: patch.medications,
+        emergency_contacts: patch.emergency_contacts,
+      })
+      return record
+        ? { status: 200, body: { record } }
+        : { status: 404, body: { error: 'Medical record not found.', code: 'MEDICAL_RECORD_NOT_FOUND', statusCode: 404, requestId: id } }
+    }
+    if (patch.event_id) {
+      const event = await updateMedicalHistory(user.id, patch.event_id, {
+        event_type: patch.event_type,
+        event_date: patch.event_date,
+        description: patch.description,
+        provider_name: patch.provider_name,
+        provider_location: patch.provider_location,
+        documents: patch.documents,
+      })
+      return event
+        ? { status: 200, body: { event } }
+        : { status: 404, body: { error: 'Medical history event not found.', code: 'MEDICAL_HISTORY_NOT_FOUND', statusCode: 404, requestId: id } }
+    }
+    if (patch.grant_id) {
+      const grant = await updateMedicalGrant(user.id, patch.grant_id, {
+        access_level: patch.access_level,
+        expires_at: patch.expires_at,
+      })
+      return grant
+        ? { status: 200, body: { grant } }
+        : { status: 404, body: { error: 'Medical access grant not found.', code: 'MEDICAL_GRANT_NOT_FOUND', statusCode: 404, requestId: id } }
+    }
+    return { status: 400, body: { error: 'A medical resource is required.', code: 'INVALID_MEDICAL_RESOURCE', statusCode: 400, requestId: id } }
+  }).catch((error: unknown) => {
+    errorLogger.logServerError(error, { endpoint: '/api/medical', context: 'medical-patch', userId: user.id, requestId })
+    const status = isEncryptionConfigurationError(error) ? 503 : 500
+    return errorResponse(
+      status === 503 ? 'Medical data encryption is not configured.' : 'Unable to update medical data.',
+      status === 503 ? 'ENCRYPTION_UNAVAILABLE' : 'MEDICAL_UPDATE_FAILED',
+      status,
+      requestId,
+    )
+  }).then((response) => finish(response, user.id))
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request);
-
-  try {
-    const limited = await rateLimit(request, 'medical:delete', 10)
-    if (limited) return limited
-
-    const auth = await requireUser(request, supabase)
-    if (auth.error || !auth.user) return auth.error
-
-    const { searchParams } = new URL(request.url)
-    const type = searchParams.get('type') // record, event, grant
-    const id = searchParams.get('id')
-
-    if (!type || !id) {
-      return NextResponse.json({ error: 'Missing type or id parameter' }, { status: 400 })
-    }
-
-    if (type === 'record') {
-      // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
-        .from('medical_records')
-        .select('user_id')
-        .eq('id', id)
-        .single()
-
-      if (fetchError || existing?.user_id !== auth.user.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-      }
-
-      const { error } = await supabase
-        .from('medical_records')
-        .delete()
-        .eq('id', id)
-
-      if (error) throw error
-      return NextResponse.json({ success: true })
-    }
-
-    if (type === 'event') {
-      // Verify through record ownership
-      const { data: event, error: eventError } = await supabase
-        .from('medical_history_events')
-        .select('record_id')
-        .eq('id', id)
-        .single()
-
-      if (eventError || !event) throw eventError ?? new Error('Medical history event was not found.')
-
-      const { data: record, error: recordError } = await supabase
-        .from('medical_records')
-        .select('user_id')
-        .eq('id', event.record_id)
-        .single()
-
-      if (recordError || record?.user_id !== auth.user.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-      }
-
-      const { error } = await supabase
-        .from('medical_history_events')
-        .delete()
-        .eq('id', id)
-
-      if (error) throw error
-      return NextResponse.json({ success: true })
-    }
-
-    if (type === 'grant') {
-      // Verify through record ownership
-      const { data: grant, error: grantError } = await supabase
-        .from('medical_access_grants')
-        .select('record_id')
-        .eq('id', id)
-        .single()
-
-      if (grantError || !grant) throw grantError ?? new Error('Medical access grant was not found.')
-
-      const { data: record, error: recordError } = await supabase
-        .from('medical_records')
-        .select('user_id')
-        .eq('id', grant.record_id)
-        .single()
-
-      if (recordError || record?.user_id !== auth.user.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-      }
-
-      const { error } = await supabase
-        .from('medical_access_grants')
-        .delete()
-        .eq('id', id)
-
-      if (error) throw error
-      return NextResponse.json({ success: true })
-    }
-
-    return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
-  } catch (error) {
-    errorLogger.logServerError(error, { endpoint: 'medical', context: 'Error deleting medical:' })
-    return NextResponse.json({ error: 'Failed to delete medical' }, { status: 500 })
+  const startedAt = Date.now()
+  const requestId = randomUUID()
+  const finish = (response: NextResponse, userId: string | null = null) => {
+    logRequest(request, 'DELETE', response.status, startedAt, userId, requestId)
+    return response
   }
+  const limited = await rateLimit(request, 'medical:delete', 10)
+  if (limited) return finish(limited)
+
+  const authentication = await getAuthenticatedUser()
+  if (!authentication.user) {
+    return finish(errorResponse(
+      authentication.unavailable ? 'Authentication is temporarily unavailable.' : 'Authentication required.',
+      authentication.unavailable ? 'AUTHENTICATION_UNAVAILABLE' : 'UNAUTHORIZED',
+      authentication.unavailable ? 503 : 401,
+      requestId,
+    ))
+  }
+  const user = authentication.user
+
+  const parsed = medicalDeleteSchema.safeParse(Object.fromEntries(request.nextUrl.searchParams))
+  if (!parsed.success) return finish(errorResponse('Invalid medical resource identifier.', 'INVALID_QUERY', 400, requestId), user.id)
+
+  return idempotentResponse(request, user.id, 'medical:DELETE', requestId, parsed.data, async (id) => {
+    const deleted = await deleteMedicalResource(user.id, parsed.data.type, parsed.data.id)
+    return deleted
+      ? { status: 200, body: { success: true } }
+      : { status: 404, body: { error: 'Medical resource not found.', code: 'MEDICAL_RESOURCE_NOT_FOUND', statusCode: 404, requestId: id } }
+  }).catch((error: unknown) => {
+    errorLogger.logServerError(error, { endpoint: '/api/medical', context: 'medical-delete', userId: user.id, requestId })
+    return errorResponse('Unable to delete medical data.', 'MEDICAL_DELETE_FAILED', 500, requestId)
+  }).then((response) => finish(response, user.id))
 }
