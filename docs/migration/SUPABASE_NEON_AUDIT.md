@@ -3,17 +3,16 @@
 ## Latest verified state
 
 Audit date: 2026-11-12. This is a working inventory of remaining work, not a
-claim that the migration is complete. The last functional change is
-`9d01b20`; the Inngest configuration guard and SMS/USSD persistence are
-deployed to Production.
+claim that the migration is complete. The latest functional fix is
+`3d1c98e`, following the Inngest configuration guard and SMS/USSD persistence
+in `9d01b20`.
 
-The Production deployment for `9d01b20`
-(`dpl_6c1trsy45teFc1p983fC7nufZKbc`) is Ready, and
-`kindred-psi-lyart.vercel.app` resolves to it. Production smoke checks returned
-200 for `/api/health` and `/en/supply-hub`, 401 for unauthenticated
-`/api/tiers` and `/api/supply-chain`, and 200 for the public missing-person
-list. The unsigned Twilio webhook returned 503 because its auth token is not
-configured. `/api/inngest` now returns the request-ID-bearing
+The Production deployment for `3d1c98e`
+(`dpl_GaKK7wFrVgWtAKQR4Ekh3BZ7XcYp`) was Ready and smoke-tested through
+`kindred-psi-lyart.vercel.app`. Health, supply, medical, and family pages
+returned 200; unauthenticated medical reads, private family reads, supply API,
+and tier SMS returned 401. The unsigned Twilio webhook returned 503 because
+its auth token is not configured. `/api/inngest` returns the request-ID-bearing
 `INNGEST_NOT_CONFIGURED` 503 because the required Inngest keys are absent.
 
 ## Completed slices
@@ -24,7 +23,7 @@ configured. `/api/inngest` now returns the request-ID-bearing
 | Feature-flag storage | `lib/feature-flags.ts` uses Neon; migration `0006_feature_flags.sql` | `tests/unit/feature-flags.test.ts`; validation-branch schema, seed rows, policies, and checksum verified. |
 | Volunteer events and registrations | `app/api/volunteer/route.ts`, `lib/db/volunteers.ts`, volunteer listing page, and dashboard volunteer count use the Neon API/repository | `tests/integration/volunteer-route.test.ts`, `tests/unit/volunteers-repository.test.ts`; validation-branch runtime-role/RLS and capacity checks passed |
 | Core supply chain | `app/api/supply-chain/route.ts` uses Neon; migration 0013 | Deployed in commit `0c088af`; authenticated endpoint behavior still requires live user/workflow verification. |
-| Medical-record encryption | `lib/db/medical-records.ts`, `lib/server-encryption.ts`; migration 0014 | Commit `8668b8d`; encryption/key validation tests pass. Production/Preview key configuration and live authorized workflow remain unverified. |
+| Medical-record encryption | `lib/db/medical.ts`, `lib/server-encryption.ts`; migration 0014 | Commit `8668b8d` added encrypted records; commit `3d1c98e` makes missing-key deletes return 503 without reserving idempotency, and a retry succeeds after configuration in tests. Production/Preview key configuration and live authorized workflow remain unverified. |
 | Family safety and matching | Neon family repositories, encrypted relationship labels, idempotent check-ins, Inngest matching; migrations 0012 and 0015–0017 | Commits `1f22817`, `5695f79`, and `dce796b`; family/matching tests and schema checks passed. Live workflows remain blocked by missing provider configuration and empty production records. |
 | SMS/USSD persistence | Neon-backed `lib/sms-ussd-service.ts`; migrations 0018 for `sms_messages` and `ussd_sessions`; SMS/USSD tier actions use Neon Auth | Migration checksum `fb6c3e924d19fb83ae91bf844ccd2ace160d905b9f1369ad17b515cafbd54b84` applied to validation and Production on 2026-11-12; both tables have RLS enabled and four policies each. Commit `a151b9d` is deployed and its unauthenticated tier path returns 401. Live SMS delivery remains unverified. |
 
@@ -162,7 +161,7 @@ Representative source scan:
 rg --glob "*.{ts,tsx}" "@supabase|supabase\.(from|rpc|auth|storage|channel)|getAuthenticatedServerClient|getAdminClient|getServerSupabase" app components hooks lib utils inngest
 ```
 
-Latest full local checks pass 36 test files and 149 tests, TypeScript, and
+Latest full local checks pass 36 test files and 150 tests, TypeScript, and
 production build. Full ESLint reports 0 errors and 5 warnings in maps, news,
 skills, `SkillClassForm`, and `use-focus-trap`. Production smoke checks are
 recorded above; live Twilio and Inngest execution remain blocked by missing
