@@ -390,6 +390,12 @@ export async function DELETE(request: NextRequest) {
       : { status: 404, body: { error: 'Medical resource not found.', code: 'MEDICAL_RESOURCE_NOT_FOUND', statusCode: 404, requestId: id } }
   }).catch((error: unknown) => {
     errorLogger.logServerError(error, { endpoint: '/api/medical', context: 'medical-delete', userId: user.id, requestId })
-    return errorResponse('Unable to delete medical data.', 'MEDICAL_DELETE_FAILED', 500, requestId)
+    const status = isEncryptionConfigurationError(error) ? 503 : 500
+    return errorResponse(
+      status === 503 ? 'Medical data encryption is not configured.' : 'Unable to delete medical data.',
+      status === 503 ? 'ENCRYPTION_UNAVAILABLE' : 'MEDICAL_DELETE_FAILED',
+      status,
+      requestId,
+    )
   }).then((response) => finish(response, user.id))
 }

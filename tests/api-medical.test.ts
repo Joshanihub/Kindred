@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   getCurrentApplicationUser,
@@ -62,7 +62,7 @@ vi.mock('@/lib/api-security', async (importOriginal) => {
 vi.mock('@/lib/error-logger', () => ({ errorLogger: { logServerError: vi.fn() } }))
 
 import { decryptJsonPayload, encryptJsonPayload } from '@/lib/server-encryption'
-import { GET, POST } from '@/app/api/medical/route'
+import { DELETE, GET, POST } from '@/app/api/medical/route'
 
 const userId = '550e8400-e29b-41d4-a716-446655440000'
 const recordId = '550e8400-e29b-41d4-a716-446655440001'
@@ -73,6 +73,10 @@ describe('medical API', () => {
     rateLimit.mockResolvedValue(null)
     getCurrentApplicationUser.mockResolvedValue({ id: userId, email: 'user@example.com', role: 'user' })
     reserveIdempotency.mockResolvedValue({ kind: 'new' })
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('requires an authenticated user and validates the read query', async () => {
@@ -165,5 +169,34 @@ describe('medical API', () => {
     expect(response.status).toBe(201)
     expect(await response.json()).toMatchObject({ record: { decrypted: { blood_type: 'O+' } } })
     expect(createMedicalRecord).not.toHaveBeenCalled()
+  })
+
+  it('returns an encryption-unavailable response and permits a retry after key configuration', async () => {
+    vi.stubEnv('MEDICAL_RECORDS_ENCRYPTION_KEY', '')
+    const request = () => new NextRequest(
+      `http://localhost/api/medical?type=record&id=${recordId}`,
+      {
+        method: 'DELETE',
+        headers: { 'idempotency-key': 'medical-delete-1' },
+      },
+    )
+
+    const unavailable = await DELETE(request())
+
+    expect(unavailable.status).toBe(503)
+    expect(await unavailable.json()).toMatchObject({
+      code: 'ENCRYPTION_UNAVAILABLE',
+      statusCode: 503,
+    })
+    expect(reserveIdempotency).not.toHaveBeenCalled()
+    expect(deleteMedicalResource).not.toHaveBeenCalled()
+
+    vi.stubEnv('MEDICAL_RECORDS_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'))
+    deleteMedicalResource.mockResolvedValueOnce(true)
+
+    const retried = await DELETE(request())
+
+    expect(retried.status).toBe(200)
+    expect(deleteMedicalResource).toHaveBeenCalledWith(userId, 'record', recordId)
   })
 })
