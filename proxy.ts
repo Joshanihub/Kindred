@@ -1,5 +1,4 @@
-import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { AuthConfigurationError, getAuth } from '@/lib/auth/server'
 import createMiddleware from 'next-intl/middleware'
 import { locales, defaultLocale } from './i18n'
@@ -51,6 +50,26 @@ export default async function proxy(request: NextRequest) {
     }
   }
 
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
+  const isDev = process.env.NODE_ENV === 'development'
+  const cspHeader = `
+    default-src 'self';
+    script-src 'self' 'nonce-${nonce}' https://cdn.jsdelivr.net https://js.stripe.com ${isDev ? "'unsafe-eval'" : ''};
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+    img-src 'self' data: https: blob:;
+    font-src 'self' https://fonts.gstatic.com;
+    connect-src 'self' https: wss:;
+    frame-src https://js.stripe.com;
+    frame-ancestors 'self';
+    object-src 'none';
+    base-uri 'self';
+    form-action 'self';
+    upgrade-insecure-requests;
+  `.replace(/\s{2,}/g, ' ').trim()
+
+  request.headers.set('x-nonce', nonce)
+  request.headers.set('Content-Security-Policy', cspHeader)
+
   // 2. Handle Locale Redirection and Response Generation
   const requestId = crypto.randomUUID()
   request.headers.set('x-request-id', requestId)
@@ -96,33 +115,13 @@ export default async function proxy(request: NextRequest) {
   // 3. Add request and security headers
   const finalResponse = authResponse
   finalResponse.headers.set('X-Request-Id', requestId)
+  finalResponse.headers.set('Content-Security-Policy', cspHeader)
 
   // 4. Add security headers
-  const nonce = Buffer.from(Math.random().toString()).toString('base64').slice(0, 16)
-  
   finalResponse.headers.set('X-Frame-Options', 'SAMEORIGIN')
   finalResponse.headers.set('X-Content-Type-Options', 'nosniff')
   finalResponse.headers.set('X-XSS-Protection', '1; mode=block')
   finalResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
-
-  // Content Security Policy
-  const isDev = process.env.NODE_ENV === 'development'
-  const cspHeader = `
-    default-src 'self';
-    script-src 'self' 'nonce-${nonce}' https://cdn.jsdelivr.net https://js.stripe.com ${isDev ? "'unsafe-eval'" : ""};
-    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-    img-src 'self' data: https:;
-    font-src 'self' https://fonts.gstatic.com;
-    connect-src 'self' https: wss:;
-    frame-src https://js.stripe.com;
-    object-src 'none';
-    base-uri 'self';
-    form-action 'self';
-    upgrade-insecure-requests;
-  `.replace(/\n/g, ' ').replace(/  +/g, ' ')
-
-  finalResponse.headers.set('Content-Security-Policy', cspHeader)
-  finalResponse.headers.set('X-Nonce', nonce)
 
   // Permissions Policy
   finalResponse.headers.set('Permissions-Policy', 
