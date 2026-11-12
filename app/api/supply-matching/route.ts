@@ -1,62 +1,85 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { getCurrentApplicationUser } from '@/lib/auth/application-user'
+import { withUserContext } from '@/lib/neon'
+import { listSupplyOffers, listSupplyRequests } from '@/lib/db/supply-matching'
 import { inngest } from '@/inngest/client'
-import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { parseJson, rateLimit } from '@/lib/api-security'
 import { z } from 'zod'
 
 const supplyListingSchema = z.object({
   supply_type: z.string().trim().min(2).max(80),
-  quantity: z.coerce.number().positive(),
+  quantity: z.coerce.number().finite().positive(),
   unit: z.string().trim().min(1).max(40),
   location_name: z.string().trim().min(2).max(180),
-  latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
-  longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
+  latitude: z.coerce.number().finite().min(-90).max(90).optional().nullable(),
+  longitude: z.coerce.number().finite().min(-180).max(180).optional().nullable(),
   description: z.string().trim().max(2000).optional().nullable(),
   urgency_level: z.string().trim().max(40).optional().nullable(),
+  crisis_id: z.string().uuid().optional().nullable(),
   type: z.enum(['request', 'offer']),
 })
 
 const matchSchema = z.object({
   request_id: z.string().uuid(),
   offer_id: z.string().uuid(),
-  quantity_matched: z.coerce.number().positive(),
+  quantity_matched: z.coerce.number().finite().positive(),
 })
 
 const supplyUpdateSchema = z.object({
   supply_id: z.string().uuid(),
   status: z.enum(['open', 'available', 'matched', 'completed', 'cancelled']).optional(),
-  quantity: z.coerce.number().positive().optional(),
+  quantity: z.coerce.number().finite().positive().optional(),
   description: z.string().trim().max(2000).optional(),
 })
 
+const listQuerySchema = z.object({ type: z.enum(['requests', 'offers']).default('requests') })
+
+type SupplyItem = {
+  id: string
+  crisis_id: string | null
+  user_id?: string
+  supplier_id?: string
+  supply_type: string
+  quantity: number
+  unit: string
+  urgency_level: string | null
+  location_name: string
+  latitude: number | null
+  longitude: number | null
+  description: string | null
+  status: string
+  created_at: string
+  updated_at: string
+}
+
+type SupplyMatch = {
+  id: string
+  request_id: string
+  offer_id: string
+  quantity_matched: number
+  status: string
+  matched_at: string
+  matched_by: string
+}
+
+function unauthorized() {
+  return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+}
+
 export async function GET(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
-  console.log(JSON.stringify({
-    timestamp: new Date().toISOString(),
-    route: request.nextUrl.pathname,
-    clientType: 'authenticated',
-    userId: authContext?.data?.user?.id,
-    action: 'GET',
-    status: 'attempt',
-    rlsEnforced: true,
-  }));
-
   try {
-    const { searchParams } = new URL(request.url)
-    const type = searchParams.get('type') || 'requests' // requests or offers
+    const limited = await rateLimit(request, 'supply-matching:get', 60)
+    if (limited) return limited
 
-    const isRequestList = type === 'requests'
-    let query = supabase.from(isRequestList ? 'supply_requests' : 'supply_offers')
-      .select('*')
-      .eq('status', isRequestList ? 'open' : 'available')
+    const parsedQuery = listQuerySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams))
+    if (!parsedQuery.success) return NextResponse.json({ error: 'Invalid supply list type' }, { status: 400 })
 
-    const { data, error } = await query
-
-    if (error) throw error
+    const isRequestList = parsedQuery.data.type === 'requests'
+    const data = isRequestList ? await listSupplyRequests() : await listSupplyOffers()
 
     return NextResponse.json({
-      [isRequestList ? 'requests' : 'offers']: data || []
+      [isRequestList ? 'requests' : 'offers']: data,
     })
   } catch (error) {
     errorLogger.logServerError(error, { endpoint: 'supply-matching', context: 'Error fetching supplies:' })
@@ -68,58 +91,59 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
-  console.log(JSON.stringify({
-    timestamp: new Date().toISOString(),
-    route: request.nextUrl.pathname,
-    clientType: 'authenticated',
-    userId: authContext?.data?.user?.id,
-    action: 'POST',
-    status: 'attempt',
-    rlsEnforced: true,
-  }));
-
   try {
     const limited = await rateLimit(request, 'supply-matching:post', 30)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
-    if (auth.error || !auth.user) return auth.error
+    const user = await getCurrentApplicationUser()
+    if (!user) return unauthorized()
 
     const parsed = await parseJson(request, supplyListingSchema)
     if (parsed.error || !parsed.data) return parsed.error
 
-    const { supply_type, quantity, unit, location_name, latitude, longitude, description, urgency_level, type } = parsed.data
-
-    const isRequest = type === 'request'
-    const table = isRequest ? 'supply_requests' : 'supply_offers'
-    const payload = {
-      supply_type,
-      quantity,
-      unit,
-      location_name,
-      latitude,
-      longitude,
-      description,
-      created_by: auth.user.id,
-      ...(isRequest && { user_id: auth.user.id, urgency_level, status: 'open' }),
-      ...(!isRequest && { supplier_id: auth.user.id, status: 'available' })
-    }
-
-    const { data, error } = await supabase
-      .from(table)
-      .insert([payload])
-      .select()
-
-    if (error) throw error
-
-    // Phase 2: Trigger async matching job
-    await inngest.send({
-      name: 'supply.created',
-      data: { crisis_id: data?.[0]?.crisis_id || 'global', supply_id: data?.[0]?.id }
+    const input = parsed.data
+    const item = await withUserContext(user.id, async (client) => {
+      const result = input.type === 'request'
+        ? await client.query<SupplyItem>(
+          `INSERT INTO public.supply_requests
+             (crisis_id, user_id, supply_type, quantity, unit, urgency_level, location_name,
+              latitude, longitude, description, status, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'open', $2)
+           RETURNING id, crisis_id, user_id, supply_type, quantity::float8 AS quantity, unit,
+                     urgency_level, location_name, latitude, longitude, description, status,
+                     created_at, updated_at`,
+          [input.crisis_id ?? null, user.id, input.supply_type, input.quantity, input.unit,
+            input.urgency_level ?? 'medium', input.location_name, input.latitude ?? null,
+            input.longitude ?? null, input.description ?? null],
+        )
+        : await client.query<SupplyItem>(
+          `INSERT INTO public.supply_offers
+             (crisis_id, supplier_id, supply_type, quantity, unit, location_name,
+              latitude, longitude, description, status, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'available', $2)
+           RETURNING id, crisis_id, supplier_id, supply_type, quantity::float8 AS quantity, unit,
+                     NULL::text AS urgency_level, location_name, latitude, longitude, description,
+                     status, created_at, updated_at`,
+          [input.crisis_id ?? null, user.id, input.supply_type, input.quantity, input.unit,
+            input.location_name, input.latitude ?? null, input.longitude ?? null, input.description ?? null],
+        )
+      return result.rows[0]
     })
 
-    return NextResponse.json({ item: data?.[0] }, { status: 201 })
+    if (!item) return NextResponse.json({ error: 'Failed to create supply listing' }, { status: 500 })
+
+    let matchingQueued = true
+    try {
+      await inngest.send({
+        name: 'supply.created',
+        data: { crisis_id: item.crisis_id ?? 'global', supply_id: item.id },
+      })
+    } catch (error) {
+      matchingQueued = false
+      errorLogger.logServerError(error, { endpoint: 'supply-matching', context: 'Unable to queue automatic matching' })
+    }
+
+    return NextResponse.json({ item, matching_queued: matchingQueued }, { status: 201 })
   } catch (error) {
     errorLogger.logServerError(error, { endpoint: 'supply-matching', context: 'Error creating supply:' })
     return NextResponse.json(
@@ -131,43 +155,98 @@ export async function POST(request: NextRequest) {
 
 // Match supplies endpoint
 export async function PUT(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
-  console.log(JSON.stringify({
-    timestamp: new Date().toISOString(),
-    route: request.nextUrl.pathname,
-    clientType: 'authenticated',
-    userId: authContext?.data?.user?.id,
-    action: 'PUT',
-    status: 'attempt',
-    rlsEnforced: true,
-  }));
-
   try {
     const limited = await rateLimit(request, 'supply-matching:put', 30)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
-    if (auth.error || !auth.user) return auth.error
+    const user = await getCurrentApplicationUser()
+    if (!user) return unauthorized()
 
     const parsed = await parseJson(request, matchSchema)
     if (parsed.error || !parsed.data) return parsed.error
 
     const { request_id, offer_id, quantity_matched } = parsed.data
+    const result = await withUserContext(user.id, async (client) => {
+      const requestResult = await client.query<{
+        request_id: string
+        user_id: string
+        supply_type: string
+        quantity: number
+        unit: string
+        status: string
+      }>(
+        `SELECT id AS request_id, user_id, supply_type, quantity::float8 AS quantity, unit, status
+         FROM public.supply_requests
+         WHERE id = $1
+         FOR UPDATE`,
+        [request_id],
+      )
+      const requestRow = requestResult.rows[0]
+      if (!requestRow || requestRow.status !== 'open') return { kind: 'not-found' as const }
 
-    const { data, error } = await supabase
-      .from('supply_matches')
-      .insert([{
-        request_id,
-        offer_id,
-        quantity_matched,
-        status: 'pending',
-        matched_by: auth.user.id
-      }])
-      .select()
+      const offerResult = await client.query<{
+        offer_id: string
+        supplier_id: string
+        supply_type: string
+        quantity: number
+        unit: string
+        status: string
+      }>(
+        `SELECT id AS offer_id, supplier_id, supply_type, quantity::float8 AS quantity, unit, status
+         FROM public.supply_offers
+         WHERE id = $1
+         FOR UPDATE`,
+        [offer_id],
+      )
+      const offerRow = offerResult.rows[0]
+      if (!offerRow || offerRow.status !== 'available'
+        || requestRow.supply_type.trim().toLowerCase() !== offerRow.supply_type.trim().toLowerCase()
+        || requestRow.unit.trim().toLowerCase() !== offerRow.unit.trim().toLowerCase()
+        || (requestRow.user_id !== user.id && offerRow.supplier_id !== user.id)) {
+        return { kind: 'not-found' as const }
+      }
 
-    if (error) throw error
+      const balanceResult = await client.query<{
+        request_remaining: number
+        offer_remaining: number
+      }>(
+        `SELECT
+           GREATEST(r.quantity - COALESCE((
+             SELECT SUM(m.quantity_matched) FROM public.supply_matches m
+             WHERE m.request_id = r.id AND m.status IN ('pending', 'confirmed', 'in_transit', 'delivered')
+           ), 0), 0)::float8 AS request_remaining,
+           GREATEST(o.quantity - COALESCE((
+             SELECT SUM(m.quantity_matched) FROM public.supply_matches m
+             WHERE m.offer_id = o.id AND m.status IN ('pending', 'confirmed', 'in_transit', 'delivered')
+           ), 0), 0)::float8 AS offer_remaining
+         FROM public.supply_requests r
+         JOIN public.supply_offers o ON o.id = $2
+         WHERE r.id = $1`,
+        [request_id, offer_id],
+      )
+      const balances = balanceResult.rows[0]
+      if (!balances || quantity_matched > balances.request_remaining
+        || quantity_matched > balances.offer_remaining) {
+        return { kind: 'insufficient' as const }
+      }
 
-    return NextResponse.json({ match: data?.[0] })
+      const inserted = await client.query<SupplyMatch>(
+        `INSERT INTO public.supply_matches (request_id, offer_id, quantity_matched, status, matched_by)
+         VALUES ($1, $2, $3, 'pending', $4)
+         ON CONFLICT DO NOTHING
+         RETURNING id, request_id, offer_id, quantity_matched::float8 AS quantity_matched,
+                   status, matched_at, matched_by`,
+        [request_id, offer_id, quantity_matched, user.id],
+      )
+      return inserted.rows[0]
+        ? { kind: 'created' as const, match: inserted.rows[0] }
+        : { kind: 'duplicate' as const }
+    })
+
+    if (result.kind === 'not-found') return NextResponse.json({ error: 'Compatible supply pair not found' }, { status: 404 })
+    if (result.kind === 'insufficient') return NextResponse.json({ error: 'Requested quantity exceeds available supply' }, { status: 409 })
+    if (result.kind === 'duplicate') return NextResponse.json({ error: 'This supply pair is already matched' }, { status: 409 })
+    return NextResponse.json({ match: result.match }, { status: 201 })
   } catch (error) {
     errorLogger.logServerError(error, { endpoint: 'supply-matching', context: 'Error matching supplies:' })
     return NextResponse.json(
@@ -178,53 +257,60 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request);
-
   try {
     const limited = await rateLimit(request, 'supply-matching:patch', 20)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
-    if (auth.error || !auth.user) return auth.error
+    const user = await getCurrentApplicationUser()
+    if (!user) return unauthorized()
 
     const parsed = await parseJson(request, supplyUpdateSchema)
     if (parsed.error || !parsed.data) return parsed.error
 
     const { supply_id, status, quantity, description } = parsed.data
+    const item = await withUserContext(user.id, async (client) => {
+      const requestRow = await client.query<SupplyItem>(
+        `SELECT id, status FROM public.supply_requests WHERE id = $1 AND user_id = $2 FOR UPDATE`,
+        [supply_id, user.id],
+      )
+      if (requestRow.rows[0]) {
+        if (status && !['open', 'matched', 'completed', 'fulfilled', 'cancelled'].includes(status)) return null
+        const updated = await client.query<SupplyItem>(
+          `UPDATE public.supply_requests
+           SET status = COALESCE($3, status), quantity = COALESCE($4, quantity),
+               description = COALESCE($5, description), updated_at = now()
+           WHERE id = $1 AND user_id = $2
+           RETURNING id, crisis_id, user_id, supply_type, quantity::float8 AS quantity, unit,
+                     urgency_level, location_name, latitude, longitude, description, status,
+                     created_at, updated_at`,
+          [supply_id, user.id, status ?? null, quantity ?? null, description ?? null],
+        )
+        return updated.rows[0] ?? null
+      }
 
-    // Verify ownership (check both request and offer tables)
-    const { data: requestData } = await supabase
-      .from('supply_requests')
-      .select('user_id')
-      .eq('id', supply_id)
-      .single()
+      const offerRow = await client.query<SupplyItem>(
+        `SELECT id, status FROM public.supply_offers WHERE id = $1 AND supplier_id = $2 FOR UPDATE`,
+        [supply_id, user.id],
+      )
+      if (!offerRow.rows[0]
+        || (status && !['available', 'matched', 'delivered', 'expired', 'completed', 'cancelled'].includes(status))) {
+        return null
+      }
+      const updated = await client.query<SupplyItem>(
+        `UPDATE public.supply_offers
+         SET status = COALESCE($3, status), quantity = COALESCE($4, quantity),
+             description = COALESCE($5, description), updated_at = now()
+         WHERE id = $1 AND supplier_id = $2
+         RETURNING id, crisis_id, supplier_id, supply_type, quantity::float8 AS quantity, unit,
+                   NULL::text AS urgency_level, location_name, latitude, longitude, description,
+                   status, created_at, updated_at`,
+        [supply_id, user.id, status ?? null, quantity ?? null, description ?? null],
+      )
+      return updated.rows[0] ?? null
+    })
 
-    const { data: offerData } = await supabase
-      .from('supply_offers')
-      .select('supplier_id')
-      .eq('id', supply_id)
-      .single()
-
-    const owner = requestData?.user_id || offerData?.supplier_id
-    if (owner !== auth.user.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-    }
-
-    const updateData: Record<string, string | number> = {}
-    if (status) updateData.status = status
-    if (quantity) updateData.quantity = quantity
-    if (description) updateData.description = description
-
-    const table = requestData ? 'supply_requests' : 'supply_offers'
-    const { data, error } = await supabase
-      .from(table)
-      .update(updateData)
-      .eq('id', supply_id)
-      .select()
-      .single()
-
-    if (error) throw error
-    return NextResponse.json({ item: data })
+    if (!item) return NextResponse.json({ error: 'Supply listing not found or update is invalid' }, { status: 404 })
+    return NextResponse.json({ item })
   } catch (error) {
     errorLogger.logServerError(error, { endpoint: 'supply-matching', context: 'Error updating supply:' })
     if (error instanceof z.ZodError) {
@@ -235,47 +321,31 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request);
-
   try {
     const limited = await rateLimit(request, 'supply-matching:delete', 10)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
-    if (auth.error || !auth.user) return auth.error
+    const user = await getCurrentApplicationUser()
+    if (!user) return unauthorized()
 
-    const { searchParams } = new URL(request.url)
-    const supply_id = searchParams.get('id')
+    const parsedQuery = z.object({ id: z.string().uuid() }).safeParse(
+      Object.fromEntries(request.nextUrl.searchParams),
+    )
+    if (!parsedQuery.success) return NextResponse.json({ error: 'A valid id is required' }, { status: 400 })
 
-    if (!supply_id) {
-      return NextResponse.json({ error: 'Missing id parameter' }, { status: 400 })
-    }
-
-    // Verify ownership
-    const { data: requestData } = await supabase
-      .from('supply_requests')
-      .select('user_id')
-      .eq('id', supply_id)
-      .single()
-
-    const { data: offerData } = await supabase
-      .from('supply_offers')
-      .select('supplier_id')
-      .eq('id', supply_id)
-      .single()
-
-    const owner = requestData?.user_id || offerData?.supplier_id
-    if (owner !== auth.user.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-    }
-
-    const table = requestData ? 'supply_requests' : 'supply_offers'
-    const { error } = await supabase
-      .from(table)
-      .delete()
-      .eq('id', supply_id)
-
-    if (error) throw error
+    const deleted = await withUserContext(user.id, async (client) => {
+      const requestDelete = await client.query(
+        `DELETE FROM public.supply_requests WHERE id = $1 AND user_id = $2 RETURNING id`,
+        [parsedQuery.data.id, user.id],
+      )
+      if (requestDelete.rowCount) return true
+      const offerDelete = await client.query(
+        `DELETE FROM public.supply_offers WHERE id = $1 AND supplier_id = $2 RETURNING id`,
+        [parsedQuery.data.id, user.id],
+      )
+      return Boolean(offerDelete.rowCount)
+    })
+    if (!deleted) return NextResponse.json({ error: 'Supply listing not found' }, { status: 404 })
     return NextResponse.json({ success: true })
   } catch (error) {
     errorLogger.logServerError(error, { endpoint: 'supply-matching', context: 'Error deleting supply:' })

@@ -3,8 +3,8 @@ import { supplyCreatedEventSchema } from '@/inngest/functions/match-supplies'
 
 describe('supply.created event validation', () => {
   it('accepts a valid crisis ID', () => {
-    expect(supplyCreatedEventSchema.parse({ crisis_id: 'crisis-123' })).toEqual({
-      crisis_id: 'crisis-123',
+    expect(supplyCreatedEventSchema.parse({ crisis_id: '550e8400-e29b-41d4-a716-446655440000' })).toEqual({
+      crisis_id: '550e8400-e29b-41d4-a716-446655440000',
     })
   })
 

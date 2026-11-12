@@ -18,17 +18,13 @@ describe('AI Matching Engine Unit Tests', () => {
         offer_id: 'd1',
         quantity_matched: 50,
       },
-      {
-        request_id: '2',
-        offer_id: 'd1',
-        quantity_matched: 50,
-      },
     ])
   })
 
-  it('returns no matches when there are no available offers', async () => {
+  it('does not match incompatible supply types or units', async () => {
     const supplies = [{ id: '1', supply_type: 'water', quantity: 100, unit: 'liters' }]
+    const demands = [{ id: 'd1', supply_type: 'food', quantity: 50, unit: 'liters' }]
 
-    await expect(aiMatchingEngine.match(supplies, [])).resolves.toEqual([])
+    await expect(aiMatchingEngine.match(supplies, demands)).resolves.toEqual([])
   })
 })

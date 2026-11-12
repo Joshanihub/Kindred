@@ -6,7 +6,8 @@ import { z } from 'zod'
 import { createUSSDSession } from '@/lib/sms-ussd-service'
 import { inngest } from '@/inngest/client'
 import { processVoiceCommand } from '@/lib/voice-interface'
-import { findMatches, type AuthenticatedClient } from '@/lib/ai-matching-engine'
+import { findMatches } from '@/lib/ai-matching-engine'
+import { getCurrentApplicationUser } from '@/lib/auth/application-user'
 import { monitorCrisisSources } from '@/lib/crisis-detection'
 import { submitVerificationVote } from '@/lib/verification-system'
 import { createNGOAPICredentials, ingestNGOData } from '@/lib/ngo-integration'
@@ -163,17 +164,6 @@ const adminActions = new Set([
 ])
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
-  console.log(JSON.stringify({
-    timestamp: new Date().toISOString(),
-    route: request.nextUrl.pathname,
-    clientType: 'authenticated',
-    userId: authContext?.data?.user?.id,
-    action: 'POST',
-    status: 'attempt',
-    rlsEnforced: true,
-  }));
-
   try {
     const limited = await rateLimit(request, 'tiers:post', 30)
     if (limited) return limited
@@ -183,6 +173,17 @@ export async function POST(request: NextRequest) {
 
     const action = parsed.data.action
     const payload = parsed.data.payload ?? {}
+
+    if (action === 'find-matches') {
+      const user = await getCurrentApplicationUser()
+      if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      if (!(await isFeatureEnabled('tier_3_ai_matching', user.id))) {
+        return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
+      }
+      return await handleMatching(payload, user.id)
+    }
+
+    const { client: supabase } = await getAuthenticatedServerClient(request)
     const auth = adminActions.has(action)
       ? await requireRole(request, supabase, ['admin', 'moderator'])
       : await requireUser(request, supabase)
@@ -196,12 +197,6 @@ export async function POST(request: NextRequest) {
 
     switch (action) {
       // TIER 3
-      case 'find-matches':
-        if (!(await isFeatureEnabled('tier_3_ai_matching', payload.userId))) {
-          return NextResponse.json({ error: 'Feature disabled' }, { status: 403 })
-        }
-        return await handleMatching(payload, supabase)
-
       // TIER 5
       case 'send-sms':
         if (!(await isFeatureEnabled('tier_5_sms_ussd', payload.userId))) {
@@ -313,17 +308,16 @@ async function handleVoiceCommand(payload: TierPayload) {
   return NextResponse.json(result)
 }
 
-async function handleMatching(payload: TierPayload, supabase: AuthenticatedClient) {
+async function handleMatching(payload: TierPayload, applicationUserId: string) {
   const matches = await findMatches(
     {
       requestType: required(payload.type, 'type'),
-      userId: required(payload.userId, 'userId'),
+      userId: applicationUserId,
       requirements: payload.requirements || {},
       urgency: payload.urgency || 'MEDIUM',
       location: payload.location,
       preferences: payload.preferences,
     },
-    supabase,
   )
   return NextResponse.json({ matches })
 }
