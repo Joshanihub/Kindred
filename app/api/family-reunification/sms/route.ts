@@ -1,8 +1,8 @@
 import { createHmac, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
 import { rateLimit } from '@/lib/api-security'
+import { createSafetyCheckin, findUserIdByPhone } from '@/lib/db/family-safety'
 import { z } from 'zod'
 
 function normalizePhone(phone: string) {
@@ -17,7 +17,14 @@ function parseStatus(body: string) {
 }
 
 function twiml(message: string, status = 200) {
-  return new NextResponse(`<Response><Message>${message}</Message></Response>`, {
+  const escapedMessage = message.replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&apos;',
+  })[character] ?? character)
+  return new NextResponse(`<Response><Message>${escapedMessage}</Message></Response>`, {
     status,
     headers: { 'Content-Type': 'text/xml' },
   })
@@ -26,13 +33,8 @@ function twiml(message: string, status = 200) {
 async function readPayload(request: NextRequest) {
   const contentType = request.headers.get('content-type') || ''
 
-  if (contentType.includes('application/json')) {
-    const body = await request.json()
-    return {
-      from: String(body.From || body.from || body.phoneNumber || ''),
-      message: String(body.Body || body.body || body.text || ''),
-      params: Object.fromEntries(Object.entries(body).map(([key, value]) => [key, String(value)])),
-    }
+  if (!contentType.includes('application/x-www-form-urlencoded') && !contentType.includes('multipart/form-data')) {
+    return { from: '', message: '', params: {} as Record<string, string> }
   }
 
   const form = await request.formData()
@@ -48,8 +50,7 @@ function verifyTwilioSignature(request: NextRequest, params: Record<string, stri
   const authToken = process.env.TWILIO_AUTH_TOKEN
   const signature = request.headers.get('x-twilio-signature')
 
-  if (!authToken) return true
-  if (!signature) return false
+  if (!authToken || !signature) return false
 
   const url = request.url
   const signed = Object.keys(params)
@@ -70,20 +71,13 @@ const smsPayloadSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
-  console.log(JSON.stringify({
-    timestamp: new Date().toISOString(),
-    route: request.nextUrl.pathname,
-    clientType: 'authenticated',
-    userId: authContext?.data?.user?.id,
-    action: 'POST',
-    status: 'attempt',
-    rlsEnforced: true,
-  }));
-
   try {
     const limited = await rateLimit(request, 'family-sms-checkin', 60)
     if (limited) return limited
+
+    if (!process.env.TWILIO_AUTH_TOKEN) {
+      return twiml('ACCORD SMS check-ins are not configured.', 503)
+    }
 
     const rawPayload = await readPayload(request)
     const parsed = smsPayloadSchema.safeParse(rawPayload)
@@ -96,7 +90,7 @@ export async function POST(request: NextRequest) {
     const phone = normalizePhone(payload.from)
     const body = payload.message.trim()
 
-    if (!phone || !body) {
+    if (!/^\+[1-9]\d{6,14}$/.test(phone) || !body) {
       return twiml('ACCORD could not read your phone number or message.', 400)
     }
 
@@ -104,28 +98,23 @@ export async function POST(request: NextRequest) {
       return twiml('ACCORD could not verify this SMS provider request.', 403)
     }
 
-    const { data: user, error: userError } = await supabase
-      .from('users')
-      .select('id')
-      .eq('phone_number', phone)
-      .single()
-
-    if (userError || !user) {
+    const userId = await findUserIdByPhone(phone)
+    if (!userId) {
       return twiml('ACCORD did not find a profile for this phone number. Sign in and add your phone number first.', 404)
     }
 
-    const { error } = await supabase.from('safety_checkins').insert({
-      user_id: user.id,
+    await createSafetyCheckin(userId, {
       status: parseStatus(body),
       message: body,
-      sent_via: 'sms',
+      sentVia: 'sms',
     })
-
-    if (error) throw error
 
     return twiml('ACCORD received your safety check-in.')
   } catch (error) {
     errorLogger.logServerError(error, { endpoint: 'family-reunification/sms', context: 'Error processing SMS check-in:' })
+    if (error instanceof Error && error.message.includes('MEDICAL_RECORDS_ENCRYPTION_KEY')) {
+      return twiml('ACCORD SMS check-ins are temporarily unavailable.', 503)
+    }
     return twiml('ACCORD could not process your check-in right now.', 500)
   }
 }

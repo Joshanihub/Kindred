@@ -1,13 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
-import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
+import { getCurrentApplicationUser } from '@/lib/auth/application-user'
+import {
+  createFamilyConnection,
+  createMissingPerson,
+  createSafetyCheckin,
+  deleteFamilyConnection,
+  deleteMissingPerson,
+  listFamilyData,
+  listMissingPersons,
+  updateFamilyConnection,
+  updateMissingPerson,
+} from '@/lib/db/family-safety'
+import { parseJson, rateLimit } from '@/lib/api-security'
 import { z } from 'zod'
 
 const familySafetyActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('add_family'),
-    family_member_id: z.string().trim().max(200),
+    family_member_id: z.string().uuid(),
     relation: z.string().trim().min(1).max(80),
   }),
   z.object({
@@ -21,10 +32,10 @@ const familySafetyActionSchema = z.discriminatedUnion('action', [
     action: z.literal('report_missing'),
     first_name: z.string().trim().min(1).max(100),
     last_name: z.string().trim().min(1).max(100),
-    age: z.number().int().positive().max(150).optional().nullable(),
-    gender: z.string().trim().max(50).optional(),
-    description: z.string().trim().max(2000),
-    last_seen_location: z.string().trim().max(200),
+    age: z.coerce.number().int().min(0).max(130).optional().nullable(),
+    gender: z.string().trim().max(80).optional(),
+    description: z.string().trim().max(3000).optional(),
+    last_seen_location: z.string().trim().max(180).optional(),
     photo_url: z.string().url().optional().nullable(),
   }),
 ])
@@ -38,89 +49,60 @@ const familySafetyUpdateSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('update_missing'),
     missing_person_id: z.string().uuid(),
-    status: z.enum(['active', 'found', 'resolved']).optional(),
+    status: z.enum(['active', 'found', 'resolved', 'reunited', 'closed']).optional(),
     description: z.string().trim().max(2000).optional(),
   }),
 ])
 
-export async function GET(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
-  console.log(JSON.stringify({
-    timestamp: new Date().toISOString(),
-    route: request.nextUrl.pathname,
-    clientType: 'authenticated',
-    userId: authContext?.data?.user?.id,
-    action: 'GET',
-    status: 'attempt',
-    rlsEnforced: true,
-  }))
+const familyEndpointSchema = z.object({
+  endpoint: z.enum(['missing', 'safety', 'family']),
+}).strict()
 
+export async function GET(request: NextRequest) {
   try {
     const limited = await rateLimit(request, 'family-safety:get', 30)
     if (limited) return limited
 
     const { searchParams } = new URL(request.url)
-    const endpoint = searchParams.get('endpoint') // missing, safety, family
+    const parsedQuery = familyEndpointSchema.safeParse(Object.fromEntries(searchParams))
+    if (!parsedQuery.success) {
+      return NextResponse.json({ error: 'A valid endpoint is required' }, { status: 400 })
+    }
+    const endpoint = parsedQuery.data.endpoint
 
     if (endpoint === 'missing') {
-      // Public endpoint - no auth required
-      const { data, error } = await supabase
-        .from('missing_persons')
-        .select('*')
-        .eq('status', 'active')
-        .order('created_at', { ascending: false })
-        .limit(100)
-
-      if (error) throw error
-      return NextResponse.json({ missing_persons: data || [] })
+      return NextResponse.json({ missing_persons: await listMissingPersons() })
     }
 
-    // Private endpoints - require auth
-    const auth = await requireUser(request, supabase)
-    if (auth.error || !auth.user) return auth.error
+    const user = await getCurrentApplicationUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const familyData = await listFamilyData(user.id)
 
     if (endpoint === 'safety') {
-      const { data, error } = await supabase
-        .from('safety_checkins')
-        .select('*')
-        .eq('user_id', auth.user.id)
-        .order('created_at', { ascending: false })
-        .limit(50)
-
-      if (error) throw error
-      return NextResponse.json({ checkins: data || [] })
+      return NextResponse.json({ checkins: familyData.checkins })
     }
 
     if (endpoint === 'family') {
-      const { data, error } = await supabase
-        .from('family_connections')
-        .select('*')
-        .eq('user_id', auth.user.id)
-        .order('created_at', { ascending: false })
-
-      if (error) throw error
-      return NextResponse.json({ family_members: data || [] })
+      return NextResponse.json({ family_members: familyData.family })
     }
 
     return NextResponse.json({ error: 'Invalid endpoint' }, { status: 400 })
   } catch (error) {
     errorLogger.logServerError(error, { endpoint: 'family-safety', context: 'Error fetching family safety data:' })
     return NextResponse.json(
-      { error: 'Failed to fetch family safety data' },
-      { status: 500 }
+      { error: 'Family safety data is unavailable' },
+      { status: error instanceof Error && error.message.includes('MEDICAL_RECORDS_ENCRYPTION_KEY') ? 503 : 500 },
     )
   }
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request)
-
   try {
     const limited = await rateLimit(request, 'family-safety:post', 20)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
-    if (auth.error || !auth.user) return auth.error
+    const user = await getCurrentApplicationUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const parsed = await parseJson(request, familySafetyActionSchema)
     if (parsed.error || !parsed.data) return parsed.error
@@ -128,61 +110,42 @@ export async function POST(request: NextRequest) {
     const payload = parsed.data
 
     if (payload.action === 'add_family') {
-      const { data, error } = await supabase
-        .from('family_connections')
-        .insert({
-          user_id: auth.user.id,
-          family_member_id: payload.family_member_id || null,
-          relation: payload.relation,
-        })
-        .select()
-        .single()
-
-      if (error) throw error
-      return NextResponse.json({ family_connection: data }, { status: 201 })
+      const familyConnection = await createFamilyConnection(user.id, payload.family_member_id, payload.relation)
+      if (!familyConnection) return NextResponse.json({ error: 'Unable to save family connection' }, { status: 500 })
+      return NextResponse.json({ family_connection: familyConnection }, { status: 201 })
     }
 
     if (payload.action === 'checkin') {
-      const { data, error } = await supabase
-        .from('safety_checkins')
-        .insert({
-          user_id: auth.user.id,
-          status: payload.status,
-          location: payload.location || null,
-          message: payload.message,
-          sent_via: payload.sent_via,
-        })
-        .select()
-        .single()
-
-      if (error) throw error
-      return NextResponse.json({ checkin: data }, { status: 201 })
+      const checkin = await createSafetyCheckin(user.id, {
+        status: payload.status,
+        location: payload.location,
+        message: payload.message,
+        sentVia: payload.sent_via ?? 'web',
+      })
+      if (!checkin) return NextResponse.json({ error: 'Unable to record safety check-in' }, { status: 500 })
+      return NextResponse.json({ checkin }, { status: 201 })
     }
 
     if (payload.action === 'report_missing') {
-      const { data, error } = await supabase
-        .from('missing_persons')
-        .insert({
-          reported_by_user_id: auth.user.id,
-          first_name: payload.first_name,
-          last_name: payload.last_name,
-          age: payload.age || null,
-          gender: payload.gender || null,
-          description: payload.description,
-          last_seen_location: payload.last_seen_location,
-          photo_url: payload.photo_url || null,
-          status: 'active',
-        })
-        .select()
-        .single()
-
-      if (error) throw error
-      return NextResponse.json({ missing_person: data }, { status: 201 })
+      const person = await createMissingPerson(user.id, {
+        first_name: payload.first_name,
+        last_name: payload.last_name,
+        age: payload.age ?? null,
+        gender: payload.gender || null,
+        description: payload.description || null,
+        last_seen_location: payload.last_seen_location || null,
+        photo_url: payload.photo_url || null,
+      })
+      if (!person) return NextResponse.json({ error: 'Unable to submit missing-person report' }, { status: 500 })
+      return NextResponse.json({ missing_person: person }, { status: 201 })
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
     errorLogger.logServerError(error, { endpoint: 'family-safety', context: 'Error in family safety POST:' })
+    if (error instanceof Error && error.message.includes('MEDICAL_RECORDS_ENCRYPTION_KEY')) {
+      return NextResponse.json({ error: 'Family safety encryption is not configured' }, { status: 503 })
+    }
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
@@ -191,14 +154,12 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request)
-
   try {
     const limited = await rateLimit(request, 'family-safety:patch', 20)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
-    if (auth.error || !auth.user) return auth.error
+    const user = await getCurrentApplicationUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const parsed = await parseJson(request, familySafetyUpdateSchema)
     if (parsed.error || !parsed.data) return parsed.error
@@ -206,58 +167,28 @@ export async function PATCH(request: NextRequest) {
     const payload = parsed.data
 
     if (payload.action === 'update_family') {
-      // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
-        .from('family_connections')
-        .select('user_id')
-        .eq('id', payload.connection_id)
-        .single()
-
-      if (fetchError || existing?.user_id !== auth.user.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-      }
-
-      const { data, error } = await supabase
-        .from('family_connections')
-        .update({ relation: payload.relation })
-        .eq('id', payload.connection_id)
-        .select()
-        .single()
-
-      if (error) throw error
-      return NextResponse.json({ family_connection: data })
+      if (!payload.relation) return NextResponse.json({ error: 'A relation is required' }, { status: 400 })
+      const familyConnection = await updateFamilyConnection(user.id, payload.connection_id, payload.relation)
+      if (!familyConnection) return NextResponse.json({ error: 'Family connection not found' }, { status: 404 })
+      return NextResponse.json({ family_connection: familyConnection })
     }
 
     if (payload.action === 'update_missing') {
-      // Verify ownership or admin
-      const { data: existing, error: fetchError } = await supabase
-        .from('missing_persons')
-        .select('reported_by_user_id')
-        .eq('id', payload.missing_person_id)
-        .single()
-
-      if (fetchError || existing?.reported_by_user_id !== auth.user.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-      }
-
-      const updateData: Partial<Record<'status' | 'description', string>> = {}
-      if (payload.status) updateData.status = payload.status
-      if (payload.description) updateData.description = payload.description
-
-      const { data, error } = await supabase
-        .from('missing_persons')
-        .update(updateData)
-        .eq('id', payload.missing_person_id)
-        .select()
-        .single()
-
-      if (error) throw error
-      return NextResponse.json({ missing_person: data })
+      const status = payload.status === 'active' ? 'missing' : payload.status === 'resolved' ? 'reunited' : payload.status
+      const person = await updateMissingPerson(user.id, payload.missing_person_id, {
+        status,
+        description: payload.description,
+      })
+      if (!person) return NextResponse.json({ error: 'Missing-person report not found' }, { status: 404 })
+      return NextResponse.json({ missing_person: person })
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error) {
     errorLogger.logServerError(error, { endpoint: 'family-safety', context: 'Error in family safety PATCH:' })
+    if (error instanceof Error && error.message.includes('MEDICAL_RECORDS_ENCRYPTION_KEY')) {
+      return NextResponse.json({ error: 'Family safety encryption is not configured' }, { status: 503 })
+    }
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid payload', details: error.errors }, { status: 400 })
     }
@@ -266,66 +197,23 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request)
-
   try {
     const limited = await rateLimit(request, 'family-safety:delete', 10)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
-    if (auth.error || !auth.user) return auth.error
+    const user = await getCurrentApplicationUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const { searchParams } = new URL(request.url)
-    const type = searchParams.get('type') // connection or missing
-    const id = searchParams.get('id')
+    const parsedQuery = z.object({ type: z.enum(['connection', 'missing']), id: z.string().uuid() })
+      .safeParse(Object.fromEntries(searchParams))
+    if (!parsedQuery.success) return NextResponse.json({ error: 'A valid type and id are required' }, { status: 400 })
 
-    if (!type || !id) {
-      return NextResponse.json({ error: 'Missing type or id parameter' }, { status: 400 })
-    }
-
-    if (type === 'connection') {
-      // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
-        .from('family_connections')
-        .select('user_id')
-        .eq('id', id)
-        .single()
-
-      if (fetchError || existing?.user_id !== auth.user.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-      }
-
-      const { error } = await supabase
-        .from('family_connections')
-        .delete()
-        .eq('id', id)
-
-      if (error) throw error
-      return NextResponse.json({ success: true })
-    }
-
-    if (type === 'missing') {
-      // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
-        .from('missing_persons')
-        .select('reported_by_user_id')
-        .eq('id', id)
-        .single()
-
-      if (fetchError || existing?.reported_by_user_id !== auth.user.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
-      }
-
-      const { error } = await supabase
-        .from('missing_persons')
-        .delete()
-        .eq('id', id)
-
-      if (error) throw error
-      return NextResponse.json({ success: true })
-    }
-
-    return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
+    const deleted = parsedQuery.data.type === 'connection'
+      ? await deleteFamilyConnection(user.id, parsedQuery.data.id)
+      : await deleteMissingPerson(user.id, parsedQuery.data.id)
+    if (!deleted) return NextResponse.json({ error: 'Family safety record not found' }, { status: 404 })
+    return NextResponse.json({ success: true })
   } catch (error) {
     errorLogger.logServerError(error, { endpoint: 'family-safety', context: 'Error in family safety DELETE:' })
     return NextResponse.json({ error: 'Failed to delete' }, { status: 500 })
