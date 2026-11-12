@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
-import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
-import { fetchGdacsCrises, fetchReliefWebCrises } from '@/lib/crisis-data-providers'
 import { z } from 'zod'
+import { getCurrentApplicationUser } from '@/lib/auth/application-user'
+import { parseJson, rateLimit } from '@/lib/api-security'
+import { fetchGdacsCrises, fetchReliefWebCrises } from '@/lib/crisis-data-providers'
+import {
+  createCrisisAlert,
+  createCrisisSubscription,
+  deleteCrisisAlert,
+  listCrisisAlerts,
+  updateCrisisAlert,
+} from '@/lib/db/crisis-alerts'
+import { errorLogger } from '@/lib/error-logger'
 
 const createCrisisAlertSchema = z.object({
   action: z.literal('create_alert').optional(),
@@ -27,78 +34,71 @@ const subscribeSchema = z.object({
 })
 
 const crisisPostSchema = z.union([subscribeSchema, createCrisisAlertSchema])
+const updateCrisisAlertSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().trim().min(3).max(160).optional(),
+  description: z.string().trim().min(10).max(5000).optional(),
+  severity_level: z.enum(['blue', 'yellow', 'red']).optional(),
+  location_name: z.string().trim().min(2).max(180).optional(),
+  latitude: z.coerce.number().min(-90).max(90).optional().nullable(),
+  longitude: z.coerce.number().min(-180).max(180).optional().nullable(),
+  crisis_type: z.string().trim().min(2).max(80).optional(),
+}).refine((value) => Object.keys(value).length > 1, {
+  message: 'At least one field to update is required.',
+})
+const deleteCrisisAlertSchema = z.object({ id: z.string().uuid() })
+const querySchema = z.object({
+  status: z.enum(['active', 'resolved', 'archived']).default('active'),
+  severity: z.enum(['blue', 'yellow', 'red']).optional(),
+  source: z.enum(['database', 'reliefweb', 'gdacs', 'external']).default('database'),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+})
+
+function isModerator(role: string): boolean {
+  return role === 'admin' || role === 'moderator'
+}
 
 export async function GET(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
-  console.log(JSON.stringify({
-    timestamp: new Date().toISOString(),
-    route: request.nextUrl.pathname,
-    clientType: 'authenticated',
-    userId: authContext?.data?.user?.id,
-    action: 'GET',
-    status: 'attempt',
-    rlsEnforced: true,
-  }));
-
   try {
-    const { searchParams } = new URL(request.url)
-    const status = searchParams.get('status') || 'active'
-    const severity = searchParams.get('severity')
-    const source = searchParams.get('source')
+    const limited = await rateLimit(request, 'crisis-alerts:get', 60)
+    if (limited) return limited
+
+    const query = querySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams))
+    if (!query.success) {
+      return NextResponse.json({ error: 'Invalid crisis alert query' }, { status: 400 })
+    }
+
+    const { status, severity, source, limit } = query.data
+    if (status !== 'active') {
+      const user = await getCurrentApplicationUser()
+      if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      if (!isModerator(user.role)) {
+        return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 })
+      }
+    }
 
     if (source === 'reliefweb') {
-      const alerts = await fetchReliefWebCrises(Number(searchParams.get('limit') || 20))
-      return NextResponse.json({ alerts })
+      return NextResponse.json({ alerts: await fetchReliefWebCrises(limit) })
     }
-
     if (source === 'gdacs') {
-      const alerts = await fetchGdacsCrises(Number(searchParams.get('limit') || 20))
-      return NextResponse.json({ alerts })
+      return NextResponse.json({ alerts: await fetchGdacsCrises(limit) })
     }
-
     if (source === 'external') {
       const [reliefWeb, gdacs] = await Promise.all([
-        fetchReliefWebCrises(10),
-        fetchGdacsCrises(10),
+        fetchReliefWebCrises(Math.min(limit, 10)),
+        fetchGdacsCrises(Math.min(limit, 10)),
       ])
       return NextResponse.json({ alerts: [...gdacs, ...reliefWeb] })
     }
 
-    let query = supabase
-      .from('crisis_alerts')
-      .select('*')
-      .eq('status', status)
-
-    if (severity) {
-      query = query.eq('severity_level', severity)
-    }
-
-    const { data, error } = await query
-
-    if (error) throw error
-
-    return NextResponse.json({ alerts: data || [] })
+    return NextResponse.json({ alerts: await listCrisisAlerts(status, severity) })
   } catch (error) {
-    errorLogger.logServerError(error, { endpoint: 'crisis-alerts', context: 'Error fetching crisis alerts:' })
-    return NextResponse.json(
-      { error: 'Failed to fetch crisis alerts' },
-      { status: 500 }
-    )
+    errorLogger.logServerError(error, { endpoint: 'crisis-alerts', method: 'GET' })
+    return NextResponse.json({ error: 'Failed to fetch crisis alerts' }, { status: 500 })
   }
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
-  console.log(JSON.stringify({
-    timestamp: new Date().toISOString(),
-    route: request.nextUrl.pathname,
-    clientType: 'authenticated',
-    userId: authContext?.data?.user?.id,
-    action: 'POST',
-    status: 'attempt',
-    rlsEnforced: true,
-  }));
-
   try {
     const limited = await rateLimit(request, 'crisis-alerts:post', 20)
     if (limited) return limited
@@ -106,65 +106,43 @@ export async function POST(request: NextRequest) {
     const parsed = await parseJson(request, crisisPostSchema)
     if (parsed.error || !parsed.data) return parsed.error
 
+    const user = await getCurrentApplicationUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
     if (parsed.data.action === 'subscribe') {
-      const auth = await requireUser(request, supabase)
-      if (auth.error || !auth.user) return auth.error
-
-      const { data, error } = await supabase
-        .from('user_crisis_subscriptions')
-        .insert([{
-          user_id: auth.user.id,
-          crisis_id: parsed.data.crisis_id,
-          region: parsed.data.region,
-          notification_preference: parsed.data.notification_preference,
-          distance_preference: parsed.data.distance_preference,
-        }])
-        .select()
-
-      if (error) throw error
-
-      return NextResponse.json({ subscription: data?.[0] }, { status: 201 })
+      const subscription = await createCrisisSubscription(user.id, {
+        crisisId: parsed.data.crisis_id,
+        region: parsed.data.region,
+        notificationPreference: parsed.data.notification_preference ?? 'all',
+        distancePreference: parsed.data.distance_preference ?? 100,
+      })
+      if (!subscription) {
+        return NextResponse.json({ error: 'Active crisis alert not found' }, { status: 404 })
+      }
+      return NextResponse.json({ subscription }, { status: 201 })
     }
 
-    const auth = await requireRole(request, supabase, ['admin', 'moderator'])
-    if (auth.error || !auth.user) return auth.error
+    if (!isModerator(user.role)) {
+      return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 })
+    }
 
-    const { title, description, severity_level, location_name, latitude, longitude, crisis_type } = parsed.data
-
-    const { data, error } = await supabase
-      .from('crisis_alerts')
-      .insert([{
-        title,
-        description,
-        severity_level,
-        location_name,
-        latitude,
-        longitude,
-        crisis_type,
-        status: 'active',
-        created_by: auth.user.id
-      }])
-      .select()
-
-    if (error) throw error
-
-    return NextResponse.json({ alert: data?.[0] }, { status: 201 })
+    const alert = await createCrisisAlert(user.id, {
+      title: parsed.data.title,
+      description: parsed.data.description,
+      severity_level: parsed.data.severity_level,
+      location_name: parsed.data.location_name,
+      latitude: parsed.data.latitude ?? null,
+      longitude: parsed.data.longitude ?? null,
+      crisis_type: parsed.data.crisis_type,
+    })
+    return NextResponse.json({ alert }, { status: 201 })
   } catch (error) {
-    errorLogger.logServerError(error, { endpoint: 'crisis-alerts', context: 'Error creating crisis alert:' })
-    return NextResponse.json(
-      { error: 'Failed to create crisis alert' },
-      { status: 500 }
-    )
+    errorLogger.logServerError(error, { endpoint: 'crisis-alerts', method: 'POST' })
+    return NextResponse.json({ error: 'Failed to create crisis alert' }, { status: 500 })
   }
 }
 
-const updateCrisisAlertSchema = createCrisisAlertSchema.partial().extend({
-  id: z.string().uuid()
-});
-
 export async function PATCH(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request);
-  
   try {
     const limited = await rateLimit(request, 'crisis-alerts:patch', 20)
     if (limited) return limited
@@ -172,36 +150,23 @@ export async function PATCH(request: NextRequest) {
     const parsed = await parseJson(request, updateCrisisAlertSchema)
     if (parsed.error || !parsed.data) return parsed.error
 
-    const auth = await requireRole(request, supabase, ['admin', 'moderator'])
-    if (auth.error || !auth.user) return auth.error
+    const user = await getCurrentApplicationUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!isModerator(user.role)) {
+      return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 })
+    }
 
-    const { id, ...updateData } = parsed.data;
-
-    const { data, error } = await supabase
-      .from('crisis_alerts')
-      .update(updateData)
-      .eq('id', id)
-      .select()
-
-    if (error) throw error
-
-    return NextResponse.json({ alert: data?.[0] })
+    const { id, ...input } = parsed.data
+    const alert = await updateCrisisAlert(user.id, id, input)
+    if (!alert) return NextResponse.json({ error: 'Crisis alert not found' }, { status: 404 })
+    return NextResponse.json({ alert })
   } catch (error) {
-    errorLogger.logServerError(error, { endpoint: 'crisis-alerts', context: 'Error updating crisis alert:' })
-    return NextResponse.json(
-      { error: 'Failed to update crisis alert' },
-      { status: 500 }
-    )
+    errorLogger.logServerError(error, { endpoint: 'crisis-alerts', method: 'PATCH' })
+    return NextResponse.json({ error: 'Failed to update crisis alert' }, { status: 500 })
   }
 }
 
-const deleteCrisisAlertSchema = z.object({
-  id: z.string().uuid()
-});
-
 export async function DELETE(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request);
-  
   try {
     const limited = await rateLimit(request, 'crisis-alerts:delete', 20)
     if (limited) return limited
@@ -209,22 +174,17 @@ export async function DELETE(request: NextRequest) {
     const parsed = await parseJson(request, deleteCrisisAlertSchema)
     if (parsed.error || !parsed.data) return parsed.error
 
-    const auth = await requireRole(request, supabase, ['admin', 'moderator'])
-    if (auth.error || !auth.user) return auth.error
+    const user = await getCurrentApplicationUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!isModerator(user.role)) {
+      return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 })
+    }
 
-    const { error } = await supabase
-      .from('crisis_alerts')
-      .delete()
-      .eq('id', parsed.data.id)
-
-    if (error) throw error
-
+    const deleted = await deleteCrisisAlert(user.id, parsed.data.id)
+    if (!deleted) return NextResponse.json({ error: 'Crisis alert not found' }, { status: 404 })
     return NextResponse.json({ success: true })
   } catch (error) {
-    errorLogger.logServerError(error, { endpoint: 'crisis-alerts', context: 'Error deleting crisis alert:' })
-    return NextResponse.json(
-      { error: 'Failed to delete crisis alert' },
-      { status: 500 }
-    )
+    errorLogger.logServerError(error, { endpoint: 'crisis-alerts', method: 'DELETE' })
+    return NextResponse.json({ error: 'Failed to delete crisis alert' }, { status: 500 })
   }
 }

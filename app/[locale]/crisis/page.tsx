@@ -1,6 +1,6 @@
 'use client'
 
-import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { AlertCircle, Bell, MapPin, Radio, ShieldCheck } from 'lucide-react'
 import { Card } from '@/components/ui/card'
@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { createClient } from '@/lib/supabase/client'
 import { Link } from '@/lib/navigation'
 
 type CrisisAlert = {
@@ -30,12 +29,6 @@ const severityStyles: Record<CrisisAlert['severity_level'], string> = {
   blue: 'border-blue-300 bg-blue-50 text-blue-950',
 }
 
-async function getAccessToken() {
-  const supabase = createClient()
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token ?? null
-}
-
 export default function CrisisPage() {
   const t = useTranslations('awareness')
   const common = useTranslations('common')
@@ -49,31 +42,7 @@ export default function CrisisPage() {
 
   const activeAlerts = useMemo(() => alerts.filter((alert) => alert.id), [alerts])
 
-  useEffect(() => {
-    fetchAlerts()
-  }, [severity, source])
-
-  useEffect(() => {
-    let channel: ReturnType<ReturnType<typeof createClient>['channel']> | null = null
-
-    try {
-      const supabase = createClient()
-      channel = supabase
-        .channel('tier1-crisis-alerts')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'crisis_alerts' }, () => {
-          if (source === 'database') fetchAlerts()
-        })
-        .subscribe()
-    } catch {
-      channel = null
-    }
-
-    return () => {
-      if (channel) createClient().removeChannel(channel)
-    }
-  }, [source])
-
-  async function fetchAlerts() {
+  const fetchAlerts = useCallback(async () => {
     setLoading(true)
     setMessage('')
 
@@ -93,22 +62,30 @@ export default function CrisisPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [severity, source])
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => void fetchAlerts(), 0)
+    return () => window.clearTimeout(timeoutId)
+  }, [fetchAlerts])
+
+  useEffect(() => {
+    if (source !== 'database') return
+    const intervalId = window.setInterval(() => void fetchAlerts(), 15_000)
+    return () => {
+      window.clearInterval(intervalId)
+    }
+  }, [fetchAlerts, source])
 
   async function subscribeToAlert(alert: CrisisAlert) {
     setMessage('')
-    const token = await getAccessToken()
-    if (!token) {
-      setMessage('Sign in before subscribing to crisis notifications.')
-      return
-    }
 
     const response = await fetch('/api/crisis-alerts', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
       },
+      credentials: 'same-origin',
       body: JSON.stringify({
         action: 'subscribe',
         crisis_id: alert.id,
@@ -127,9 +104,6 @@ export default function CrisisPage() {
     setMessage('')
 
     try {
-      const token = await getAccessToken()
-      if (!token) throw new Error('Sign in as an admin or moderator to create alerts.')
-
       const form = new FormData(event.currentTarget)
       const payload = {
         action: 'create_alert',
@@ -146,8 +120,8 @@ export default function CrisisPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
+        credentials: 'same-origin',
         body: JSON.stringify(payload),
       })
       const data = await response.json()
