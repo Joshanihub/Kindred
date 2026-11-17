@@ -3,11 +3,11 @@
 ## Latest verified state
 
 This is a working inventory of remaining work, not a claim that the migration
-is complete. The latest committed code before the current Skills batch is
-`400b7b8` (translation privacy remediation); its Production deployment
-`dpl_BNmm4EYnug6MQwzcD4vP1DU9s1SX` was reported Ready. The current Skills API
-and page changes pass local checks, and migration 0020 is applied to both
-Neon branches, but this code batch has not yet been deployed.
+is complete. Commit `356afa9` deployed to Production as
+`dpl_AVUpVStpiSs5pG4k97pYH1rMsiHn` (Ready). Its public Skills listing returned
+HTTP 200 with an empty class list, and an unauthenticated enrollment request
+returned 401. No authenticated Production create/enroll session was available;
+the deployed database runtime role remains unverified.
 
 ## Completed slices
 
@@ -20,7 +20,7 @@ Neon branches, but this code batch has not yet been deployed.
 | Medical-record encryption | `lib/db/medical.ts`, `lib/server-encryption.ts`; migration 0014 | Commit `8668b8d` added encrypted records; commit `3d1c98e` makes missing-key deletes return 503 without reserving idempotency, and a retry succeeds after configuration in tests. Production/Preview key configuration and live authorized workflow remain unverified. |
 | Family safety and matching | Neon family repositories, encrypted relationship labels, idempotent check-ins, Inngest matching; migrations 0012 and 0015–0017 | Commits `1f22817`, `5695f79`, and `dce796b`; family/matching tests and schema checks passed. Live workflows remain blocked by missing provider configuration and empty production records. |
 | SMS/USSD persistence | Neon-backed `lib/sms-ussd-service.ts`; migrations 0018 for `sms_messages` and `ussd_sessions`; SMS/USSD tier actions use Neon Auth | Migration checksum `fb6c3e924d19fb83ae91bf844ccd2ace160d905b9f1369ad17b515cafbd54b84` applied to validation and Production on 2026-11-12; both tables have RLS enabled and four policies each. Commit `a151b9d` is deployed and its unauthenticated tier path returns 401. Live SMS delivery remains unverified. |
-| Skills classes and enrollments | `app/api/skills/route.ts` uses Neon Auth, parameterized Neon queries, explicit projections, transaction-local user context, and ownership-aware updates; `app/[locale]/skills/page.tsx` uses the Neon session helper. Migration 0020 adds the tables and forced RLS. | Focused route tests pass. Migration 0020 checksum `e541f76775f203b8a6b0a82ac55b9f1ee55ce86d838824d1cc5453da7fce681a` is recorded on validation and Production. Validation `accord_preview_app` has non-bypass RLS; synthetic create/enroll, own-read, other-user-read denial, and unauthorized-update checks passed and test data was removed. Production application deployment and runtime identity are not yet verified. |
+| Skills classes and enrollments | `app/api/skills/route.ts` uses Neon Auth, parameterized Neon queries, explicit projections, transaction-local user context, and ownership-aware updates; `app/[locale]/skills/page.tsx` uses the Neon session helper. Migration 0020 adds the tables and forced RLS. | Commit `356afa9` deployed as `dpl_AVUpVStpiSs5pG4k97pYH1rMsiHn` (Ready). Production public list returned 200 with zero classes; unauthenticated enrollment returned 401. Migration 0020 checksum `e541f76775f203b8a6b0a82ac55b9f1ee55ce86d838824d1cc5453da7fce681a` is recorded on validation and Production. Validation `accord_preview_app` has non-bypass RLS; synthetic create/enroll, own-read, other-user-read denial, and unauthorized-update checks passed and test data was removed. Authenticated Production writes and actual runtime identity remain unverified. |
 
 Migration 0007 is `db/migrations/0007_volunteer_metadata_and_registration.sql`;
 its SHA-256 recorded in the validation ledger is
