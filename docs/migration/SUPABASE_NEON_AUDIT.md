@@ -166,6 +166,12 @@ Inngest execution remains blocked by missing provider configuration.
   a safe local connection using those application credentials could not be
   established. Obtain an authorized in-runtime diagnostic or configure the
   deployed app with a confirmed restricted role, then test its RLS behavior.
+- A separate direct connection as `accord_local_dev` confirmed it authenticates
+  with `BYPASSRLS=false`, but it has `SELECT`, `INSERT`, `UPDATE`, and `DELETE`
+  grants on all 39 public base tables, including `schema_migrations`. This
+  candidate therefore has broad table grants and is not proven least-privilege;
+  it is also not confirmed as the Vercel runtime role. Production data-isolation
+  tests using the deployed role were not run.
 - Google OAuth credentials/provider setup, custom production SMTP, live signup
   and session verification, actual Stripe delivery, external provider
   workflows, and authenticated Production workflows remain unverified.
