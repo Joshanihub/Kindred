@@ -3,11 +3,13 @@
 ## Latest verified state
 
 This is a working inventory of remaining work, not a claim that the migration
-is complete. Commit `356afa9` deployed to Production as
-`dpl_AVUpVStpiSs5pG4k97pYH1rMsiHn` (Ready). Its public Skills listing returned
-HTTP 200 with an empty class list, and an unauthenticated enrollment request
-returned 401. No authenticated Production create/enroll session was available;
-the deployed database runtime role remains unverified.
+is complete. Skills code commit `356afa9` deployed to Production as
+`dpl_AVUpVStpiSs5pG4k97pYH1rMsiHn` (Ready); its audit follow-up commit
+`4aed8ef` deployed as `dpl_3xhcSyNYHP9Gj2mFE33RcRk2waCY` (Ready). The public
+Skills listing returned HTTP 200 with an empty class list, and an
+unauthenticated enrollment request returned 401. No authenticated Production
+create/enroll session was available; the deployed database runtime role remains
+unverified.
 
 ## Completed slices
 
@@ -147,9 +149,26 @@ Inngest execution remains blocked by missing provider configuration.
 - The Production database role used by the application has not been verified
   as a least-privilege role that is subject to RLS. Do not claim runtime RLS
   enforcement until the role and policy behavior are tested with it.
+- Read-only Production catalog inspection on 2026-11-17 found that
+  `neondb_owner` owns every public base table and has `BYPASSRLS`, role-creation,
+  and database-creation privileges. `cloud_admin` is a superuser;
+  `neon_service` and `neon_superuser` also have `BYPASSRLS`. The
+  `accord_local_dev` role is not a superuser and has neither `BYPASSRLS` nor
+  role/database creation privileges. Of 39 public base tables, 38 have RLS
+  enabled; `schema_migrations` does not. RLS is forced on six tables:
+  `feature_flags`, `skill_classes`, `skill_enrollments`,
+  `translation_requests`, `translations_completed`, and
+  `volunteer_translators`; the other RLS-enabled tables are not forced. These
+  are schema and role-inventory findings only, not proof of the Vercel runtime
+  identity or effective isolation. A `pg_stat_activity` sample showed no other
+  active sessions. `vercel env ls` marks Production `DATABASE_URL` and
+  `DIRECT_URL` as secrets, and `vercel env pull` substitutes `[SENSITIVE]`, so
+  a safe local connection using those application credentials could not be
+  established. Obtain an authorized in-runtime diagnostic or configure the
+  deployed app with a confirmed restricted role, then test its RLS behavior.
 - Google OAuth credentials/provider setup, custom production SMTP, live signup
   and session verification, actual Stripe delivery, external provider
-  workflows, and current Vercel deployment status remain unverified.
+  workflows, and authenticated Production workflows remain unverified.
 
 ## Reproducible scan and checks
 
