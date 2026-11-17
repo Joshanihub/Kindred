@@ -2,18 +2,12 @@
 
 ## Latest verified state
 
-Audit date: 2026-11-12. This is a working inventory of remaining work, not a
-claim that the migration is complete. The latest functional fix is
-`3d1c98e`, following the Inngest configuration guard and SMS/USSD persistence
-in `9d01b20`.
-
-The Production deployment for `3d1c98e`
-(`dpl_GaKK7wFrVgWtAKQR4Ekh3BZ7XcYp`) was Ready and smoke-tested through
-`kindred-psi-lyart.vercel.app`. Health, supply, medical, and family pages
-returned 200; unauthenticated medical reads, private family reads, supply API,
-and tier SMS returned 401. The unsigned Twilio webhook returned 503 because
-its auth token is not configured. `/api/inngest` returns the request-ID-bearing
-`INNGEST_NOT_CONFIGURED` 503 because the required Inngest keys are absent.
+This is a working inventory of remaining work, not a claim that the migration
+is complete. The latest committed code before the current Skills batch is
+`400b7b8` (translation privacy remediation); its Production deployment
+`dpl_BNmm4EYnug6MQwzcD4vP1DU9s1SX` was reported Ready. The current Skills API
+and page changes pass local checks, and migration 0020 is applied to both
+Neon branches, but this code batch has not yet been deployed.
 
 ## Completed slices
 
@@ -26,6 +20,7 @@ its auth token is not configured. `/api/inngest` returns the request-ID-bearing
 | Medical-record encryption | `lib/db/medical.ts`, `lib/server-encryption.ts`; migration 0014 | Commit `8668b8d` added encrypted records; commit `3d1c98e` makes missing-key deletes return 503 without reserving idempotency, and a retry succeeds after configuration in tests. Production/Preview key configuration and live authorized workflow remain unverified. |
 | Family safety and matching | Neon family repositories, encrypted relationship labels, idempotent check-ins, Inngest matching; migrations 0012 and 0015–0017 | Commits `1f22817`, `5695f79`, and `dce796b`; family/matching tests and schema checks passed. Live workflows remain blocked by missing provider configuration and empty production records. |
 | SMS/USSD persistence | Neon-backed `lib/sms-ussd-service.ts`; migrations 0018 for `sms_messages` and `ussd_sessions`; SMS/USSD tier actions use Neon Auth | Migration checksum `fb6c3e924d19fb83ae91bf844ccd2ace160d905b9f1369ad17b515cafbd54b84` applied to validation and Production on 2026-11-12; both tables have RLS enabled and four policies each. Commit `a151b9d` is deployed and its unauthenticated tier path returns 401. Live SMS delivery remains unverified. |
+| Skills classes and enrollments | `app/api/skills/route.ts` uses Neon Auth, parameterized Neon queries, explicit projections, transaction-local user context, and ownership-aware updates; `app/[locale]/skills/page.tsx` uses the Neon session helper. Migration 0020 adds the tables and forced RLS. | Focused route tests pass. Migration 0020 checksum `e541f76775f203b8a6b0a82ac55b9f1ee55ce86d838824d1cc5453da7fce681a` is recorded on validation and Production. Validation `accord_preview_app` has non-bypass RLS; synthetic create/enroll, own-read, other-user-read denial, and unauthorized-update checks passed and test data was removed. Production application deployment and runtime identity are not yet verified. |
 
 Migration 0007 is `db/migrations/0007_volunteer_metadata_and_registration.sql`;
 its SHA-256 recorded in the validation ledger is
@@ -49,18 +44,21 @@ The source scan covered `app/`, `components/`, `hooks/`, `lib/`, `utils/`,
 `inngest/`, and `tests/`, using imports and calls such as
 `@supabase/*`, `supabase.from`, `supabase.auth`, `supabase.channel`,
 `supabase.storage`, `supabase.rpc`, and the repository's Supabase helper
-names. The scan found 48 matching paths across the audited directories. This
-count includes shared helpers and callers; it is not a count of endpoints or
-independent features.
+names. The prior scan found 48 matching paths across the audited directories,
+before the Skills cutover. This count includes shared helpers and callers; it
+is not a count of endpoints or independent features. The repository-wide scan
+has not been rerun since that cutover.
 
 ### Routes and API handlers
 
-Sixteen API route files still match active Supabase client imports/calls:
+Fifteen API route files still match active Supabase client imports/calls:
 
 - `admin`, `aid-centers`, `legal-aid`, `livelihood`, `mental-health`,
   `mentor-scheduling`, `mentor/messages`, `mentor`, `news`, `organizations`,
-  `resources`, `safe-routes`, `skills`, `tiers`, `translations`, and
+  `resources`, `safe-routes`, `tiers`, `translations`, and
   `verification`.
+- This list removes the migrated Skills route from the prior inventory; a
+  complete repository scan has not yet been rerun.
 - Campaigns, donations, the Stripe webhook, Awareness Updates, `/api/me`,
   `/api/profile`, and volunteer routes have Neon-backed implementations, but
   their live external workflows and/or production schema are not thereby
@@ -70,7 +68,7 @@ Sixteen API route files still match active Supabase client imports/calls:
 
 Multiple localized pages still create/use Supabase clients for session checks.
 Remaining session calls include
-the legal aid, livelihood, maps, mental health, news, skills, and translations
+the legal aid, livelihood, maps, mental health, news, and translations
 pages. The dashboard still reads donations, community memberships, and safety
 check-ins directly from Supabase; its volunteer registration count alone now
 uses the Neon API. The migration must replace these with Neon Auth and server
@@ -88,10 +86,10 @@ Remaining Supabase-backed services include admin analytics, biometric and
 verification workflows, blockchain transparency, community utilities,
 crisis detection, displacement tracking, emergency mode, knowledge base, NGO
 integration, peer review, remittance, resource forecasting, voice, and data
-loaders. The SMS/USSD service implementation now uses Neon, but it is pending
-commit/deployment and provider-backed verification. `lib/campaign-utils.ts`
-is also a Supabase client module but has no current source callers identified;
-verify this before deciding whether to migrate or remove it.
+loaders. The SMS/USSD service is committed and uses Neon; provider-backed
+delivery remains unverified. `lib/campaign-utils.ts` is also a Supabase client
+module but has no current source callers identified; verify this before
+deciding whether to migrate or remove it.
 
 The Inngest `match-supplies` background function now reads and writes
 `supply_requests`, `supply_offers`, and `supply_matches` through Neon, with
@@ -129,10 +127,10 @@ Inngest execution remains blocked by missing provider configuration.
 ## Environment and data blockers
 
 - Validation branch: `br-little-night-bahla261`, project
-  `patient-wildflower-96726851`. Migrations 0015–0018 are recorded there;
+  `patient-wildflower-96726851`. Migrations 0015–0020 are recorded there;
   migration 0018's checksum and table columns, indexes, RLS flags, and four
   policies per table were verified. The SMS/USSD tables are empty.
-- Production branch: `br-holy-unit-bal8qapm`. Migrations 0015–0018 are
+- Production branch: `br-holy-unit-bal8qapm`. Migrations 0015–0020 are
   recorded there. Migration 0018's checksum and RLS/policy state were verified;
   the SMS/USSD tables are empty. This schema change does not establish that
   historical Supabase SMS/USSD data was exported or transferred.
@@ -161,8 +159,9 @@ Representative source scan:
 rg --glob "*.{ts,tsx}" "@supabase|supabase\.(from|rpc|auth|storage|channel)|getAuthenticatedServerClient|getAdminClient|getServerSupabase" app components hooks lib utils inngest
 ```
 
-Latest full local checks pass 36 test files and 150 tests, TypeScript, and
-production build. Full ESLint reports 0 errors and 5 warnings in maps, news,
-skills, `SkillClassForm`, and `use-focus-trap`. Production smoke checks are
-recorded above; live Twilio and Inngest execution remain blocked by missing
-provider configuration.
+Latest full local checks pass 38 test files and 162 tests, TypeScript
+(`npx tsc --noEmit`), and the production build. Full ESLint reports 0 errors
+and 4 warnings in maps, news, `SkillClassForm`, and `use-focus-trap`. Production
+smoke checks are recorded above; live Twilio and Inngest execution remain
+blocked by missing provider configuration. The repository-wide Supabase scan
+has not yet been rerun after the Skills cutover.

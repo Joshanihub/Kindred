@@ -1,6 +1,6 @@
 'use client'
 
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useState } from 'react'
 import { BookOpen, GraduationCap, Plus, Trophy } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { createClient } from '@/lib/supabase/client'
+import { getSession } from '@/lib/auth'
 import { postJsonWithOfflineQueue } from '@/lib/offline-actions'
 import { TranslatedText } from '@/components/translated-text'
 
@@ -34,9 +34,8 @@ type Enrollment = {
 const categories = ['all', 'medical', 'agriculture', 'tech', 'crafts', 'business', 'literacy']
 
 async function getAccessToken() {
-  const supabase = createClient()
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token ?? null
+  const session = await getSession()
+  return session?.access_token ?? null
 }
 
 function splitLanguages(value: string | File | null) {
@@ -54,41 +53,60 @@ export default function SkillsPage() {
   const [submitting, setSubmitting] = useState(false)
   const [message, setMessage] = useState('')
 
-  useEffect(() => {
-    fetchClasses()
+  const fetchClasses = useCallback(async (): Promise<SkillClass[]> => {
+    const params = new URLSearchParams({ endpoint: 'classes' })
+    if (selectedCategory !== 'all') params.set('category', selectedCategory)
+    const response = await fetch(`/api/skills?${params.toString()}`, { cache: 'no-store' })
+    const data = await response.json()
+    if (!response.ok) throw new Error(data.error || 'Failed to load classes')
+    return data.classes || []
   }, [selectedCategory])
 
   useEffect(() => {
-    fetchEnrollments()
-  }, [])
+    let active = true
+    void fetchClasses()
+      .then((items) => {
+        if (active) setClasses(items)
+      })
+      .catch((error: unknown) => {
+        if (active) setMessage(error instanceof Error ? error.message : 'Failed to load classes')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
 
-  async function fetchClasses() {
-    setLoading(true)
-    try {
-      const params = new URLSearchParams({ endpoint: 'classes' })
-      if (selectedCategory !== 'all') params.set('category', selectedCategory)
-      const response = await fetch(`/api/skills?${params.toString()}`, { cache: 'no-store' })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Failed to load classes')
-      setClasses(data.classes || [])
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Failed to load classes')
-    } finally {
-      setLoading(false)
+    return () => {
+      active = false
     }
-  }
+  }, [fetchClasses])
 
-  async function fetchEnrollments() {
-    const token = await getAccessToken().catch(() => null)
-    if (!token) return
+  const fetchEnrollments = useCallback(async () => {
+    const token = await getAccessToken()
+    if (!token) return []
 
     const response = await fetch('/api/skills?endpoint=enrollments', {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     })
     const data = await response.json()
-    if (response.ok) setEnrollments(data.enrollments || [])
-  }
+    if (!response.ok) throw new Error(data.error || 'Failed to load enrollments')
+    return data.enrollments || []
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    void fetchEnrollments()
+      .then((items) => {
+        if (active) setEnrollments(items)
+      })
+      .catch((error: unknown) => {
+        if (active) setMessage(error instanceof Error ? error.message : 'Failed to load enrollments')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [fetchEnrollments])
 
   async function createClass(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -122,7 +140,7 @@ export default function SkillsPage() {
       }
 
       event.currentTarget.reset()
-      await fetchClasses()
+      setClasses(await fetchClasses())
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Failed to create class')
     } finally {
@@ -151,7 +169,7 @@ export default function SkillsPage() {
         setMessage('Enrollment saved.')
       }
 
-      await fetchEnrollments()
+      setEnrollments(await fetchEnrollments())
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Failed to enroll')
     } finally {
@@ -178,7 +196,11 @@ export default function SkillsPage() {
               {categories.map((category) => (
                 <Button
                   key={category}
-                  onClick={() => setSelectedCategory(category)}
+                  onClick={() => {
+                    if (category === selectedCategory) return
+                    setLoading(true)
+                    setSelectedCategory(category)
+                  }}
                   variant={selectedCategory === category ? 'default' : 'outline'}
                   className="capitalize"
                 >
