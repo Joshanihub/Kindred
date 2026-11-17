@@ -1,6 +1,6 @@
 'use client'
 
-import { FormEvent, useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Handshake, MapPin, Package, Plus } from 'lucide-react'
 import { ScreenReaderAnnouncer } from '@/components/sr-announcer'
@@ -60,14 +60,12 @@ export function SupplyHubClient({ initialRequests, initialOffers }: Props) {
     }
   }, [t])
 
-  const refreshSuppliesFromEffect = useEffectEvent(() => {
-    void fetchSupplies(false)
-  })
-
   useEffect(() => {
-    const intervalId = window.setInterval(refreshSuppliesFromEffect, 15_000)
+    const intervalId = window.setInterval(() => {
+      void fetchSupplies(false)
+    }, 15_000)
     return () => window.clearInterval(intervalId)
-  }, [])
+  }, [fetchSupplies])
 
   async function createListing(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
