@@ -1,6 +1,6 @@
 'use client'
 
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useState } from 'react'
 import { FileText, Languages, Send, UserCheck } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -8,8 +8,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { createClient } from '@/lib/supabase/client'
-import { postJsonWithOfflineQueue } from '@/lib/offline-actions'
 import { TranslatedText } from '@/components/translated-text'
 
 type TranslationRequest = {
@@ -17,26 +15,22 @@ type TranslationRequest = {
   document_type: string
   source_language: string
   target_language: string
-  document_url?: string | null
-  document_content?: string | null
   is_urgent: boolean
-  status: string
+  status: 'pending' | 'in_progress' | 'completed' | 'cancelled'
   created_at: string
+  assigned_to_me?: boolean
 }
 
 type Translator = {
   id: string
-  user_id: string
   languages: string[]
   expertise_areas: string[]
-  verified: boolean
   availability_status: string
 }
 
-async function getAccessToken() {
-  const supabase = createClient()
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token ?? null
+type TranslationDocument = {
+  document_url: string | null
+  document_content: string | null
 }
 
 function splitList(value: string | File | null) {
@@ -52,83 +46,144 @@ export default function TranslationsPage() {
   const [myRequests, setMyRequests] = useState<TranslationRequest[]>([])
   const [translators, setTranslators] = useState<Translator[]>([])
   const [selectedRequest, setSelectedRequest] = useState('')
+  const [selectedDocument, setSelectedDocument] = useState<TranslationDocument | null>(null)
+  const [selectedResult, setSelectedResult] = useState<{ requestId: string; content: string } | null>(null)
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  async function fetchTranslationData() {
-      const [requestsResponse, translatorsResponse] = await Promise.all([
-        fetch('/api/translations?endpoint=requests', { cache: 'no-store' }),
-        fetch('/api/translations?endpoint=translators', { cache: 'no-store' }),
-      ])
-      const [requestsData, translatorsData] = await Promise.all([
-        requestsResponse.json(),
-        translatorsResponse.json(),
-      ])
+  const fetchTranslationData = useCallback(async () => {
+    const [requestsResponse, translatorsResponse, mineResponse] = await Promise.all([
+      fetch('/api/translations?endpoint=requests', { cache: 'no-store' }),
+      fetch('/api/translations?endpoint=translators', { cache: 'no-store' }),
+      fetch('/api/translations?endpoint=mine', { cache: 'no-store' }),
+    ])
+    const [requestsData, translatorsData, mineData] = await Promise.all([
+      requestsResponse.json(),
+      translatorsResponse.json(),
+      mineResponse.json(),
+    ])
+    return {
+      requests: requestsResponse.ok ? requestsData.requests || [] : [],
+      translators: translatorsResponse.ok ? translatorsData.translators || [] : [],
+      myRequests: mineResponse.ok ? mineData.requests || [] : [],
+      queueError: requestsResponse.status === 403 ? requestsData.error : undefined,
+      authError: [requestsResponse, translatorsResponse, mineResponse].some(
+        (response) => response.status === 401,
+      ),
+    }
+  }, [])
 
-      let myRequestsData: TranslationRequest[] | undefined
-
-      const token = await getAccessToken()
-      if (token) {
-        const mineResponse = await fetch('/api/translations?endpoint=mine', {
-          headers: { Authorization: `Bearer ${token}` },
-          cache: 'no-store',
-        })
-        const mineData = await mineResponse.json()
-        if (mineResponse.ok) myRequestsData = mineData.requests || []
-      }
-      return {
-        requests: requestsResponse.ok ? requestsData.requests || [] : undefined,
-        translators: translatorsResponse.ok ? translatorsData.translators || [] : undefined,
-        myRequests: myRequestsData,
-      }
-  }
-
-  async function loadTranslationData() {
+  const loadTranslationData = useCallback(async () => {
     const data = await fetchTranslationData()
-    if (data.requests) setRequests(data.requests)
-    if (data.translators) setTranslators(data.translators)
-    if (data.myRequests) setMyRequests(data.myRequests)
-  }
+    setRequests(data.requests)
+    setTranslators(data.translators)
+    setMyRequests(data.myRequests)
+    if (data.authError) setMessage('Sign in to use document translation.')
+    else if (data.queueError) setMessage(data.queueError)
+  }, [fetchTranslationData])
 
   useEffect(() => {
     let active = true
     void fetchTranslationData().then((data) => {
       if (!active) return
-      if (data.requests) setRequests(data.requests)
-      if (data.translators) setTranslators(data.translators)
-      if (data.myRequests) setMyRequests(data.myRequests)
+      setRequests(data.requests)
+      setTranslators(data.translators)
+      setMyRequests(data.myRequests)
+      if (data.authError) setMessage('Sign in to use document translation.')
+      else if (data.queueError) setMessage(data.queueError)
     }).catch((error: unknown) => {
-      if (active) setMessage(error instanceof Error ? error.message : 'Failed to load translation data')
+      if (active) {
+        setMessage(error instanceof Error ? error.message : 'Failed to load translation data')
+      }
     })
     return () => {
       active = false
     }
-  }, [])
+  }, [fetchTranslationData])
 
   async function submitAction(payload: Record<string, unknown>, success: string, form?: HTMLFormElement) {
     setSubmitting(true)
     setMessage('')
 
     try {
-      const token = await getAccessToken()
-      if (!token) throw new Error('Sign in before using document translation.')
-
-      const result = await postJsonWithOfflineQueue('/api/translations', payload, token)
-      if (result.queued) {
-        setMessage('You are offline. This translation action was queued and will sync automatically.')
-        form?.reset()
-        return
-      }
-      if (!result.response?.ok) throw new Error(result.data.error || 'Translation action failed')
+      const response = await fetch('/api/translations', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Translation action failed')
 
       setMessage(success)
       form?.reset()
       setSelectedRequest('')
+      setSelectedDocument(null)
       await loadTranslationData()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Translation action failed')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function loadSourceDocument(requestId: string) {
+    const response = await fetch(
+      `/api/translations?endpoint=document&id=${encodeURIComponent(requestId)}`,
+      { cache: 'no-store', credentials: 'same-origin' },
+    )
+    const result = await response.json()
+    if (!response.ok) throw new Error(result.error || 'Unable to load source document.')
+    setSelectedDocument(result.document)
+  }
+
+  async function selectRequest(request: TranslationRequest) {
+    setSelectedRequest(request.id)
+    setSelectedDocument(null)
+    if (request.status === 'in_progress' && request.assigned_to_me) {
+      try {
+        await loadSourceDocument(request.id)
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : 'Unable to load source document.')
+      }
+    }
+  }
+
+  async function claimSelectedRequest() {
+    if (!selectedRequest) return
+    setSubmitting(true)
+    setMessage('')
+    try {
+      const response = await fetch('/api/translations', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'claim_translation', request_id: selectedRequest }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Unable to claim translation request.')
+      await loadSourceDocument(selectedRequest)
+      setMessage('Request claimed. The source document is now available.')
+      await loadTranslationData()
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to claim translation request.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function loadTranslationResult(requestId: string) {
+    setMessage('')
+    try {
+      const response = await fetch(
+        `/api/translations?endpoint=result&id=${encodeURIComponent(requestId)}`,
+        { cache: 'no-store', credentials: 'same-origin' },
+      )
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Unable to load translation.')
+      setSelectedResult({ requestId, content: result.translated_content })
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to load translation.')
     }
   }
 
@@ -168,6 +223,8 @@ export default function TranslationsPage() {
       translated_content: String(data.get('translated_content') || ''),
     }, 'Translated document submitted.', form)
   }
+
+  const selectedQueueRequest = requests.find((request) => request.id === selectedRequest)
 
   return (
     <div className="bg-background p-4 md:p-8">
@@ -233,6 +290,19 @@ export default function TranslationsPage() {
                       <p className="font-semibold">{request.document_type}</p>
                       <p className="text-sm text-muted-foreground">{request.source_language}<TranslatedText messageKey="ui_text.text_3a59c4ee70a9" />{request.target_language}</p>
                       <p className="text-xs uppercase text-muted-foreground">{request.status}</p>
+                      {request.status === 'completed' && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="mt-2"
+                          onClick={() => void loadTranslationResult(request.id)}
+                        >
+                          <TranslatedText messageKey="common.open" />
+                        </Button>
+                      )}
+                      {selectedResult?.requestId === request.id && (
+                        <p className="mt-2 whitespace-pre-wrap text-sm">{selectedResult.content}</p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -269,7 +339,7 @@ export default function TranslationsPage() {
                     <div key={translator.id} className="rounded-md border p-3">
                       <p className="font-semibold">{translator.languages.join(', ')}</p>
                       <p className="text-sm text-muted-foreground">{translator.expertise_areas.join(', ') || 'General translation'}</p>
-                      <p className="text-xs uppercase text-muted-foreground">{translator.verified ? 'verified' : translator.availability_status}</p>
+                      <p className="text-xs uppercase text-muted-foreground">{translator.availability_status}</p>
                     </div>
                   ))}
                 </div>
@@ -289,7 +359,8 @@ export default function TranslationsPage() {
                   {requests.map((request) => (
                     <button
                       key={request.id}
-                      onClick={() => setSelectedRequest(request.id)}
+                      type="button"
+                      onClick={() => void selectRequest(request)}
                       className={`rounded-md border p-3 text-left hover:bg-muted ${selectedRequest === request.id ? 'border-primary bg-primary/5' : ''}`}
                     >
                       <div className="flex items-center justify-between gap-3">
@@ -297,7 +368,6 @@ export default function TranslationsPage() {
                         {request.is_urgent && <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-bold text-red-900"><TranslatedText messageKey="ui_text.text_ecb26f46e394" /></span>}
                       </div>
                       <p className="text-sm text-muted-foreground">{request.source_language}<TranslatedText messageKey="ui_text.text_3a59c4ee70a9" />{request.target_language}</p>
-                      {request.document_content && <p className="mt-2 line-clamp-2 text-sm">{request.document_content}</p>}
                     </button>
                   ))}
                 </div>
@@ -310,7 +380,13 @@ export default function TranslationsPage() {
               <form onSubmit={completeTranslation} className="space-y-4">
                 <div className="space-y-2">
                   <Label><TranslatedText messageKey="ui_text.text_e75f97be067b" /></Label>
-                  <Select value={selectedRequest} onValueChange={setSelectedRequest}>
+                  <Select
+                    value={selectedRequest}
+                    onValueChange={(requestId) => {
+                      const request = requests.find((item) => item.id === requestId)
+                      if (request) void selectRequest(request)
+                    }}
+                  >
                     <SelectTrigger><SelectValue placeholder="Choose request" /></SelectTrigger>
                     <SelectContent>
                       {requests.map((request) => (
@@ -321,11 +397,40 @@ export default function TranslationsPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                {selectedQueueRequest?.status === 'pending' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={submitting}
+                    onClick={() => void claimSelectedRequest()}
+                  >
+                    <TranslatedText messageKey="translations.apply_for_request" />
+                  </Button>
+                )}
+                {selectedDocument && (
+                  <div className="space-y-2 rounded-md border p-3">
+                    <p className="text-sm font-semibold"><TranslatedText messageKey="translations.content_to_translate" /></p>
+                    {selectedDocument.document_url && (
+                      <a
+                        className="text-sm text-primary underline"
+                        href={selectedDocument.document_url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <TranslatedText messageKey="common.open" />
+                      </a>
+                    )}
+                    {selectedDocument.document_content && (
+                      <p className="whitespace-pre-wrap text-sm">{selectedDocument.document_content}</p>
+                    )}
+                  </div>
+                )}
                 <div className="space-y-2">
                   <Label htmlFor="translated_content"><TranslatedText messageKey="ui_text.text_5c8ad45d844e" /></Label>
                   <Textarea id="translated_content" name="translated_content" rows={10} required />
                 </div>
-                <Button type="submit" className="w-full" disabled={submitting || !selectedRequest}><TranslatedText messageKey="translations.submit_translation" /></Button>
+                <Button type="submit" className="w-full" disabled={submitting || !selectedRequest || !selectedDocument}><TranslatedText messageKey="translations.submit_translation" /></Button>
               </form>
             </Card>
           </div>
