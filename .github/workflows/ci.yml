@@ -16,6 +16,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run supabase:audit -- --ban
       - run: npm run lint
       - run: npm run test -- --run
       - run: npm run build
