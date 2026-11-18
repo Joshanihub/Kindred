@@ -1,0 +1,20 @@
+# Neon rebuild queue
+
+Rebuild deleted features one at a time. Read old behaviour from the archive tag,
+not old client code.
+
+| Priority | Feature | Legacy tables | Neon work |
+|---:|---|---|---|
+| 1 | Crisis alerts | crisis_alerts, crisis_detections | migration, RLS, route, page, tests |
+| 2 | Donations | donations, campaigns, causes | migration/RLS already present, Stripe webhook, isolation tests |
+| 3 | Supply hub | supply_requests, supply_offers, supply_matches | complete existing Neon routes and tests |
+| 4 | Family safety | safety_checkins, family_connections, missing_persons | Neon migration and signed SMS route review |
+| 5 | Dashboard | users, donations, volunteer, community | server APIs and explicit profile context |
+| 6 | Admin moderation | moderation_flags, community_posts, users | role checks and moderation repository |
+| 7 | Community | community_groups, community_memberships, community_posts | Neon repository and membership transaction |
+| 8 | Campaigns | campaigns, causes, beneficiary impact | existing Neon route then page rebuild |
+| 9 | Awareness updates | awareness_updates | page and public read RLS |
+| 10 | Legal aid | legal_professionals, legal_cases, legal_resources | privacy design, migration, RLS |
+
+Sensitive or advanced features remain parked until a privacy and security
+design is approved.
