@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
 
@@ -13,7 +13,7 @@ const mentorQuerySchema = z.object({
 
 // GET: Fetch mentors with filters
 export async function GET(req: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(req);
+  const { client: database, user: authContext } = await createRequestDatabase(req);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: req.nextUrl.pathname,
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     const { expertise, language, location, crisis } = parsedQuery.data
     const inCrisisMode = crisis === 'true'
 
-    let query = supabase
+    let query = database
       .from('mentors')
       .select('*')
       .eq('is_verified', true)
@@ -79,7 +79,7 @@ const createMentorSchema = z.object({
 
 // POST: Create mentor profile
 export async function POST(req: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(req);
+  const { client: database, user: authContext } = await createRequestDatabase(req);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: req.nextUrl.pathname,
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
     const limited = await rateLimit(req, 'mentor:post', 20)
     if (limited) return limited
 
-    const auth = await requireUser(req, supabase)
+    const auth = await requireUser(req)
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(req, createMentorSchema)
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
 
     const { fullName, expertise, languages, city, country } = parsed.data
 
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('mentors')
       .insert({
         user_id: auth.user.id,

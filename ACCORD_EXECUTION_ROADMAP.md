@@ -24,7 +24,7 @@
 | Phase | Status      | Key Completion Criteria                                       |
 |-------|-------------|---------------------------------------------------------------|
 | 0     | In Progress | All triage docs created and reviewed.                         |
-| 1     | Pending     | All 46 API routes respect RLS. 0 `getServerSupabase` bypasses.|
+| 1     | Pending     | All 46 API routes respect RLS. 0 `getServerLegacy integration` bypasses.|
 | 2     | Pending     | Inngest configured. 7+ heavy operations queued.               |
 | 3     | Pending     | Circuit breakers active for Stripe, Twilio, Mapbox.           |
 | 4     | Pending     | 70%+ code coverage. Critical integration tests passing.       |

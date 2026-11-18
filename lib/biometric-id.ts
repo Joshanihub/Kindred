@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface BiometricData {
   userId: string
@@ -34,7 +34,7 @@ export async function enrollBiometric(data: BiometricData): Promise<{ biometricI
     }
 
     // Store biometric profile
-    const { error } = await supabase.from('biometric_profiles').insert({
+    const { error } = await database.from('biometric_profiles').insert({
       user_id: data.userId,
       biometric_id: biometricId,
       facial_vector: faceVector ? Buffer.from(faceVector) : null,
@@ -93,7 +93,7 @@ export async function verifyBiometric(
 ): Promise<{ verified: boolean; score: number; message: string }> {
   try {
     // Get stored biometric
-    const { data: profile, error } = await supabase
+    const { data: profile, error } = await database
       .from('biometric_profiles')
       .select('*')
       .eq('user_id', userId)
@@ -139,7 +139,7 @@ export async function verifyBiometric(
     const verified = matchScore > 0.95 // Require 95% confidence
 
     // Log verification attempt
-    await supabase.from('biometric_verifications').insert({
+    await database.from('biometric_verifications').insert({
       biometric_profile_id: profile.id,
       verification_type: method,
       match_score: matchScore,
@@ -148,7 +148,7 @@ export async function verifyBiometric(
 
     // Update profile status
     if (verified) {
-      await supabase
+      await database
         .from('biometric_profiles')
         .update({
           verification_status: 'VERIFIED',
@@ -217,7 +217,7 @@ export async function issueDigitalID(userId: string, fullName: string, country: 
     expiresAt.setFullYear(expiresAt.getFullYear() + 5) // 5-year validity
 
     // Get biometric profile
-    const { data: profile } = await supabase
+    const { data: profile } = await database
       .from('biometric_profiles')
       .select('id')
       .eq('user_id', userId)
@@ -229,7 +229,7 @@ export async function issueDigitalID(userId: string, fullName: string, country: 
     }
 
     // Create digital ID record
-    await supabase.from('users').update({ biometric_id_issued: true, digital_id_number: idNumber }).eq('id', userId)
+    await database.from('users').update({ biometric_id_issued: true, digital_id_number: idNumber }).eq('id', userId)
 
     return {
       idNumber,
@@ -244,7 +244,7 @@ export async function issueDigitalID(userId: string, fullName: string, country: 
 // Verify digital ID
 export async function verifyDigitalID(idNumber: string): Promise<{ valid: boolean; userId?: string; expiresAt?: Date }> {
   try {
-    const { data: user, error } = await supabase
+    const { data: user, error } = await database
       .from('users')
       .select('id')
       .eq('digital_id_number', idNumber)
@@ -269,7 +269,7 @@ export async function verifyDigitalID(idNumber: string): Promise<{ valid: boolea
 // Revoke biometric enrollment (if lost/compromised)
 export async function revokeBiometric(userId: string): Promise<void> {
   try {
-    await supabase
+    await database
       .from('biometric_profiles')
       .update({ verification_status: 'REVOKED' })
       .eq('user_id', userId)

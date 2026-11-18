@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { rateLimit, parseJson } from '@/lib/api-security'
 import { z } from 'zod'
 
@@ -17,7 +17,7 @@ const resourceSchema = z.object({
 })
 
 export async function GET(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request)
+  const { client: database } = await createRequestDatabase(request)
 
   try {
     const limited = await rateLimit(request, 'resources:get', 30)
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     const category = searchParams.get('category')
     const region = searchParams.get('region')
 
-    let query = supabase
+    let query = database
       .from('legal_resources')
       .select('*')
       .order('title', { ascending: true })
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+  const { client: database, user: authContext } = await createRequestDatabase(request)
 
   try {
     const limited = await rateLimit(request, 'resources:post', 20)
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { data: profile } = await supabase
+    const { data: profile } = await database
       .from('user_profiles')
       .select('role')
       .eq('id', authContext.data.user.id)
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
 
     const insertData = { ...payload.data }
     delete insertData.id
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('legal_resources')
       .insert(insertData)
       .select()
@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+  const { client: database, user: authContext } = await createRequestDatabase(request)
 
   try {
     const limited = await rateLimit(request, 'resources:patch', 20)
@@ -118,7 +118,7 @@ export async function PATCH(request: NextRequest) {
       )
     }
 
-    const { data: profile } = await supabase
+    const { data: profile } = await database
       .from('user_profiles')
       .select('role')
       .eq('id', authContext.data.user.id)
@@ -145,7 +145,7 @@ export async function PATCH(request: NextRequest) {
     const payload = await parseJson(request, updateSchema)
     if (payload.error) return payload.error
 
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('legal_resources')
       .update(payload.data)
       .eq('id', resourceId)
@@ -165,7 +165,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+  const { client: database, user: authContext } = await createRequestDatabase(request)
 
   try {
     const limited = await rateLimit(request, 'resources:delete', 20)
@@ -178,7 +178,7 @@ export async function DELETE(request: NextRequest) {
       )
     }
 
-    const { data: profile } = await supabase
+    const { data: profile } = await database
       .from('user_profiles')
       .select('role')
       .eq('id', authContext.data.user.id)
@@ -201,7 +201,7 @@ export async function DELETE(request: NextRequest) {
       )
     }
 
-    const { error } = await supabase
+    const { error } = await database
       .from('legal_resources')
       .delete()
       .eq('id', resourceId)

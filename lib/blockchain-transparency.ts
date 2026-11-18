@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface BlockchainTransaction {
   donationId: string
@@ -115,7 +115,7 @@ export async function trackDonationJourney(donationId: string): Promise<{
   url: string
 } | null> {
   try {
-    const { data: transaction, error } = await supabase
+    const { data: transaction, error } = await database
       .from('blockchain_transactions')
       .select('*')
       .eq('donation_id', donationId)

@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { createClient } from '@/lib/supabase/client'
 import { TranslatedText } from '@/components/translated-text'
 
 type SafeRoute = {
@@ -38,12 +37,6 @@ type DangerZone = {
   radius_km: number
   danger_type: string
   severity_level: string
-}
-
-async function getAccessToken() {
-  const supabase = createClient()
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token ?? null
 }
 
 export default function MapsPage() {
@@ -82,8 +75,6 @@ export default function MapsPage() {
     setSubmitting(true)
     setMessage('')
     try {
-      const token = await getAccessToken()
-      if (!token) throw new Error(common('sign_in_required') || 'Sign in before reporting route intelligence.')
       const form = new FormData(event.currentTarget)
       let payload: Record<string, unknown>
       if (reportType === 'route') {
@@ -117,7 +108,8 @@ export default function MapsPage() {
       }
       const response = await fetch('/api/safe-routes', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
       const data = await response.json()

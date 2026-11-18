@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface AnalyticsMetric {
   name: string
@@ -73,7 +73,7 @@ interface DashboardData {
 // Record metric
 export async function recordMetric(metric: AnalyticsMetric): Promise<void> {
   try {
-    const { error } = await supabase.from('analytics_metrics').insert({
+    const { error } = await database.from('analytics_metrics').insert({
       metric_name: metric.name,
       metric_value: metric.value,
       metric_category: metric.category,
@@ -115,7 +115,7 @@ export async function getDashboardData(regionId?: string): Promise<DashboardData
 // Key performance indicators
 async function getKeyMetrics(regionId?: string): Promise<KeyMetrics | Record<string, never>> {
   try {
-    let qb = supabase.from('analytics_metrics').select('*').order('recorded_at', { ascending: false }).limit(100)
+    let qb = database.from('analytics_metrics').select('*').order('recorded_at', { ascending: false }).limit(100)
 
     if (regionId) {
       qb = qb.eq('region_id', regionId)
@@ -154,7 +154,7 @@ async function getTrendData(regionId?: string): Promise<TrendPoint[]> {
     const sevenDaysAgo = new Date()
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
 
-    let qb = supabase
+    let qb = database
       .from('analytics_metrics')
       .select('*')
       .gte('recorded_at', sevenDaysAgo.toISOString())
@@ -200,7 +200,7 @@ async function getTrendData(regionId?: string): Promise<TrendPoint[]> {
 // Get crisis hotspots
 async function getCrisisHotspots(regionId?: string): Promise<CrisisHotspot[]> {
   try {
-    let qb = supabase.from('crisis_alerts').select('location_name, severity_level').eq('status', 'ACTIVE')
+    let qb = database.from('crisis_alerts').select('location_name, severity_level').eq('status', 'ACTIVE')
 
     if (regionId) {
       qb = qb.eq('region_id', regionId)
@@ -239,7 +239,7 @@ async function getCrisisHotspots(regionId?: string): Promise<CrisisHotspot[]> {
 // Get AI matching statistics
 async function getAIMatchingStats(): Promise<AIMatchingStatistics | Record<string, never>> {
   try {
-    const qb = supabase.from('ai_matches').select('status, confidence_score')
+    const qb = database.from('ai_matches').select('status, confidence_score')
 
     const { data, error } = await qb
 
@@ -262,7 +262,7 @@ async function getAIMatchingStats(): Promise<AIMatchingStatistics | Record<strin
 // Get mentor activity
 async function getMentorActivity(): Promise<MentorActivityStatistics | Record<string, never>> {
   try {
-    const { data: mentors, error } = await supabase.from('mentors').select('id, rating, active_sessions_count').eq('status', 'ACTIVE')
+    const { data: mentors, error } = await database.from('mentors').select('id, rating, active_sessions_count').eq('status', 'ACTIVE')
 
     if (error) throw error
 
@@ -281,7 +281,7 @@ async function getMentorActivity(): Promise<MentorActivityStatistics | Record<st
 // Get admin dashboard configuration
 export async function getAdminDashboard(adminId: string, dashboardType: string = 'CRISIS_CENTER'): Promise<AdminDashboardConfig | null> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('admin_dashboards')
       .select('*')
       .eq('admin_user_id', adminId)

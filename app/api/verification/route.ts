@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
 
@@ -21,7 +21,7 @@ const verificationUpdateSchema = z.object({
 })
 
 export async function GET(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
     const user_id = searchParams.get('user_id')
 
     if (!user_id) {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('helper_badges')
         .select('*')
         .eq('verified', true)
@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ verifications: [], badges: data || [] })
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('helper_verification')
       .select('*')
       .eq('user_id', user_id)
@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
 
     if (error) throw error
 
-    const { data: badges } = await supabase
+    const { data: badges } = await database
       .from('helper_badges')
       .select('*')
       .eq('user_id', user_id)
@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
     const limited = await rateLimit(request, 'verification:post', 20)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
+    const auth = await requireUser(request)
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(request, verificationRequestSchema)
@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
 
     const { verification_type, verified_documents } = parsed.data
 
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('helper_verification')
       .insert([{
         user_id: auth.user.id,
@@ -126,7 +126,7 @@ export async function POST(request: NextRequest) {
 
 // Award badge endpoint
 export async function PUT(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -141,7 +141,7 @@ export async function PUT(request: NextRequest) {
     const limited = await rateLimit(request, 'verification:put', 20)
     if (limited) return limited
 
-    const auth = await requireRole(request, supabase, ['admin', 'moderator'])
+    const auth = await requireRole(request, ['admin', 'moderator'])
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(request, badgeSchema)
@@ -149,7 +149,7 @@ export async function PUT(request: NextRequest) {
 
     const { user_id, badge_type } = parsed.data
 
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('helper_badges')
       .insert([{
         user_id,
@@ -173,13 +173,13 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request);
+  const { client: database } = await createRequestDatabase(request);
 
   try {
     const limited = await rateLimit(request, 'verification:patch', 20)
     if (limited) return limited
 
-    const auth = await requireRole(request, supabase, ['admin', 'moderator'])
+    const auth = await requireRole(request, ['admin', 'moderator'])
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(request, verificationUpdateSchema)
@@ -191,7 +191,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Missing verification_id or status' }, { status: 400 })
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('helper_verification')
       .update({ status, reviewed_at: new Date(), reviewed_by: auth.user.id })
       .eq('id', verification_id)
@@ -210,13 +210,13 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request);
+  const { client: database } = await createRequestDatabase(request);
 
   try {
     const limited = await rateLimit(request, 'verification:delete', 10)
     if (limited) return limited
 
-    const auth = await requireRole(request, supabase, ['admin'])
+    const auth = await requireRole(request, ['admin'])
     if (auth.error || !auth.user) return auth.error
 
     const { searchParams } = new URL(request.url)
@@ -228,7 +228,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     if (type === 'verification') {
-      const { error } = await supabase
+      const { error } = await database
         .from('helper_verification')
         .delete()
         .eq('id', id)
@@ -238,7 +238,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     if (type === 'badge') {
-      const { error } = await supabase
+      const { error } = await database
         .from('helper_badges')
         .delete()
         .eq('id', id)

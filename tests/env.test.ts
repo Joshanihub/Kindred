@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 const originalEnv = {
   DATABASE_URL: process.env.DATABASE_URL,
   DIRECT_URL: process.env.DIRECT_URL,
-  NEON_AUTH_BASE_URL: process.env.NEON_AUTH_BASE_URL,
-  NEON_AUTH_COOKIE_SECRET: process.env.NEON_AUTH_COOKIE_SECRET,
+  BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+  BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
   NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
@@ -24,8 +24,8 @@ afterEach(() => {
 describe('Neon environment validation', () => {
   it('accepts Neon configuration without legacy database credentials', async () => {
     process.env.DATABASE_URL = 'postgresql://app:secret@db.example.test/app'
-    process.env.NEON_AUTH_BASE_URL = 'https://auth.example.test/neondb/auth'
-    process.env.NEON_AUTH_COOKIE_SECRET = 'a'.repeat(32)
+    process.env.BETTER_AUTH_SECRET = 'a'.repeat(32)
+    process.env.BETTER_AUTH_URL = 'https://app.example.test'
     process.env.NEXT_PUBLIC_APP_URL = 'https://app.example.test'
     delete process.env.DIRECT_URL
     delete process.env.STRIPE_SECRET_KEY
@@ -35,15 +35,15 @@ describe('Neon environment validation', () => {
 
     expect(getEnv()).toMatchObject({
       databaseUrl: process.env.DATABASE_URL,
-      neonAuthBaseUrl: process.env.NEON_AUTH_BASE_URL,
+      betterAuthSecret: process.env.BETTER_AUTH_SECRET,
       nodeEnv: 'test',
     })
   })
 
   it('rejects a non-PostgreSQL database URL', async () => {
     process.env.DATABASE_URL = 'https://db.example.test'
-    process.env.NEON_AUTH_BASE_URL = 'https://auth.example.test/neondb/auth'
-    process.env.NEON_AUTH_COOKIE_SECRET = 'a'.repeat(32)
+    process.env.BETTER_AUTH_SECRET = 'a'.repeat(32)
+    process.env.BETTER_AUTH_URL = 'https://app.example.test'
     process.env.NEXT_PUBLIC_APP_URL = 'https://app.example.test'
 
     const { getEnv } = await import('@/lib/env')

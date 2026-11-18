@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
 
@@ -27,7 +27,7 @@ const mentorScheduleActionSchema = z.discriminatedUnion('action', [
 ])
 
 export async function GET(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
     const endpoint = searchParams.get('endpoint') // queue or availability
 
     if (endpoint === 'queue') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('mentor_queue')
         .select('*')
         .in('status', ['waiting', 'assigned'])
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
 
     if (endpoint === 'availability') {
       const mentor_id = searchParams.get('mentor_id')
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('mentor_availability_slots')
         .select('*')
         .eq('mentor_id', mentor_id)
@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -90,14 +90,14 @@ export async function POST(request: NextRequest) {
     const limited = await rateLimit(request, 'mentor-scheduling:post', 30)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
+    const auth = await requireUser(request)
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(request, mentorScheduleActionSchema)
     if (parsed.error || !parsed.data) return parsed.error
 
     if (parsed.data.action === 'join_queue') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('mentor_queue')
         .insert([{
           mentee_id: auth.user.id,
@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'set_availability') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('mentor_availability_slots')
         .insert([{
           mentor_id: parsed.data.mentor_id || auth.user.id,
@@ -131,7 +131,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'escalate') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('mentor_escalations')
         .insert([{
           queue_id: parsed.data.queue_id,

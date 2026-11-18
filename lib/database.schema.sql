@@ -1,9 +1,9 @@
 -- ACCORD Database Schema
--- Run these SQL commands in Supabase to set up the database
+-- Run these SQL commands in Legacy integration to set up the database
 
 -- ==================== USERS & AUTH ====================
 
--- Users table (extends Supabase auth.users)
+-- Users table (extends Legacy integration auth.users)
 CREATE TABLE IF NOT EXISTS public.users (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email TEXT UNIQUE NOT NULL,

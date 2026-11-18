@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AlertCircle, Globe, Search, Filter, Share2, ArrowUpRight, Loader2, MapPin } from 'lucide-react'
 import { Link } from '@/lib/navigation'
-import { createClient } from '@/lib/supabase/client'
 import { TranslatedText } from '@/components/translated-text'
 
 interface AwarenessUpdate {
@@ -25,8 +24,6 @@ interface AwarenessUpdate {
 }
 
 
-const supabase = createClient()
-
 export default function AwarenessPage() {
   const t = useTranslations('awareness')
   const common = useTranslations('common')
@@ -39,14 +36,10 @@ export default function AwarenessPage() {
     async function fetchUpdates() {
       try {
         setLoading(true)
-        const { data, error } = await supabase
-          .from('awareness_updates')
-          .select('*')
-          .eq('verified', true)
-          .order('created_at', { ascending: false })
-
-        if (error) throw error
-        setUpdates(data || [])
+        const response = await fetch('/api/awareness-updates?limit=100', { cache: 'no-store' })
+        if (!response.ok) throw new Error('Failed to load awareness updates')
+        const data = await response.json() as { updates?: AwarenessUpdate[] }
+        setUpdates(data.updates || [])
       } catch (err) {
         console.error('Failed to fetch awareness updates:', err)
       } finally {

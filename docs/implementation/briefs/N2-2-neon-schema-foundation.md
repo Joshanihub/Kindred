@@ -5,7 +5,7 @@
 ### Goal
 
 Establish a repeatable, versioned Neon migration path and translate the locally
-supported core schema without connecting to or requesting access to Supabase.
+supported core schema without connecting to or requesting access to Legacy integration.
 Keep the migration additive and do not apply it to the production Neon branch.
 
 ### Evidence and constraints
@@ -13,11 +13,11 @@ Keep the migration additive and do not apply it to the production Neon branch.
 - The Neon project has one `production` default branch. Its `public` schema has
   no application tables, Neon Auth is not enabled, and the branch reports zero
   written data bytes.
-- No complete Supabase schema export or local database backup has been found.
+- No complete Legacy integration schema export or local database backup has been found.
 - `lib/database.schema.sql` is a local draft, not a verified live schema. It
-  references Supabase Auth and contains a `NOT NULL` / `ON DELETE SET NULL`
+  references Legacy integration Auth and contains a `NOT NULL` / `ON DELETE SET NULL`
   contradiction for creator IDs.
-- The timestamped Supabase migrations and other local SQL files are incomplete
+- The timestamped Legacy integration migrations and other local SQL files are incomplete
   and contain conflicting table definitions. This task will translate only the
   core tables that have direct local definitions and application usage. It will
   not claim that the whole application schema is complete.
@@ -29,10 +29,10 @@ Keep the migration additive and do not apply it to the production Neon branch.
 
 1. Add a direct-URL-only migration runner with ordered SQL files, checksums,
    transactional application, advisory locking, and a read-only `--check` mode.
-2. Add the first Neon-native core schema migration, replacing Supabase-specific
+2. Add the first Neon-native core schema migration, replacing Legacy integration-specific
    identity references with application-owned IDs and transaction-local
    identity context for RLS.
-3. Add focused tests and scripts without removing any Supabase client or
+3. Add focused tests and scripts without removing any Legacy integration client or
    changing authentication or application query behavior in this stage.
 4. Record the evidence gaps and exact next stage in `STATE.md` and
    `NEXT_SESSION.md`.
@@ -65,7 +65,7 @@ applied to the production branch during this task.
   requires explicit operator approval.
 - **Acceptance adjustment:** This stage can prove migration ordering, checksum
   handling, static Neon-only SQL, and TypeScript compatibility. It cannot prove
-  production behavior or recover missing Supabase data.
+  production behavior or recover missing Legacy integration data.
 
 ## Execution results
 
@@ -87,7 +87,7 @@ applied to the production branch during this task.
   `CREATE` on `public`, while `neondb_owner` has it. The runner now checks this
   permission before creating its migration ledger and explains that a
   migration-owner URL is required. The runtime role was not granted DDL.
-- No Supabase connection or schema export was requested or used. The production
+- No Legacy integration connection or schema export was requested or used. The production
   Neon branch was not changed.
 
 Status: **PARTIAL**. The local schema and runner are verified, but application

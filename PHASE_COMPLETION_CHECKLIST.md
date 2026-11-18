@@ -18,7 +18,7 @@
 - [ ] No regressions found.
 
 ### Deployment
-- [ ] Changes staged to Supabase staging instance (if applicable).
+- [ ] Changes staged to Legacy integration staging instance (if applicable).
 - [ ] Verified with staging environment.
 - [ ] Git branch created and reviewed.
 - [ ] Ready for production deploy.

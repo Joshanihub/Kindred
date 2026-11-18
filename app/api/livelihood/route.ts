@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
 
@@ -47,7 +47,7 @@ const livelihoodUpdateSchema = z.object({
 })
 
 export async function GET(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // businesses, mentors, equipment
     if (endpoint === 'businesses') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('business_profiles')
         .select('*')
         .in('status', ['planning', 'active'])
@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'mentors') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('business_mentors')
         .select('*')
         .eq('willing_to_mentor', true)
@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'equipment') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('equipment_lending_library')
         .select('*')
         .eq('status', 'available')
@@ -95,10 +95,10 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'mine') {
-      const auth = await requireUser(request, supabase)
+      const auth = await requireUser(request)
       if (auth.error || !auth.user) return auth.error
 
-      const { data: businesses, error: businessError } = await supabase
+      const { data: businesses, error: businessError } = await database
         .from('business_profiles')
         .select('*')
         .eq('user_id', auth.user.id)
@@ -106,7 +106,7 @@ export async function GET(request: NextRequest) {
 
       if (businessError) throw businessError
 
-      const { data: loans, error: loanError } = await supabase
+      const { data: loans, error: loanError } = await database
         .from('equipment_loans')
         .select('*, equipment:equipment_lending_library(*)')
         .eq('user_id', auth.user.id)
@@ -128,7 +128,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -143,14 +143,14 @@ export async function POST(request: NextRequest) {
     const limited = await rateLimit(request, 'livelihood:post', 30)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
+    const auth = await requireUser(request)
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(request, livelihoodActionSchema)
     if (parsed.error || !parsed.data) return parsed.error
 
     if (parsed.data.action === 'create_business') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('business_profiles')
         .insert([{
           user_id: auth.user.id,
@@ -167,7 +167,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'apply_microfinance') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('microfinance_requests')
         .insert([{
           business_id: parsed.data.business_id,
@@ -183,7 +183,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'borrow_equipment') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('equipment_loans')
         .insert([{
           equipment_id: parsed.data.equipment_id,
@@ -197,7 +197,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'register_mentor') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('business_mentors')
         .insert([{
           user_id: auth.user.id,
@@ -211,7 +211,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'request_mentorship') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('mentorship_relationships')
         .insert([{
           mentor_id: parsed.data.mentor_user_id,
@@ -236,13 +236,13 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request);
+  const { client: database } = await createRequestDatabase(request);
 
   try {
     const limited = await rateLimit(request, 'livelihood:patch', 20)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
+    const auth = await requireUser(request)
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(request, livelihoodUpdateSchema)
@@ -252,7 +252,7 @@ export async function PATCH(request: NextRequest) {
 
     if (business_id) {
       // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('business_profiles')
         .select('user_id')
         .eq('id', business_id)
@@ -267,7 +267,7 @@ export async function PATCH(request: NextRequest) {
       if (description) updateData.description = description
       if (location) updateData.location = location
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('business_profiles')
         .update(updateData)
         .eq('id', business_id)
@@ -280,7 +280,7 @@ export async function PATCH(request: NextRequest) {
 
     if (microfinance_id) {
       // Verify through business ownership
-      const { data: loan, error: loanError } = await supabase
+      const { data: loan, error: loanError } = await database
         .from('microfinance_requests')
         .select('business_profiles!inner(user_id)')
         .eq('id', microfinance_id)
@@ -298,7 +298,7 @@ export async function PATCH(request: NextRequest) {
       const updateData: Record<string, string> = {}
       if (status) updateData.status = status
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('microfinance_requests')
         .update(updateData)
         .eq('id', microfinance_id)
@@ -311,7 +311,7 @@ export async function PATCH(request: NextRequest) {
 
     if (loan_id) {
       // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('equipment_loans')
         .select('user_id')
         .eq('id', loan_id)
@@ -324,7 +324,7 @@ export async function PATCH(request: NextRequest) {
       const updateData: Record<string, string> = {}
       if (status) updateData.status = status
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('equipment_loans')
         .update(updateData)
         .eq('id', loan_id)
@@ -337,7 +337,7 @@ export async function PATCH(request: NextRequest) {
 
     if (mentor_id) {
       // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('business_mentors')
         .select('user_id')
         .eq('id', mentor_id)
@@ -350,7 +350,7 @@ export async function PATCH(request: NextRequest) {
       const updateData: Record<string, string> = {}
       if (status) updateData.status = status
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('business_mentors')
         .update(updateData)
         .eq('id', mentor_id)
@@ -363,7 +363,7 @@ export async function PATCH(request: NextRequest) {
 
     if (relationship_id) {
       // Verify ownership (either mentor or mentee)
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('mentorship_relationships')
         .select('mentor_id, mentee_id')
         .eq('id', relationship_id)
@@ -376,7 +376,7 @@ export async function PATCH(request: NextRequest) {
       const updateData: Record<string, string> = {}
       if (status) updateData.status = status
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('mentorship_relationships')
         .update(updateData)
         .eq('id', relationship_id)
@@ -398,13 +398,13 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request);
+  const { client: database } = await createRequestDatabase(request);
 
   try {
     const limited = await rateLimit(request, 'livelihood:delete', 10)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
+    const auth = await requireUser(request)
     if (auth.error || !auth.user) return auth.error
 
     const { searchParams } = new URL(request.url)
@@ -417,7 +417,7 @@ export async function DELETE(request: NextRequest) {
 
     if (type === 'business') {
       // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('business_profiles')
         .select('user_id')
         .eq('id', id)
@@ -427,7 +427,7 @@ export async function DELETE(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const { error } = await supabase
+      const { error } = await database
         .from('business_profiles')
         .delete()
         .eq('id', id)
@@ -438,7 +438,7 @@ export async function DELETE(request: NextRequest) {
 
     if (type === 'loan') {
       // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('equipment_loans')
         .select('user_id')
         .eq('id', id)
@@ -448,7 +448,7 @@ export async function DELETE(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const { error } = await supabase
+      const { error } = await database
         .from('equipment_loans')
         .delete()
         .eq('id', id)
@@ -459,7 +459,7 @@ export async function DELETE(request: NextRequest) {
 
     if (type === 'mentor') {
       // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('business_mentors')
         .select('user_id')
         .eq('id', id)
@@ -469,7 +469,7 @@ export async function DELETE(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const { error } = await supabase
+      const { error } = await database
         .from('business_mentors')
         .delete()
         .eq('id', id)
@@ -480,7 +480,7 @@ export async function DELETE(request: NextRequest) {
 
     if (type === 'relationship') {
       // Verify ownership (mentor can end relationship)
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('mentorship_relationships')
         .select('mentor_id')
         .eq('id', id)
@@ -490,7 +490,7 @@ export async function DELETE(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const { error } = await supabase
+      const { error } = await database
         .from('mentorship_relationships')
         .delete()
         .eq('id', id)

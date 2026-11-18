@@ -1,34 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z, ZodSchema } from 'zod'
 import { errorLogger } from './error-logger'
-
-type SupabaseClientLike = {
-  auth: {
-    getUser: (token: string) => Promise<{ data: { user: { id: string; email?: string | null } | null }; error: unknown }>
-  }
-  from: (table: string) => {
-    select: (columns: string) => {
-      eq: (column: string, value: string) => {
-        single: () => PromiseLike<{
-          data: unknown
-          error?: unknown
-        }>
-      }
-    }
-  }
-}
-
-function isSupabaseClientLike(value: unknown): value is SupabaseClientLike {
-  if (typeof value !== 'object' || value === null) return false
-
-  const auth = Reflect.get(value, 'auth')
-  return (
-    typeof auth === 'object' &&
-    auth !== null &&
-    typeof Reflect.get(auth, 'getUser') === 'function' &&
-    typeof Reflect.get(value, 'from') === 'function'
-  )
-}
+import { AuthConfigurationError, getAuth } from './auth/server'
+import { getApplicationUserId } from './auth/user-id'
+import { withUserContext } from './neon'
 
 type RateLimitEntry = {
   count: number
@@ -142,7 +117,6 @@ export async function rateLimit(request: NextRequest, key: string, limit = 60, w
 
 function hasSessionCookie(request: NextRequest) {
   return request.cookies.getAll().some((cookie) => (
-    cookie.name.startsWith('sb-') ||
     cookie.name.startsWith('neon_auth') ||
     cookie.name.startsWith('__Secure-neon_auth') ||
     cookie.name === 'better-auth.session_token' ||
@@ -199,54 +173,51 @@ export async function parseJson<T>(request: NextRequest, schema: ZodSchema<T>) {
   }
 }
 
-export async function requireUser(request: NextRequest, supabase: unknown) {
-  if (!isSupabaseClientLike(supabase)) {
-    return { user: null, error: jsonError('Authentication service unavailable', 503) }
-  }
+export async function requireUser(request: NextRequest) {
+  void request
+  try {
+    const session = await getAuth().api.getSession({ headers: request.headers })
+    const authUser = session?.user
+    if (!authUser?.id) {
+      return { user: null, error: jsonError('Unauthorized', 401) }
+    }
 
-  const authHeader = request.headers.get('authorization')
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice('Bearer '.length) : null
-
-  if (!token) {
-    return { user: null, error: jsonError('Unauthorized', 401) }
-  }
-
-  const { data, error } = await supabase.auth.getUser(token)
-
-  if (error || !data.user) {
-    return { user: null, error: jsonError('Unauthorized', 401) }
-  }
-
-  const { data: profile } = await supabase
-    .from('users')
-    .select('role')
-    .eq('id', data.user.id)
-    .single()
-  const profileRole =
-    typeof profile === 'object' && profile !== null && 'role' in profile
-      ? profile.role
-      : null
-  const role =
-    profileRole === 'admin' || profileRole === 'moderator' || profileRole === 'user'
-      ? profileRole
+    const applicationUserId = getApplicationUserId(authUser.id)
+    const result = await withUserContext(applicationUserId, async (client) => {
+      const profile = await client.query<{ role: string }>(
+        `SELECT role
+         FROM public.users
+         WHERE auth_user_id = $1
+         LIMIT 1`,
+        [authUser.id],
+      )
+      return profile.rows[0]
+    })
+    const role = result?.role === 'admin' || result?.role === 'moderator'
+      ? result.role
       : 'user'
 
-  return {
-    user: {
-      id: data.user.id,
-      email: data.user.email,
-      role,
-    } satisfies AuthenticatedUser,
-    error: null,
+    return {
+      user: {
+        id: applicationUserId,
+        email: authUser.email,
+        role,
+      } satisfies AuthenticatedUser,
+      error: null,
+    }
+  } catch (error) {
+    if (error instanceof AuthConfigurationError) {
+      return { user: null, error: jsonError('Authentication service unavailable', 503) }
+    }
+    throw error
   }
 }
 
 export async function requireRole(
   request: NextRequest,
-  supabase: unknown,
   allowedRoles: Array<AuthenticatedUser['role']>
 ) {
-  const auth = await requireUser(request, supabase)
+  const auth = await requireUser(request)
 
   if (auth.error || !auth.user) {
     return auth

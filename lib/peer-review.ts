@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface PeerReview {
   reviewerId: string
@@ -36,7 +36,7 @@ export interface RatingSummary {
 // Submit peer review
 export async function submitPeerReview(review: PeerReview): Promise<string> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('peer_reviews')
       .insert({
         reviewer_id: review.reviewerId,
@@ -68,7 +68,7 @@ export async function submitPeerReview(review: PeerReview): Promise<string> {
 async function updateEntityRating(entityId: string, entityType: PeerReview['entityType']): Promise<void> {
   try {
     // Get all reviews for entity
-    const { data: reviews, error } = await supabase
+    const { data: reviews, error } = await database
       .from('peer_reviews')
       .select('rating_stars')
       .eq('reviewed_entity_id', entityId)
@@ -83,7 +83,7 @@ async function updateEntityRating(entityId: string, entityType: PeerReview['enti
     // Update entity table
     const table = entityType === 'MENTOR' ? 'mentors' : entityType === 'ORGANIZATION' ? 'organizations' : 'aid_centers'
 
-    await supabase
+    await database
       .from(table)
       .update({ rating: avgRating })
       .eq('id', entityId)
@@ -95,7 +95,7 @@ async function updateEntityRating(entityId: string, entityType: PeerReview['enti
 // Get reviews for entity
 export async function getEntityReviews(entityId: string, entityType: PeerReview['entityType']): Promise<PeerReviewRecord[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('peer_reviews')
       .select('*')
       .eq('reviewed_entity_id', entityId)
@@ -115,7 +115,7 @@ export async function getEntityReviews(entityId: string, entityType: PeerReview[
 // Flag review as inaccurate
 export async function flagReview(reviewId: string, reason: string): Promise<void> {
   try {
-    const { error } = await supabase
+    const { error } = await database
       .from('peer_reviews')
       .update({
         flag_count: 1, // Mark as flagged
@@ -135,13 +135,13 @@ export async function flagReview(reviewId: string, reason: string): Promise<void
 // Mark review as helpful
 export async function markReviewHelpful(reviewId: string): Promise<void> {
   try {
-    const { data: review } = await supabase
+    const { data: review } = await database
       .from('peer_reviews')
       .select('is_helpful_count')
       .eq('id', reviewId)
       .single()
 
-    await supabase
+    await database
       .from('peer_reviews')
       .update({ is_helpful_count: (review?.is_helpful_count || 0) + 1 })
       .eq('id', reviewId)
@@ -153,7 +153,7 @@ export async function markReviewHelpful(reviewId: string): Promise<void> {
 // Get rating summary for entity
 export async function getRatingSummary(entityId: string, entityType: PeerReview['entityType']): Promise<RatingSummary | null> {
   try {
-    const { data: reviews, error } = await supabase
+    const { data: reviews, error } = await database
       .from('peer_reviews')
       .select('rating_stars, review_categories')
       .eq('reviewed_entity_id', entityId)
@@ -204,7 +204,7 @@ export async function getRatingSummary(entityId: string, entityType: PeerReview[
 // Get helpful reviews
 export async function getHelpfulReviews(entityId: string, limit: number = 5): Promise<PeerReviewRecord[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('peer_reviews')
       .select('*')
       .eq('reviewed_entity_id', entityId)

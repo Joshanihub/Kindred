@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface DisplacementPrediction {
   sourceRegionId: string
@@ -109,7 +109,7 @@ async function getGeopoliticalIndicators(): Promise<GeopoliticalIndicators> {
 async function identifyConflictRegions(): Promise<ConflictRegion[]> {
   try {
     // Get regions with active crises
-    const { data: alerts, error } = await supabase
+    const { data: alerts, error } = await database
       .from('crisis_alerts')
       .select('location_name')
       .eq('status', 'active')
@@ -120,7 +120,7 @@ async function identifyConflictRegions(): Promise<ConflictRegion[]> {
     const locationNames = [...new Set((alerts ?? []).map((alert) => alert.location_name))]
     if (locationNames.length === 0) return []
 
-    const { data: regions, error: regionsError } = await supabase
+    const { data: regions, error: regionsError } = await database
       .from('regions')
       .select('id, name, latitude, longitude')
       .in('name', locationNames)
@@ -145,7 +145,7 @@ async function generateDisplacementPrediction(
   indicators: GeopoliticalIndicators,
 ): Promise<DisplacementPrediction> {
   // Use historical data + current indicators to predict displacement
-  const { data: historicalDisplacements, error } = await supabase
+  const { data: historicalDisplacements, error } = await database
     .from('displacement_flow_tracking')
     .select('*')
     .eq('source_region_id', region.id)
@@ -198,7 +198,7 @@ async function storeDisplacementPrediction(prediction: DisplacementPrediction): 
     const destinations = await findLikelyDestinations()
 
     for (const destRegionId of destinations) {
-      const { error } = await supabase.from('displacement_predictions').insert({
+      const { error } = await database.from('displacement_predictions').insert({
         source_region_id: prediction.sourceRegionId,
         destination_region_id: destRegionId,
         predicted_count: prediction.predictedDisplacedCount,
@@ -238,7 +238,7 @@ async function prePositionResourcesForDisplacement(sourceRegionId: string, estim
     // In production: Call logistics APIs to move supplies
 
     // Get destination regions
-    const { data: destinations } = await supabase
+    const { data: destinations } = await database
       .from('regions')
       .select('id, name')
       .neq('id', sourceRegionId)
@@ -273,7 +273,7 @@ export async function registerDisplacementFlow(
   estimatedTravelTime: number
 ): Promise<string> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('displacement_flow_tracking')
       .insert({
         user_id: userId,
@@ -301,7 +301,7 @@ export async function registerDisplacementFlow(
 // Update displacement location
 export async function updateDisplacementLocation(trackingId: string, latitude: number, longitude: number): Promise<void> {
   try {
-    const { error } = await supabase
+    const { error } = await database
       .from('displacement_flow_tracking')
       .update({
         last_known_location: `${latitude},${longitude}`,
@@ -318,7 +318,7 @@ export async function updateDisplacementLocation(trackingId: string, latitude: n
 // Mark arrival
 export async function markArrival(trackingId: string): Promise<void> {
   try {
-    const { error } = await supabase
+    const { error } = await database
       .from('displacement_flow_tracking')
       .update({
         status: 'ARRIVED',
@@ -337,12 +337,12 @@ export async function markArrival(trackingId: string): Promise<void> {
 // Get displacement statistics
 export async function getDisplacementStats(): Promise<DisplacementStatistics | Record<string, never>> {
   try {
-    const { data: inTransit } = await supabase
+    const { data: inTransit } = await database
       .from('displacement_flow_tracking')
       .select('*')
       .eq('status', 'IN_TRANSIT')
 
-    const { data: arrived } = await supabase
+    const { data: arrived } = await database
       .from('displacement_flow_tracking')
       .select('*')
       .eq('status', 'ARRIVED')

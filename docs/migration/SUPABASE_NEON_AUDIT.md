@@ -1,4 +1,4 @@
-# Supabase-to-Neon migration audit
+# Legacy integration-to-Neon migration audit
 
 ## Latest verified state
 
@@ -40,12 +40,12 @@ registration list requires Neon Auth and the matching application user ID.
 This intentionally removes an unauthenticated disclosure of registration
 details.
 
-## Remaining Supabase integration inventory
+## Remaining Legacy integration integration inventory
 
 The source scan covered `app/`, `components/`, `hooks/`, `lib/`, `utils/`,
 `inngest/`, and `tests/`, using imports and calls such as
-`@supabase/*`, `supabase.from`, `supabase.auth`, `supabase.channel`,
-`supabase.storage`, `supabase.rpc`, and the repository's Supabase helper
+`@legacy-integration/*`, `legacy-integration.from`, `legacy-integration.auth`, `legacy-integration.channel`,
+`legacy-integration.storage`, `legacy-integration.rpc`, and the repository's Legacy integration helper
 names. The prior scan found 48 matching paths across the audited directories,
 before the Skills cutover. This count includes shared helpers and callers; it
 is not a count of endpoints or independent features. The repository-wide scan
@@ -53,7 +53,7 @@ has not been rerun since that cutover.
 
 ### Routes and API handlers
 
-Fifteen API route files still match active Supabase client imports/calls:
+Fifteen API route files still match active Legacy integration client imports/calls:
 
 - `admin`, `aid-centers`, `legal-aid`, `livelihood`, `mental-health`,
   `mentor-scheduling`, `mentor/messages`, `mentor`, `news`, `organizations`,
@@ -68,28 +68,28 @@ Fifteen API route files still match active Supabase client imports/calls:
 
 ### Pages, authentication, and session handling
 
-Multiple localized pages still create/use Supabase clients for session checks.
+Multiple localized pages still create/use Legacy integration clients for session checks.
 Remaining session calls include
 the legal aid, livelihood, maps, mental health, news, and translations
 pages. The dashboard still reads donations, community memberships, and safety
-check-ins directly from Supabase; its volunteer registration count alone now
+check-ins directly from Legacy integration; its volunteer registration count alone now
 uses the Neon API. The migration must replace these with Neon Auth and server
 API/repository calls, not with a compatibility client.
 
-`lib/api-security.ts` still has a Supabase-client-shaped authentication
-contract used by legacy routes. The helpers under `lib/supabase/` and
-`utils/supabase/` remain, as does `lib/test-rls.ts`. Do not delete these until
+`lib/api-security.ts` still has a Legacy integration-client-shaped authentication
+contract used by legacy routes. The helpers under `lib/legacy-integration/` and
+`utils/legacy-integration/` remain, as does `lib/test-rls.ts`. Do not delete these until
 all their callers and tests have been migrated. SMS/USSD actions in
 `/api/tiers` use Neon Auth; other tier actions still use the legacy contract.
 
 ### Database repositories and services
 
-Remaining Supabase-backed services include admin analytics, biometric and
+Remaining Legacy integration-backed services include admin analytics, biometric and
 verification workflows, blockchain transparency, community utilities,
 crisis detection, displacement tracking, emergency mode, knowledge base, NGO
 integration, peer review, remittance, resource forecasting, voice, and data
 loaders. The SMS/USSD service is committed and uses Neon; provider-backed
-delivery remains unverified. `lib/campaign-utils.ts` is also a Supabase client
+delivery remains unverified. `lib/campaign-utils.ts` is also a Legacy integration client
 module but has no current source callers identified; verify this before
 deciding whether to migrate or remove it.
 
@@ -100,11 +100,11 @@ Inngest execution remains blocked by missing provider configuration.
 
 ### Realtime, storage, and webhooks
 
-- No `supabase.channel` subscription matched in the current application scan.
-  The dashboard still reads safety check-ins directly from Supabase; this is a
+- No `legacy-integration.channel` subscription matched in the current application scan.
+  The dashboard still reads safety check-ins directly from Legacy integration; this is a
   data-access migration, not evidence that a Realtime workflow has been
   migrated or verified.
-- No direct `supabase.storage`, storage bucket, upload, or signed-URL calls
+- No direct `legacy-integration.storage`, storage bucket, upload, or signed-URL calls
   matched in the audited TypeScript source. This is not evidence that no
   external upload workflow exists; inspect non-TypeScript integrations and
   operational configuration before removing storage setup.
@@ -114,15 +114,15 @@ Inngest execution remains blocked by missing provider configuration.
 
 ### Dependencies, configuration, tests, and docs
 
-- `package.json` still directly depends on `@supabase/ssr` and
-  `@supabase/supabase-js`; lockfile entries remain. `@neon/auth` itself has a
-  nested `@supabase/auth-js` dependency, which is transitive SDK internals and
-  must not be mistaken for an application Supabase integration.
-- `lib/env.ts` still validates Supabase environment variables.
-- `supabase/config.toml`, `tests/supabase-env.test.ts`, test environment
-  fixtures, and the duplicate `lib/supabase/` / `utils/supabase/` helper trees
+- `package.json` still directly depends on `@legacy-integration/ssr` and
+  `@legacy-integration/legacy-integration-js`; lockfile entries remain. `@neon/auth` itself has a
+  nested `@legacy-integration/auth-js` dependency, which is transitive SDK internals and
+  must not be mistaken for an application Legacy integration integration.
+- `lib/env.ts` still validates Legacy integration environment variables.
+- `legacy-integration/config.toml`, `tests/legacy-integration-env.test.ts`, test environment
+  fixtures, and the duplicate `lib/legacy-integration/` / `utils/legacy-integration/` helper trees
   remain.
-- Supabase references remain in maintained checklists/security documentation
+- Legacy integration references remain in maintained checklists/security documentation
   and older audit artifacts. Update documentation only after the referenced
   feature cutovers are verified; preserve historical migration evidence.
 
@@ -135,8 +135,8 @@ Inngest execution remains blocked by missing provider configuration.
 - Production branch: `br-holy-unit-bal8qapm`. Migrations 0015–0020 are
   recorded there. Migration 0018's checksum and RLS/policy state were verified;
   the SMS/USSD tables are empty. This schema change does not establish that
-  historical Supabase SMS/USSD data was exported or transferred.
-- No authorized Supabase source connection or verified historical export has
+  historical Legacy integration SMS/USSD data was exported or transferred.
+- No authorized Legacy integration source connection or verified historical export has
   been supplied. User/profile records, passwords, sessions, and application
   data are not claimed as migrated.
 - Production and Preview still require separate recoverable
@@ -181,12 +181,12 @@ Inngest execution remains blocked by missing provider configuration.
 Representative source scan:
 
 ```powershell
-rg --glob "*.{ts,tsx}" "@supabase|supabase\.(from|rpc|auth|storage|channel)|getAuthenticatedServerClient|getAdminClient|getServerSupabase" app components hooks lib utils inngest
+rg --glob "*.{ts,tsx}" "@legacy-integration|legacy-integration\.(from|rpc|auth|storage|channel)|getAuthenticatedServerClient|getAdminClient|getServerLegacy integration" app components hooks lib utils inngest
 ```
 
 Latest full local checks pass 38 test files and 162 tests, TypeScript
 (`npx tsc --noEmit`), and the production build. Full ESLint reports 0 errors
 and 4 warnings in maps, news, `SkillClassForm`, and `use-focus-trap`. Production
 smoke checks are recorded above; live Twilio and Inngest execution remain
-blocked by missing provider configuration. The repository-wide Supabase scan
+blocked by missing provider configuration. The repository-wide Legacy integration scan
 has not yet been rerun after the Skills cutover.

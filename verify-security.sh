@@ -19,16 +19,16 @@ NC='\033[0m' # No Color
 
 # Check 1: Environment variables
 echo "1️⃣  Checking Environment Variables..."
-if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ]; then
-    echo -e "${RED}✗ NEXT_PUBLIC_SUPABASE_URL not set${NC}"
+if [ -z "$NEXT_PUBLIC_LEGACY_INTEGRATION_URL" ]; then
+    echo -e "${RED}✗ NEXT_PUBLIC_LEGACY_INTEGRATION_URL not set${NC}"
     exit 1
 fi
-if [ -z "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]; then
-    echo -e "${RED}✗ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY not set${NC}"
+if [ -z "$NEXT_PUBLIC_LEGACY_INTEGRATION_PUBLISHABLE_KEY" ]; then
+    echo -e "${RED}✗ NEXT_PUBLIC_LEGACY_INTEGRATION_PUBLISHABLE_KEY not set${NC}"
     exit 1
 fi
-if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-    echo -e "${RED}✗ SUPABASE_SERVICE_ROLE_KEY not set${NC}"
+if [ -z "$LEGACY_INTEGRATION_SERVICE_ROLE_KEY" ]; then
+    echo -e "${RED}✗ LEGACY_INTEGRATION_SERVICE_ROLE_KEY not set${NC}"
     exit 1
 fi
 echo -e "${GREEN}✓ All required environment variables set${NC}"
@@ -41,7 +41,7 @@ if grep -r "local-build-placeholder" --include="*.ts" --include="*.tsx" --exclud
     exit 1
 fi
 if grep -r "127.0.0.1:54321" --include="*.ts" --include="*.tsx" --exclude-dir=node_modules . 2>/dev/null; then
-    echo -e "${RED}✗ Found localhost Supabase URL in code${NC}"
+    echo -e "${RED}✗ Found localhost Legacy integration URL in code${NC}"
     exit 1
 fi
 echo -e "${GREEN}✓ No hardcoded secrets found${NC}"
@@ -91,8 +91,8 @@ echo ""
 
 # Check 7: No console.log in production builds (sample check)
 echo "7️⃣  Checking for production logging..."
-if grep -r "console\.log" lib/supabase.ts 2>/dev/null; then
-    echo -e "${YELLOW}⚠ Found console.log in supabase.ts (may be OK)${NC}"
+if grep -r "console\.log" lib/legacy-integration.ts 2>/dev/null; then
+    echo -e "${YELLOW}⚠ Found console.log in legacy-integration.ts (may be OK)${NC}"
 fi
 echo -e "${GREEN}✓ No critical console.log found${NC}"
 echo ""
@@ -114,7 +114,7 @@ echo "=================================="
 echo -e "${GREEN}✓ All security checks passed!${NC}"
 echo ""
 echo "📋 Next steps:"
-echo "1. Deploy security-hardening.sql to Supabase"
+echo "1. Deploy security-hardening.sql to Legacy integration"
 echo "2. Verify RLS policies with: npm run test-rls"
 echo "3. Test security headers: curl -I https://your-app.com"
 echo "4. Monitor audit logs regularly"

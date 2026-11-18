@@ -2,7 +2,7 @@
 
 ## Task brief
 
-Replace the Stripe webhook's Supabase service-role writes and RPC call with an
+Replace the Stripe webhook's Legacy integration service-role writes and RPC call with an
 atomic Neon PostgreSQL operation. Preserve raw-body Stripe signature
 verification and the post-verification durable rate limit. Persist event
 payloads, handle supported donation events, and increment campaign totals once
@@ -13,7 +13,7 @@ eligible error and must not permanently mark an event complete.
 ## Evidence
 
 - The route currently inserts into `stripe_webhook_events`, updates
-  `donations`, and calls `increment_raised_amount` through Supabase.
+  `donations`, and calls `increment_raised_amount` through Legacy integration.
 - Neon validation has the core 13 tables plus its migration ledger; it has no
   `stripe_webhook_events` table or Stripe processor function.
 - `donations` and `campaigns` already exist in `0001_core.sql`.
@@ -41,7 +41,7 @@ eligible error and must not permanently mark an event complete.
   webhook ledger rows.
 - This stage migrates the webhook path only. It does not claim that donation
   creation, historical records, production limiter configuration, or other
-  Supabase features have moved.
+  Legacy integration features have moved.
 
 ## Verification
 

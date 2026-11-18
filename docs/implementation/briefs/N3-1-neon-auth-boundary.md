@@ -4,7 +4,7 @@
 
 ### Goal
 
-Replace the application's Supabase Auth boundary with Neon Managed Better
+Replace the application's Legacy integration Auth boundary with Neon Managed Better
 Auth on the isolated `migration-validation` branch. Keep the existing
 localized auth pages and preserve sign-up, sign-in, sign-out, session
 restoration, verification, and password recovery behavior where supported.
@@ -16,7 +16,7 @@ Do not enable Auth on production during this stage.
   password flow, a verification page, and protected API routes.
 - The production Neon branch must remain untouched. Neon Auth has been
   provisioned only on `br-little-night-bahla261`.
-- Supabase passwords and sessions are not available for transfer; users must
+- Legacy integration passwords and sessions are not available for transfer; users must
   register again or use a supported social provider.
 - Neon Managed Auth's shared SMTP supports verification codes; verification
   links require custom SMTP.
@@ -36,8 +36,8 @@ Do not enable Auth on production during this stage.
 5. Add environment variable names only to `.env.example`, configure local
    validation credentials in ignored `.env.local`, and test the current
    route/helper behavior.
-6. Leave all unrelated Supabase database callers untouched in this stage;
-   they are still active and must be ported before Supabase dependencies can
+6. Leave all unrelated Legacy integration database callers untouched in this stage;
+   they are still active and must be ported before Legacy integration dependencies can
    be removed.
 
 ### Acceptance checks
@@ -52,18 +52,18 @@ Do not enable Auth on production during this stage.
 ## Brief critique before implementation
 
 - **Authentication behavior:** The existing verification page expects
-  Supabase's session shape and bearer token. Better Auth uses a different
+  Legacy integration's session shape and bearer token. Better Auth uses a different
   session/token contract, so a typed compatibility helper is needed at the app
   boundary; a raw method-name substitution is insufficient.
 - **Identity mapping:** `public.users.id` is UUID while Better Auth IDs are
   text. Mapping must be deterministic and server-derived, never accepted from
   request input. The DB transaction context must only be set after checking a
   verified Neon session.
-- **Managed Auth capability:** Supabase password hashes and sessions cannot
+- **Managed Auth capability:** Legacy integration password hashes and sessions cannot
   be migrated. This stage must not imply account continuity; re-registration
   and recovery must be communicated before launch.
 - **Scope:** This stage does not port the remaining 33 API routes or database
-  callers. The SDK and Supabase files cannot be removed until those callers
+  callers. The SDK and Legacy integration files cannot be removed until those callers
   are migrated.
 
 ## Execution evidence and remaining verification
@@ -93,7 +93,7 @@ branch:
 
 The Auth stage is **partial**, not complete. A test mailbox has not been
 authorized for email delivery, and the local database URLs still target
-production; therefore `/api/me` was not exercised. Supabase remains active
+production; therefore `/api/me` was not exercised. Legacy integration remains active
 outside the Auth pages. The next step is to provision/configure a least-
 privilege validation runtime connection and verify an approved test account,
-then migrate feature routes and remove Supabase only after replacement.
+then migrate feature routes and remove Legacy integration only after replacement.

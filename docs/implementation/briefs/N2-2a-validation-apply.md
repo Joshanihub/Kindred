@@ -6,7 +6,7 @@
 
 Apply the existing checksummed core migration to `migration-validation` only,
 then verify the database state through independent read-only queries. Do not
-change the production branch, Supabase configuration, or application schema.
+change the production branch, Legacy integration configuration, or application schema.
 
 ### Verified preconditions
 

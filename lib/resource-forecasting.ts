@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface ForecastRequest {
   regionId: string
@@ -19,7 +19,7 @@ export interface Forecast {
 export async function generateForecast(request: ForecastRequest): Promise<Forecast> {
   try {
     // Get historical data
-    const { data: historicalData, error } = await supabase
+    const { data: historicalData, error } = await database
       .from('supply_matching')
       .select('*')
       .eq('region_id', request.regionId)
@@ -32,7 +32,7 @@ export async function generateForecast(request: ForecastRequest): Promise<Foreca
     const forecast = analyzeTimeSeries(historicalData || [], request.forecastType, request.horizonDays)
 
     // Store forecast
-    await supabase.from('resource_forecasts').insert({
+    await database.from('resource_forecasts').insert({
       region_id: request.regionId,
       forecast_type: request.forecastType,
       forecast_horizon_days: request.horizonDays,
@@ -117,7 +117,7 @@ export async function predictSupplyGaps(regionId: string): Promise<string[]> {
 
     for (const type of supplyTypes) {
       // Get recent demand
-      const { data: demand } = await supabase
+      const { data: demand } = await database
         .from('supply_matching')
         .select('quantity_needed')
         .eq('region_id', regionId)
@@ -126,7 +126,7 @@ export async function predictSupplyGaps(regionId: string): Promise<string[]> {
         .limit(7)
 
       // Get available supply
-      const { data: supply } = await supabase
+      const { data: supply } = await database
         .from('supply_providers')
         .select('quantity_available')
         .eq('supply_type', type)
@@ -151,7 +151,7 @@ export async function predictSupplyGaps(regionId: string): Promise<string[]> {
 export async function prePositionResources(regionId: string, forecastType: string): Promise<void> {
   try {
     // Get forecast
-    const { data: forecast } = await supabase
+    const { data: forecast } = await database
       .from('resource_forecasts')
       .select('*')
       .eq('region_id', regionId)
@@ -177,7 +177,7 @@ export async function recordActualQuantity(
   actualQuantity: number
 ): Promise<{ accuracy: number }> {
   try {
-    const { data: forecast, error } = await supabase
+    const { data: forecast, error } = await database
       .from('resource_forecasts')
       .select('*')
       .eq('id', forecastId)
@@ -192,7 +192,7 @@ export async function recordActualQuantity(
     const accuracy = Math.max(0, 100 - error_pct)
 
     // Update forecast with actual
-    await supabase
+    await database
       .from('resource_forecasts')
       .update({
         actual_quantity: actual,

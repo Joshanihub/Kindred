@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
 import { errorLogger } from '@/lib/error-logger'
 import { z } from 'zod'
@@ -23,7 +23,7 @@ const newsActionSchema = z.discriminatedUnion('action', [
 ])
 
 export async function GET(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     const crisis_id = searchParams.get('crisis_id')
     const language = searchParams.get('language') || 'en'
 
-    let query = supabase
+    let query = database
       .from('news_articles')
       .select('*')
       .eq('language_code', language)
@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -85,10 +85,10 @@ export async function POST(request: NextRequest) {
     if (parsed.error || !parsed.data) return parsed.error
 
     if (parsed.data.action === 'post_article') {
-      const auth = await requireRole(request, supabase, ['admin', 'moderator'])
+      const auth = await requireRole(request, ['admin', 'moderator'])
       if (auth.error || !auth.user) return auth.error
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('news_articles')
         .insert([{
           source_id: parsed.data.source_id,
@@ -106,10 +106,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'flag_misinformation') {
-      const auth = await requireUser(request, supabase)
+      const auth = await requireUser(request)
       if (auth.error || !auth.user) return auth.error
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('news_articles')
         .update({
           misinformation_flag: true,

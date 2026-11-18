@@ -1,6 +1,6 @@
 # ACCORD – Informed. Connected. Doing Something Real.
 
-**STATUS**: Production hardening in progress | **BUILD**: App builds successfully | **CODE**: Next.js + Supabase implementation | **MOCKS**: Some advanced/provider features remain planned until credentials and provider adapters are configured
+**STATUS**: Production hardening in progress | **BUILD**: App builds successfully | **CODE**: Next.js + Legacy integration implementation | **MOCKS**: Some advanced/provider features remain planned until credentials and provider adapters are configured
 
 A humanitarian crisis response platform for trusted crisis information, donations, volunteering, and safe community organizing. Core app flows are implemented; external provider features require production credentials and final provider-specific setup.
 
@@ -19,8 +19,8 @@ Database schema and RLS migration included | API endpoints included | Next.js pa
 
 - **Frontend**: Next.js 16 with React 19, TypeScript, Tailwind CSS v4
 - **Backend**: Next.js API Routes with real-time WebSockets
-- **Database**: Supabase PostgreSQL with Row-Level Security (94 tables)
-- **Auth**: Supabase Auth with JWT & bcrypt
+- **Database**: Legacy integration PostgreSQL with Row-Level Security (94 tables)
+- **Auth**: Legacy integration Auth with JWT & bcrypt
 - **Payments**: Stripe with real webhook integration
 - **Real-Time**: WebSockets for live chat & notifications
 - **Maps**: Mapbox for locations & safe routes
@@ -47,8 +47,8 @@ ACCORD/
 │   ├── page.tsx                           # Landing page
 │   ├── layout.tsx                         # Root layout with error boundaries
 │   ├── auth/
-│   │   ├── sign-up/page.tsx              # Real Supabase signup
-│   │   └── sign-in/page.tsx              # Real Supabase signin
+│   │   ├── sign-up/page.tsx              # Real Legacy integration signup
+│   │   └── sign-in/page.tsx              # Real Legacy integration signin
 │   ├── campaigns/
 │   │   ├── page.tsx                      # Campaign listing (real DB)
 │   │   ├── [slug]/page.tsx               # Campaign detail (NEW)
@@ -109,7 +109,7 @@ ACCORD/
 │   └── ui/                               # shadcn/ui components (all)
 │
 ├── lib/
-│   ├── supabase.ts                       # Supabase client
+│   ├── legacy-integration.ts                       # Legacy integration client
 │   ├── auth.ts                           # Authentication
 │   ├── types.ts                          # TypeScript definitions
 │   ├── utils.ts                          # Utilities
@@ -234,7 +234,7 @@ ACCORD/
 ### Prerequisites
 - Node.js 18+
 - pnpm (or npm/yarn)
-- Supabase account (free)
+- Legacy integration account (free)
 - Stripe account (for payments)
 
 ### Step 1: Clone & Install (2 min)
@@ -246,7 +246,7 @@ pnpm install
 
 ### Step 2: Database Setup (5 min)
 ```bash
-# In Supabase SQL editor, run these files in order:
+# In Legacy integration SQL editor, run these files in order:
 # 1. lib/complete-schema.sql (70+ tables)
 # 2. lib/extended-schema.sql (24 additional tables)
 ```
@@ -254,10 +254,10 @@ pnpm install
 ### Step 3: Environment Variables (5 min)
 Create `.env.local`:
 ```env
-# Supabase (Required)
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
+# Legacy integration (Required)
+NEXT_PUBLIC_LEGACY_INTEGRATION_URL=your_legacy-integration_url
+NEXT_PUBLIC_LEGACY_INTEGRATION_ANON_KEY=your_anon_key
+LEGACY_INTEGRATION_SERVICE_ROLE_KEY=your_service_role_key
 
 # Stripe (For payments)
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_...
@@ -286,13 +286,13 @@ pnpm dev
 
 ### Step 5: Create Admin User (2 min)
 1. Sign up at `/auth/sign-up`
-2. Go to Supabase dashboard
+2. Go to Legacy integration dashboard
 3. Update your user record: `UPDATE users SET role = 'admin' WHERE email = 'your@email.com'`
 4. Access admin panel at `/admin`
 
 ### First Run
 - Admin panel at `/admin`
-- Add organizations, aid centers, mentors via UI or Supabase
+- Add organizations, aid centers, mentors via UI or Legacy integration
 - Create campaigns and causes
 - Test all 33 features
 
@@ -435,11 +435,11 @@ SMS, voice, AI, blockchain, forecasting, biometric, peer review, analytics, emer
 ## Authentication Flow
 
 1. User signs up with email/password
-2. Supabase Auth creates user account
+2. Legacy integration Auth creates user account
 3. User profile created in `users` table
 4. Email verification link sent
 5. User can log in and access dashboard
-6. Session managed via Supabase Auth
+6. Session managed via Legacy integration Auth
 
 ## Payment Flow
 
@@ -485,7 +485,7 @@ See `PRODUCTION_READY.md` for detailed deployment guide.
 ## Security & Best Practices
 
 ### Authentication & Authorization
-- ✅ Supabase Auth with JWT tokens
+- ✅ Legacy integration Auth with JWT tokens
 - ✅ Passwords hashed with bcrypt
 - ✅ Role-based access control
 - ✅ Protected API routes

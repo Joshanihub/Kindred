@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface VoiceCommand {
   audioData?: Blob | ArrayBuffer
@@ -253,7 +253,7 @@ export async function logVoiceInteraction(
   success: boolean
 ): Promise<void> {
   try {
-    await supabase.from('voice_interactions').insert({
+    await database.from('voice_interactions').insert({
       user_id: userId,
       session_id: `voice_${Date.now()}`,
       command,

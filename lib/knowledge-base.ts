@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface KnowledgeArticle {
   title: string
@@ -26,7 +26,7 @@ export interface KnowledgeArticleRecord {
 // Create knowledge article
 export async function createArticle(article: KnowledgeArticle): Promise<string> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('knowledge_articles')
       .insert({
         title: article.title,
@@ -52,7 +52,7 @@ export async function createArticle(article: KnowledgeArticle): Promise<string> 
 // Search knowledge base
 export async function searchKnowledge(query: string, category?: string, language?: string): Promise<KnowledgeArticleRecord[]> {
   try {
-    let qb = supabase
+    let qb = database
       .from('knowledge_articles')
       .select('*')
       .eq('status', 'PUBLISHED')
@@ -80,7 +80,7 @@ export async function searchKnowledge(query: string, category?: string, language
 // Get article by ID
 export async function getArticle(articleId: string): Promise<KnowledgeArticleRecord | null> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('knowledge_articles')
       .select('*')
       .eq('id', articleId)
@@ -90,7 +90,7 @@ export async function getArticle(articleId: string): Promise<KnowledgeArticleRec
     if (!data) return null
 
     // Increment view count
-    await supabase
+    await database
       .from('knowledge_articles')
       .update({ view_count: (data.view_count || 0) + 1 })
       .eq('id', articleId)
@@ -108,7 +108,7 @@ export async function voteArticle(articleId: string, userId: string, isHelpful: 
     const voteType = isHelpful ? 'HELPFUL' : 'NOT_HELPFUL'
 
     // Check if already voted
-    const { data: existingVote } = await supabase
+    const { data: existingVote } = await database
       .from('knowledge_votes')
       .select('id')
       .eq('article_id', articleId)
@@ -117,10 +117,10 @@ export async function voteArticle(articleId: string, userId: string, isHelpful: 
 
     if (existingVote) {
       // Update existing vote
-      await supabase.from('knowledge_votes').update({ vote_type: voteType }).eq('id', existingVote.id)
+      await database.from('knowledge_votes').update({ vote_type: voteType }).eq('id', existingVote.id)
     } else {
       // Create new vote
-      await supabase.from('knowledge_votes').insert({
+      await database.from('knowledge_votes').insert({
         article_id: articleId,
         user_id: userId,
         vote_type: voteType,
@@ -128,7 +128,7 @@ export async function voteArticle(articleId: string, userId: string, isHelpful: 
     }
 
     // Update article helpful count
-    const { data: article } = await supabase
+    const { data: article } = await database
       .from('knowledge_articles')
       .select('helpful_count')
       .eq('id', articleId)
@@ -136,7 +136,7 @@ export async function voteArticle(articleId: string, userId: string, isHelpful: 
 
     const newCount = (article?.helpful_count || 0) + (isHelpful ? 1 : 0)
 
-    await supabase.from('knowledge_articles').update({ helpful_count: newCount }).eq('id', articleId)
+    await database.from('knowledge_articles').update({ helpful_count: newCount }).eq('id', articleId)
   } catch (error) {
     console.error('[Knowledge Base] Vote error:', error)
   }
@@ -145,7 +145,7 @@ export async function voteArticle(articleId: string, userId: string, isHelpful: 
 // Get articles by category
 export async function getArticlesByCategory(category: string, language?: string, limit: number = 20): Promise<KnowledgeArticleRecord[]> {
   try {
-    let qb = supabase
+    let qb = database
       .from('knowledge_articles')
       .select('*')
       .eq('category', category)
@@ -169,7 +169,7 @@ export async function getArticlesByCategory(category: string, language?: string,
 // Expert verify article
 export async function verifyArticleAsExpert(articleId: string, expertId: string, approved: boolean, notes?: string): Promise<void> {
   try {
-    const { error } = await supabase
+    const { error } = await database
       .from('knowledge_articles')
       .update({
         expert_verified: approved,
@@ -249,7 +249,7 @@ export async function seedKnowledgeBase(): Promise<void> {
 
   try {
     for (const article of articles) {
-      const { error } = await supabase
+      const { error } = await database
         .from('knowledge_articles')
         .insert({
           ...article,
@@ -274,7 +274,7 @@ export async function seedKnowledgeBase(): Promise<void> {
 // Get trending articles
 export async function getTrendingArticles(language?: string, limit: number = 10): Promise<KnowledgeArticleRecord[]> {
   try {
-    let qb = supabase
+    let qb = database
       .from('knowledge_articles')
       .select('*')
       .eq('status', 'PUBLISHED')

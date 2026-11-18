@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { parseJson, rateLimit, requireUser, requireRole } from '@/lib/api-security'
 import { z } from 'zod'
 
@@ -48,7 +48,7 @@ const adminUpdateSchema = z.object({
 })
 
 export async function GET(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request)
+  const { client: database, user: authContext } = await createRequestDatabase(request)
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -63,18 +63,18 @@ export async function GET(request: NextRequest) {
     const limited = await rateLimit(request, 'admin:get', 30)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
+    const auth = await requireUser(request)
     if (auth.error || !auth.user) return auth.error
 
     // Check if user has admin role
-    const isAdmin = await requireRole(request, supabase, ['admin'])
+    const isAdmin = await requireRole(request, ['admin'])
     if (isAdmin.error) return isAdmin.error
 
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // campaigns, users, flagged_content, mentors_pending
 
     if (endpoint === 'campaigns') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('campaigns')
         .select('*')
         .order('created_at', { ascending: false })
@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'flagged_content') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('moderation_flags')
         .select('*')
         .eq('resolved', false)
@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'mentors_pending') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('business_mentors')
         .select('*, user:auth.users(id, email)')
         .eq('verified', false)
@@ -106,7 +106,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'users') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('user_crisis_subscriptions')
         .select('*, users:auth.users(id, email)')
         .order('created_at', { ascending: false })
@@ -127,24 +127,24 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request)
+  const { client: database } = await createRequestDatabase(request)
 
   try {
     const limited = await rateLimit(request, 'admin:post', 20)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
+    const auth = await requireUser(request)
     if (auth.error || !auth.user) return auth.error
 
     // Check if user has admin role
-    const isAdmin = await requireRole(request, supabase, ['admin'])
+    const isAdmin = await requireRole(request, ['admin'])
     if (isAdmin.error) return isAdmin.error
 
     const body = await parseJson(request, adminActionSchema)
     const payload = adminActionSchema.parse(body)
 
     if (payload.action === 'create_campaign') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('campaigns')
         .insert({
           title: payload.title,
@@ -161,7 +161,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (payload.action === 'flag_content') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('moderation_flags')
         .insert({
           content_id: payload.content_id,
@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (payload.action === 'approve_mentor') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('business_mentors')
         .update({
           verified: true,
@@ -193,7 +193,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (payload.action === 'moderate_post') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('community_posts')
         .update({
           moderation_status: payload.moderation_action,
@@ -220,13 +220,13 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request)
+  const { client: database } = await createRequestDatabase(request)
 
   try {
     const limited = await rateLimit(request, 'admin:patch', 20)
     if (limited) return limited
 
-    const auth = await requireRole(request, supabase, ['admin'])
+    const auth = await requireRole(request, ['admin'])
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(request, adminUpdateSchema)
@@ -240,7 +240,7 @@ export async function PATCH(request: NextRequest) {
       if (title) updateData.title = title
       if (description) updateData.description = description
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('campaigns')
         .update(updateData)
         .eq('id', campaign_id)
@@ -256,7 +256,7 @@ export async function PATCH(request: NextRequest) {
       if (resolved !== undefined) updateData.resolved = resolved
       if (status) updateData.status = status
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('moderation_flags')
         .update(updateData)
         .eq('id', flag_id)
@@ -274,7 +274,7 @@ export async function PATCH(request: NextRequest) {
       >> = {}
       if (moderation_action) updateData.moderation_status = moderation_action
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('community_posts')
         .update(updateData)
         .eq('id', post_id)
@@ -296,13 +296,13 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request)
+  const { client: database } = await createRequestDatabase(request)
 
   try {
     const limited = await rateLimit(request, 'admin:delete', 10)
     if (limited) return limited
 
-    const auth = await requireRole(request, supabase, ['admin'])
+    const auth = await requireRole(request, ['admin'])
     if (auth.error || !auth.user) return auth.error
 
     const { searchParams } = new URL(request.url)
@@ -314,7 +314,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     if (type === 'campaign') {
-      const { error } = await supabase
+      const { error } = await database
         .from('campaigns')
         .delete()
         .eq('id', id)
@@ -324,7 +324,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     if (type === 'flag') {
-      const { error } = await supabase
+      const { error } = await database
         .from('moderation_flags')
         .delete()
         .eq('id', id)
@@ -334,7 +334,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     if (type === 'post') {
-      const { error } = await supabase
+      const { error } = await database
         .from('community_posts')
         .delete()
         .eq('id', id)

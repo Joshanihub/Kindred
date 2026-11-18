@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { parseJson, rateLimit, requireRole, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
 import { createUSSDSession } from '@/lib/sms-ussd-service'
@@ -196,10 +196,10 @@ export async function POST(request: NextRequest) {
       return await handleUSSDSession(payload, user.id)
     }
 
-    const { client: supabase } = await getAuthenticatedServerClient(request)
+    const { client: database } = await createRequestDatabase(request)
     const auth = adminActions.has(action)
-      ? await requireRole(request, supabase, ['admin', 'moderator'])
-      : await requireUser(request, supabase)
+      ? await requireRole(request, ['admin', 'moderator'])
+      : await requireUser(request)
 
     if (auth.error || !auth.user) return auth.error
 

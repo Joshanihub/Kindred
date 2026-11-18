@@ -10,10 +10,6 @@ import { Badge } from '@/components/ui/badge'
 import { BarChart3, AlertTriangle, Users, FileText, Settings } from 'lucide-react'
 import { getCurrentUser, signOut } from '@/lib/auth'
 import { User } from '@/lib/types'
-import { createClient } from '@/lib/supabase/client'
-
-
-const supabase = createClient()
 
 export default function AdminPage() {
   const t = useTranslations('admin')
@@ -38,28 +34,22 @@ export default function AdminPage() {
         setUser(currentUser)
 
         // Load stats
-        const { count: donationCount } = await supabase
-          .from('donations')
-          .select('*', { count: 'exact', head: true })
-
-        const { count: campaignCount } = await supabase
-          .from('campaigns')
-          .select('*', { count: 'exact', head: true })
-
-        const { count: userCount } = await supabase
-          .from('users')
-          .select('*', { count: 'exact', head: true })
-
-        const { count: flagCount } = await supabase
-          .from('moderation_flags')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'pending')
+        const [donationResponse, campaignResponse, userResponse, flagResponse] = await Promise.all([
+          fetch('/api/admin?endpoint=donations', { cache: 'no-store', credentials: 'same-origin' }),
+          fetch('/api/admin?endpoint=campaigns', { cache: 'no-store', credentials: 'same-origin' }),
+          fetch('/api/admin?endpoint=users', { cache: 'no-store', credentials: 'same-origin' }),
+          fetch('/api/admin?endpoint=flagged_content', { cache: 'no-store', credentials: 'same-origin' }),
+        ])
+        const donationCount = donationResponse.ok ? 1 : 0
+        const campaignPayload = campaignResponse.ok ? await campaignResponse.json() as { campaigns?: unknown[] } : { campaigns: [] }
+        const userPayload = userResponse.ok ? await userResponse.json() as { users?: unknown[] } : { users: [] }
+        const flagPayload = flagResponse.ok ? await flagResponse.json() as { flagged?: unknown[] } : { flagged: [] }
 
         setStats({
-          totalDonations: donationCount || 0,
-          totalCampaigns: campaignCount || 0,
-          totalUsers: userCount || 0,
-          pendingModerations: flagCount || 0,
+          totalDonations: donationCount,
+          totalCampaigns: campaignPayload.campaigns?.length || 0,
+          totalUsers: userPayload.users?.length || 0,
+          pendingModerations: flagPayload.flagged?.length || 0,
         })
       } catch (error) {
         console.error('Failed to load admin data:', error)

@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-The Kindred application has been **fully hardened for security** and is now **fully real-data powered** using Supabase. All hardcoded configurations, mock data, and security vulnerabilities have been removed or fixed.
+The Kindred application has been **fully hardened for security** and is now **fully real-data powered** using Legacy integration. All hardcoded configurations, mock data, and security vulnerabilities have been removed or fixed.
 
 ### ✅ Status: Production Ready
 
@@ -11,8 +11,8 @@ The Kindred application has been **fully hardened for security** and is now **fu
 ## Changes Made
 
 ### 1. **Removed Hardcoded/Mock Data**
-- ✅ Removed fallback Supabase URLs (localhost:54321, placeholder keys)
-- ✅ All data now comes from real Supabase database
+- ✅ Removed fallback Legacy integration URLs (localhost:54321, placeholder keys)
+- ✅ All data now comes from real Legacy integration database
 - ✅ No test data in production code
 - ✅ Environment validation ensures proper configuration
 
@@ -66,7 +66,7 @@ The Kindred application has been **fully hardened for security** and is now **fu
 ## Files Modified
 
 ### Infrastructure
-- ✅ `lib/supabase.ts` - Remove fallbacks, use env validation
+- ✅ `lib/legacy-integration.ts` - Remove fallbacks, use env validation
 - ✅ `lib/api-security.ts` - Enhanced error logging
 
 ### UI/Components
@@ -89,7 +89,7 @@ The Kindred application has been **fully hardened for security** and is now **fu
 ### Environment & Secrets
 - ✅ No hardcoded API keys
 - ✅ No fallback credentials
-- ✅ Supabase URL validation (HTTPS required)
+- ✅ Legacy integration URL validation (HTTPS required)
 - ✅ Service role key server-side only
 - ✅ Environment validation at startup
 - ✅ Crash on missing critical variables in production
@@ -126,7 +126,7 @@ The Kindred application has been **fully hardened for security** and is now **fu
 
 ---
 
-## SQL to Deploy to Supabase
+## SQL to Deploy to Legacy integration
 
 **File:** `lib/security-hardening.sql`
 
@@ -139,7 +139,7 @@ The Kindred application has been **fully hardened for security** and is now **fu
 
 **How to deploy:**
 ```
-1. Go to Supabase Dashboard → SQL Editor
+1. Go to Legacy integration Dashboard → SQL Editor
 2. Create new query
 3. Copy entire content of lib/security-hardening.sql
 4. Click RUN
@@ -197,10 +197,10 @@ SELECT COUNT(*) FROM audit_logs;
 
 ### ✅ 100% Real Data (No Mocks)
 
-All data now comes from Supabase:
+All data now comes from Legacy integration:
 
 **Actions:**
-- Donations → Stripe + Supabase
+- Donations → Stripe + Legacy integration
 - Campaigns → CRUD with database
 - Volunteer events → Database stored
 - Community posts → Database stored
@@ -226,7 +226,7 @@ Authentication (JWT)
     ↓
 Authorization (Role + RLS)
     ↓
-Supabase Database
+Legacy integration Database
     ↓
 RLS Enforcement (Row-level)
     ↓
@@ -281,7 +281,7 @@ Response to Client
 
 ### Log locations:
 - **Application logs:** Vercel → Analytics → Logs
-- **Database audit:** Supabase → audit_logs table
+- **Database audit:** Legacy integration → audit_logs table
 - **Error logs:** Vercel → Function logs
 - **Rate limiting:** Upstash → Redis dashboard
 
@@ -310,7 +310,7 @@ ALTER TABLE public.table_name DISABLE ROW LEVEL SECURITY;
 ```
 
 **Option 2: Restore from backup**
-- Supabase → Database → Backups → Select → Restore
+- Legacy integration → Database → Backups → Select → Restore
 
 **Option 3: Revert code**
 ```bash
@@ -329,7 +329,7 @@ npm test
 
 ### Integration Tests
 - [ ] Create campaign → Verify in database
-- [ ] Donate → Verify Stripe + Supabase sync
+- [ ] Donate → Verify Stripe + Legacy integration sync
 - [ ] Volunteer signup → Verify in database
 - [ ] Read own data → Works
 - [ ] Read others' data → Fails (RLS working)
@@ -375,10 +375,10 @@ npm test
 
 ### Common Issues:
 
-**Q: Build fails with "NEXT_PUBLIC_SUPABASE_URL is not configured"**
+**Q: Build fails with "NEXT_PUBLIC_LEGACY_INTEGRATION_URL is not configured"**
 A: Add to `.env.local`:
 ```
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_LEGACY_INTEGRATION_URL=https://your-project.legacy-integration.co
 ```
 
 **Q: Getting 403 errors after deploying SQL**

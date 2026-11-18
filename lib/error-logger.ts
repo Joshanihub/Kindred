@@ -13,7 +13,7 @@ type ErrorContext = {
 
 /**
  * Extract a readable message from any thrown value.
- * Supabase AuthApiError / PostgrestError store their message in
+ * Legacy integration AuthApiError / PostgrestError store their message in
  * non-enumerable own properties, so plain JSON.stringify gives "{}".
  */
 export function extractErrorMessage(err: unknown): string {

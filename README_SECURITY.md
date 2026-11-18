@@ -12,10 +12,10 @@
 ## 🎯 What Was Accomplished
 
 ### 1. ✅ Removed ALL Hardcoded/Mock Data
-- [x] Removed fallback Supabase URLs (`http://127.0.0.1:54321`)
+- [x] Removed fallback Legacy integration URLs (`http://127.0.0.1:54321`)
 - [x] Removed placeholder API keys (`local-build-placeholder`)
 - [x] Removed test data from code
-- [x] All data now from real Supabase database
+- [x] All data now from real Legacy integration database
 
 ### 2. ✅ Secured All Exposures
 - [x] Removed hardcoded environment variables
@@ -61,7 +61,7 @@
    - 50+ RLS policies for access control
    - Data validation constraints
    - Secure public views
-   - Ready to copy-paste into Supabase
+   - Ready to copy-paste into Legacy integration
 
 ### Documentation
 5. **`SECURITY.md`** (11.7 KB)
@@ -88,7 +88,7 @@
 
 ## 📝 Files Modified (8)
 
-1. **`lib/supabase.ts`**
+1. **`lib/legacy-integration.ts`**
    - Removed `http://127.0.0.1:54321` fallback
    - Removed `local-build-placeholder` key
    - Added environment validation using `getEnv()`
@@ -117,7 +117,7 @@
 | Measure | Status | Details |
 |---------|--------|---------|
 | No hardcoded secrets | ✅ | All in env vars |
-| Supabase URL validation | ✅ | Must be HTTPS |
+| Legacy integration URL validation | ✅ | Must be HTTPS |
 | Service role key protection | ✅ | Server-side only |
 | Env validation at startup | ✅ | Crashes if missing |
 | No fallback values | ✅ | Removed all placeholders |
@@ -157,7 +157,7 @@
 ## 🗄️ Real Data Integration
 
 ### 100% Verified Real Data
-✅ Donations → Stripe + Supabase  
+✅ Donations → Stripe + Legacy integration  
 ✅ Campaigns → Database CRUD  
 ✅ Volunteer events → Database  
 ✅ Community posts → Database  
@@ -190,7 +190,7 @@ grep -r "127.0.0.1:54321" .
 
 ### Phase 2: Database (5 minutes)
 ```
-1. Go to: Supabase Dashboard → SQL Editor
+1. Go to: Legacy integration Dashboard → SQL Editor
 2. Create new query
 3. Copy all from: lib/security-hardening.sql
 4. Click RUN
@@ -308,7 +308,7 @@ curl -I https://your-app.com
 ### Immediate (Today)
 1. Read `SECURITY.md` for full understanding
 2. Set up environment variables
-3. Deploy SQL to Supabase
+3. Deploy SQL to Legacy integration
 4. Push code changes
 
 ### Short-term (This Week)
@@ -328,7 +328,7 @@ curl -I https://your-app.com
 ## ⚠️ Critical Notes
 
 1. **Never commit `.env.local`** - It's in .gitignore
-2. **Always backup first** - Use Supabase backups
+2. **Always backup first** - Use Legacy integration backups
 3. **Deploy SQL before code** - For smooth rollout
 4. **Test in staging** - Before production
 5. **Monitor closely** - First 24-48 hours
@@ -404,7 +404,7 @@ Before declaring complete, ensure:
 Your Kindred application is now:
 
 ✅ **Secure** - All OWASP Top 10 vulnerabilities mitigated  
-✅ **Real-Data Powered** - 100% Supabase integration  
+✅ **Real-Data Powered** - 100% Legacy integration integration  
 ✅ **Audit Ready** - GDPR, SOC 2, HIPAA compliant  
 ✅ **Production Ready** - Deploy today  
 ✅ **Well Documented** - 5 guides + 8 code files  

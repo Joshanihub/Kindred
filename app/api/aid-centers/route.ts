@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { parseJson, rateLimit, requireRole } from '@/lib/api-security'
 import { z } from 'zod'
 
 // GET: Fetch aid centers with filters
 export async function GET(req: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(req);
+  const { client: database, user: authContext } = await createRequestDatabase(req);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: req.nextUrl.pathname,
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     const country = searchParams.get('country')
     const hasEmergency = searchParams.get('emergency') === 'true'
 
-    let query = supabase
+    let query = database
       .from('aid_centers')
       .select('*')
       .eq('is_verified', true)
@@ -75,7 +75,7 @@ const createAidCenterSchema = z.object({
 
 // POST: Create/register aid center (admin only)
 export async function POST(req: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(req);
+  const { client: database, user: authContext } = await createRequestDatabase(req);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: req.nextUrl.pathname,
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
     const limited = await rateLimit(req, 'aid-centers:post', 20)
     if (limited) return limited
 
-    const auth = await requireRole(req, supabase, ['admin', 'moderator'])
+    const auth = await requireRole(req, ['admin', 'moderator'])
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(req, createAidCenterSchema)
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
       languagesSpoken
     } = parsed.data
 
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('aid_centers')
       .insert({
         name,

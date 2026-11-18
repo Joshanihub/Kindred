@@ -7,17 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { createClient } from '@/lib/supabase/client'
 import { TranslatedText } from '@/components/translated-text'
 
 type Therapist = { id: string; user_id: string; specializations: string[]; languages_spoken: string[]; provides_crisis_support: boolean }
 type SupportGroup = { id: string; group_name: string; support_topic: string; language_codes: string[] }
-
-async function getAccessToken() {
-  const supabase = createClient()
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token ?? null
-}
 
 function splitList(value: string | File | null) {
   return String(value || '').split(',').map((item) => item.trim()).filter(Boolean)
@@ -66,11 +59,10 @@ export default function MentalHealthPage() {
     setSubmitting(true)
     setMessage('')
     try {
-      const token = await getAccessToken()
-      if (!token) throw new Error('Sign in before using mental health services.')
       const response = await fetch('/api/mental-health', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
       const data = await response.json()

@@ -26,7 +26,7 @@ export default function VerifyEmailPage() {
     setLoading(true)
 
     try {
-      const { error: verificationError } = await authClient.emailOtp.verifyEmail({ email, otp })
+      const { error: verificationError } = await authClient.verifyEmail({ query: { token: otp } })
       if (verificationError) throw new Error(verificationError.message)
       setMessage('Your email has been verified. You can now sign in.')
     } catch (verificationError: unknown) {

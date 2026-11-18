@@ -505,7 +505,7 @@ SELECT COUNT(*) as audit_log_count FROM public.audit_logs;
 -- 
 -- 1. NEVER store API keys in environment files - use secure secret management
 -- 2. ALWAYS use HTTPS in production (Vercel enforces this)
--- 3. Set SUPABASE_JWT_SECRET securely in Supabase dashboard
+-- 3. Set LEGACY_INTEGRATION_JWT_SECRET securely in Legacy integration dashboard
 -- 4. Monitor audit_logs table regularly for suspicious activity
 -- 5. Implement rate limiting per user/IP (already in place via Upstash)
 -- 6. Use signed URLs for any file uploads

@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface VerificationEntity {
   id: string
@@ -23,7 +23,7 @@ export interface VerificationVote {
 export async function submitVerificationVote(vote: VerificationVote): Promise<void> {
   try {
     // Check if user is verified professional
-    const { data: voterProfile } = await supabase
+    const { data: voterProfile } = await database
       .from('users')
       .select('expertise, credentials_verified')
       .eq('id', vote.voterId)
@@ -37,7 +37,7 @@ export async function submitVerificationVote(vote: VerificationVote): Promise<vo
     }
 
     // Insert vote
-    const { error } = await supabase.from('verification_votes').insert({
+    const { error } = await database.from('verification_votes').insert({
       entity_id: vote.entityId,
       entity_type: vote.voteType === 'FLAGGED' ? 'ORGANIZATION' : 'MENTOR',
       voter_id: vote.voterId,
@@ -61,7 +61,7 @@ export async function submitVerificationVote(vote: VerificationVote): Promise<vo
 async function updateVerificationBadge(entityId: string): Promise<void> {
   try {
     // Count votes
-    const { data: votes, error } = await supabase
+    const { data: votes, error } = await database
       .from('verification_votes')
       .select('vote_type, vote_weight')
       .eq('entity_id', entityId)
@@ -84,14 +84,14 @@ async function updateVerificationBadge(entityId: string): Promise<void> {
     const verificationScore = totalVotes > 0 ? verifiedCount / totalVotes : 0
 
     // Update or create badge
-    const { data: existingBadge } = await supabase
+    const { data: existingBadge } = await database
       .from('verification_badges')
       .select('id')
       .eq('entity_id', entityId)
       .single()
 
     if (existingBadge) {
-      await supabase
+      await database
         .from('verification_badges')
         .update({
           verified_count: verifiedCount,
@@ -101,7 +101,7 @@ async function updateVerificationBadge(entityId: string): Promise<void> {
         })
         .eq('id', existingBadge.id)
     } else {
-      await supabase.from('verification_badges').insert({
+      await database.from('verification_badges').insert({
         entity_id: entityId,
         entity_type: 'MENTOR',
         badge_type: 'GENERAL_VERIFIED',
@@ -127,7 +127,7 @@ export async function getVerificationStatus(
   flaggedCount: number
 }> {
   try {
-    const { data: badge, error } = await supabase
+    const { data: badge, error } = await database
       .from('verification_badges')
       .select('*')
       .eq('entity_id', entityId)
@@ -167,7 +167,7 @@ export async function verifyMentorCredentials(mentorId: string, credentialType: 
   try {
     // In production: Verify with actual credential issuer (medical board, bar association, etc)
 
-    const { error } = await supabase
+    const { error } = await database
       .from('mentors')
       .update({
         credentials_verified: true,
@@ -178,7 +178,7 @@ export async function verifyMentorCredentials(mentorId: string, credentialType: 
     if (error) throw error
 
     // Auto-create medical/legal badge if verified
-    await supabase.from('verification_badges').insert({
+    await database.from('verification_badges').insert({
       entity_id: mentorId,
       entity_type: 'MENTOR',
       badge_type: credentialType === 'MD' ? 'MEDICAL_VERIFIED' : 'LEGAL_VERIFIED',
@@ -203,7 +203,7 @@ export async function flagEntity(
 ): Promise<void> {
   try {
     // Create flag record
-    const { error } = await supabase.from('verification_votes').insert({
+    const { error } = await database.from('verification_votes').insert({
       entity_id: entityId,
       entity_type: entityType,
       voter_id: reportedBy,
@@ -220,7 +220,7 @@ export async function flagEntity(
     await updateVerificationBadge(entityId)
 
     // Alert moderators if multiple flags
-    const { data: flagCount } = await supabase
+    const { data: flagCount } = await database
       .from('verification_votes')
       .select('id', { count: 'exact' })
       .eq('entity_id', entityId)
@@ -236,7 +236,7 @@ export async function flagEntity(
 
 async function notifyModerators(): Promise<void> {
   // Get moderators
-  const { data: moderators } = await supabase.from('users').select('id, email').eq('role', 'MODERATOR')
+  const { data: moderators } = await database.from('users').select('id, email').eq('role', 'MODERATOR')
 
   // Send notifications
   console.log(`[Verification] Alerting ${moderators?.length || 0} moderators`)
@@ -245,7 +245,7 @@ async function notifyModerators(): Promise<void> {
 // Verification badge display component data
 export async function getVerificationBadges(entityId: string): Promise<string[]> {
   try {
-    const { data: badges, error } = await supabase
+    const { data: badges, error } = await database
       .from('verification_badges')
       .select('badge_type')
       .eq('entity_id', entityId)
@@ -278,7 +278,7 @@ export async function verifyOrganization(
     const isValid = await validateRegistration(credentials)
 
     if (isValid) {
-      await supabase
+      await database
         .from('organizations')
         .update({
           verified: true,
@@ -287,7 +287,7 @@ export async function verifyOrganization(
         .eq('id', orgId)
 
       // Create badge
-      await supabase.from('verification_badges').insert({
+      await database.from('verification_badges').insert({
         entity_id: orgId,
         entity_type: 'ORGANIZATION',
         badge_type: 'ORGANIZATION_VERIFIED',
@@ -336,11 +336,11 @@ export function calculateVerificationScore(verifiedVotes: number, flaggedVotes: 
 // Reputation system
 export async function updateReputation(userId: string, change: number): Promise<void> {
   try {
-    const { data: user } = await supabase.from('users').select('reputation').eq('id', userId).single()
+    const { data: user } = await database.from('users').select('reputation').eq('id', userId).single()
 
     const newReputation = (user?.reputation || 0) + change
 
-    await supabase.from('users').update({ reputation: newReputation }).eq('id', userId)
+    await database.from('users').update({ reputation: newReputation }).eq('id', userId)
   } catch (error) {
     console.error('[Verification] Reputation error:', error)
   }

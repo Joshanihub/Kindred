@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { createClient } from '@/lib/supabase/client'
 type Article = {
   id: string
   title: string
@@ -18,12 +17,6 @@ type Article = {
   published_date: string
   misinformation_flag: boolean
   flagged_reason?: string | null
-}
-
-async function getAccessToken() {
-  const supabase = createClient()
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token ?? null
 }
 
 export default function NewsPage() {
@@ -54,13 +47,11 @@ export default function NewsPage() {
     setSubmitting(true)
     setMessage('')
     try {
-      const token = await getAccessToken()
-      if (!token) throw new Error(common('sign_in_required') || 'Sign in before publishing news.')
-
       const form = new FormData(event.currentTarget)
       const response = await fetch('/api/news', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'post_article',
           title: String(form.get('title') || ''),
@@ -85,15 +76,11 @@ export default function NewsPage() {
   async function flagArticle(articleId: string) {
     const reason = window.prompt(t('flag_prompt') || 'Why should this article be flagged?')
     if (!reason) return
-    const token = await getAccessToken()
-    if (!token) {
-      setMessage(common('sign_in_required') || 'Sign in before flagging misinformation.')
-      return
-    }
 
     const response = await fetch('/api/news', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'flag_misinformation', article_id: articleId, flagged_reason: reason }),
     })
     const data = await response.json()

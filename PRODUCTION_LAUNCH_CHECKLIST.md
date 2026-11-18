@@ -9,9 +9,9 @@
 
 # Core
 - [ ] NEXT_PUBLIC_APP_URL          → must be HTTPS production URL
-- [ ] NEXT_PUBLIC_SUPABASE_URL     → production Supabase project URL
-- [ ] NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or ANON KEY)
-- [ ] SUPABASE_SERVICE_ROLE_KEY    → kept server-side only, never exposed to browser
+- [ ] NEXT_PUBLIC_LEGACY_INTEGRATION_URL     → production Legacy integration project URL
+- [ ] NEXT_PUBLIC_LEGACY_INTEGRATION_PUBLISHABLE_KEY (or ANON KEY)
+- [ ] LEGACY_INTEGRATION_SERVICE_ROLE_KEY    → kept server-side only, never exposed to browser
 
 # Payments
 - [ ] STRIPE_SECRET_KEY            → live key (sk_live_...)
@@ -36,16 +36,16 @@
 
 ## ─── PHASE 2: DATABASE ───────────────────────────────────────────────────────
 
-- [ ] All migrations applied to production (supabase db push --linked)
-- [ ] RLS enabled on every table  (supabase inspect db rls --linked)
+- [ ] All migrations applied to production (legacy-integration db push --linked)
+- [ ] RLS enabled on every table  (legacy-integration inspect db rls --linked)
 - [ ] feature_flags table seeded with all flags disabled
 - [ ] idempotency_keys table exists with proper TTL index
-- [ ] Point-in-time recovery enabled on Supabase project
+- [ ] Point-in-time recovery enabled on Legacy integration project
 - [ ] Daily backup schedule confirmed
 
 ## ─── PHASE 3: SECURITY ───────────────────────────────────────────────────────
 
-- [ ] No getServerSupabase() calls in any user-facing route (run grep check below)
+- [ ] No getServerLegacy integration() calls in any user-facing route (run grep check below)
 - [ ] No hardcoded secrets in codebase (run git grep check)
 - [ ] middleware.ts is live and applying HSTS, CSP, X-Frame-Options
 - [ ] CORS locked to production domain only
@@ -54,7 +54,7 @@
 - [ ] Admin routes protected with requireRole(['admin'])
 
 # Verify no RLS bypasses:
-#   grep -rn "getServerSupabase" app/api/
+#   grep -rn "getServerLegacy integration" app/api/
 
 # Verify no secrets in code:
 #   git log --all -p | grep -E "(sk_live|pk_live|password|secret)" | grep -v ".env"
@@ -65,7 +65,7 @@
 - [ ] API routes respond in < 1s for p99 (test with k6 or wrk)
 - [ ] Images are optimized or served from CDN
 - [ ] Database queries use indexes (check pg_stat_user_indexes)
-- [ ] No N+1 queries (audit with Supabase query insights)
+- [ ] No N+1 queries (audit with Legacy integration query insights)
 
 ## ─── PHASE 5: FEATURE FLAGS ─────────────────────────────────────────────────
 
@@ -78,7 +78,7 @@
 
 - [ ] Inngest dashboard connected and showing job history
 - [ ] GET /api/health returns { circuitBreakers: { stripe: "CLOSED", ... } }
-- [ ] Error alerting configured (e.g., Sentry, Datadog, or Supabase alerts)
+- [ ] Error alerting configured (e.g., Sentry, Datadog, or Legacy integration alerts)
 - [ ] Circuit breaker OPEN states alert the on-call team
 - [ ] Uptime monitoring active (e.g., BetterUptime, Checkly)
 

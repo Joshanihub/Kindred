@@ -28,7 +28,7 @@ Do not change webhook persistence or donation processing in this stage.
 - The change makes missing durable limiter configuration an observable 503
   in production, consistent with the shared helper's fail-closed contract.
   Configure and verify the deployment's limiter before release.
-- This stage does not migrate Stripe data access from Supabase; webhook
+- This stage does not migrate Stripe data access from Legacy integration; webhook
   database parity remains an independent, incomplete migration task.
 
 ## Verification

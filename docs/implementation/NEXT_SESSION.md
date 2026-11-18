@@ -3,7 +3,7 @@
 ## Latest update — 2026-11-11
 
 This update supersedes older summary counts and branch/worktree status below.
-See the current [Supabase-to-Neon audit](../migration/SUPABASE_NEON_AUDIT.md)
+See the current [Legacy integration-to-Neon audit](../migration/LEGACY_INTEGRATION_NEON_AUDIT.md)
 for the classified remaining integrations and validation evidence.
 
 - Current local branch: `main`, HEAD `056d3f6`; commits `fd58244` and
@@ -23,13 +23,13 @@ for the classified remaining integrations and validation evidence.
 - Validation: 82 tests passed, TypeScript passed, full ESLint 0 errors / 10
   warnings, production build passed, route audit 0 issues, and migration
   checksum validation passed for 0001–0007.
-- Supabase is still active: source scans find 25 API route callers, localized
+- Legacy integration is still active: source scans find 25 API route callers, localized
   session/data callers, 3 pages with realtime subscriptions, and a
-  Supabase-backed Inngest supply-matching function. Direct Supabase packages
+  Legacy integration-backed Inngest supply-matching function. Direct Legacy integration packages
   and env validation remain. See the audit for category details.
 - No production schema or application data was modified for this volunteer
   slice; the previously configured Neon Auth/Vercel settings are documented
-  in the historical verification below. Historical Supabase data is not
+  in the historical verification below. Historical Legacy integration data is not
   migrated. Google OAuth, email signup/session E2E, Stripe delivery,
   production schema reconciliation, and remote CI remain unverified.
 
@@ -41,7 +41,7 @@ deploy. Obtain authorized source/export access before planning historical
 data transfer, and obtain explicit authorization before production schema
 changes.
 
-Continue the Supabase-to-Neon migration from
+Continue the Legacy integration-to-Neon migration from
 [STATE.md](STATE.md) and [../migration/ARCHITECTURE.md](../migration/ARCHITECTURE.md).
 Neon is the target platform. The latest mandate requires historical data
 migration and a Neon-only application. Do not claim source data, accounts,
@@ -57,7 +57,7 @@ context; the latest migration and worktree state is summarized above.
   enabled on Production only; its Auth URL is
   `https://ep-divine-meadow-baucitju.neonauth.c-8.eu-central-1.aws.neon.tech/neondb/auth`.
   The application schema was not migrated or otherwise changed, and no
-  historical Supabase data was imported.
+  historical Legacy integration data was imported.
 - Isolated branch `br-little-night-bahla261` has migrations 0001–0005 recorded
   in `schema_migrations` with matching local SHA-256 checksums. All application
   tables have RLS enabled; the migration ledger itself does not. Public
@@ -98,7 +98,7 @@ context; the latest migration and worktree state is summarized above.
   and migration-owner role, not the validation branch/app role. Do not use
   those URLs for application tests or writes. Neon MCP read checks against
   validation used the `accord_local_dev` role where applicable.
-- Supabase remains an active dependency in app routes/pages/services and
+- Legacy integration remains an active dependency in app routes/pages/services and
   `package.json`; only the Awareness Updates route was migrated in this slice.
   Source credentials or a verified historical export are still unavailable.
 - Google OAuth and Stripe webhook delivery have not been verified end to end.
@@ -123,10 +123,10 @@ context; the latest migration and worktree state is summarized above.
 ## Next task
 
 **Continue one feature slice at a time; next inspect remaining active
-Supabase route callers and migrate a bounded slice.** In parallel, recover
+Legacy integration route callers and migrate a bounded slice.** In parallel, recover
 the source inventory for historical migration:
 
-Obtain authorized read-only Supabase access or a verified consistent export.
+Obtain authorized read-only Legacy integration access or a verified consistent export.
 Capture and review schema, functions, triggers, policies, and data counts
 before designing the data mapping. Do not run destructive source operations.
 
@@ -168,8 +168,8 @@ app must use a separate least-privilege runtime role.
   least-privilege runtime credentials before calling `/api/me`.
 - Test `/api/me` only after local DB URLs are confirmed as validation-branch
   runtime credentials.
-- Run the full route audit and migrate all active Supabase database/Auth/
-  realtime callers before removing Supabase dependencies and environment
+- Run the full route audit and migrate all active Legacy integration database/Auth/
+  realtime callers before removing Legacy integration dependencies and environment
   variables.
 - Obtain authorized read-only source access or a verified export, then
   reconcile and migrate historical data without destructive source changes.

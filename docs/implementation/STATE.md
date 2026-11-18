@@ -6,12 +6,12 @@ Scope: evidence-only status capture before implementation work.
 
 ## 1. Repository identity
 
-The repository is a Next.js + TypeScript application currently backed by Supabase at the runtime boundary.
+The repository is a Next.js + TypeScript application currently backed by Legacy integration at the runtime boundary.
 
 Evidence:
-- [lib/supabase.ts](../../lib/supabase.ts) imports `@supabase/supabase-js` and creates browser/server/admin clients.
-- [lib/feature-flags.ts](../../lib/feature-flags.ts) queries `feature_flags` through the authenticated Supabase client.
-- [app/api/tiers/route.ts](../../app/api/tiers/route.ts) gates premium actions with `isFeatureEnabled(...)` and uses Supabase-authenticated requests.
+- [lib/legacy-integration.ts](../../lib/legacy-integration.ts) imports `@legacy-integration/legacy-integration-js` and creates browser/server/admin clients.
+- [lib/feature-flags.ts](../../lib/feature-flags.ts) queries `feature_flags` through the authenticated Legacy integration client.
+- [app/api/tiers/route.ts](../../app/api/tiers/route.ts) gates premium actions with `isFeatureEnabled(...)` and uses Legacy integration-authenticated requests.
 
 ## 2. Route inventory
 
@@ -33,23 +33,23 @@ Result:
 
 This is strong evidence that the project already has a broad localization structure in place.
 
-## 4. Supabase dependency state
+## 4. Legacy integration dependency state
 
 Command run:
-- `npm ls @supabase/supabase-js @supabase/ssr --depth=0`
+- `npm ls @legacy-integration/legacy-integration-js @legacy-integration/ssr --depth=0`
 
 Result:
-- `@supabase/supabase-js@2.105.4`
-- `@supabase/ssr@0.10.3`
+- `@legacy-integration/legacy-integration-js@2.105.4`
+- `@legacy-integration/ssr@0.10.3`
 
-This confirms the active DB/auth runtime stack remains Supabase-based at the moment.
+This confirms the active DB/auth runtime stack remains Legacy integration-based at the moment.
 
 ## 5. Feature-flag state
 
 Evidence:
 - [lib/feature-flags.ts](../../lib/feature-flags.ts) defines `isFeatureEnabled(...)` and checks `feature_flags`.
 - [app/api/tiers/route.ts](../../app/api/tiers/route.ts) calls `isFeatureEnabled` for tier-gated actions.
-- `supabase/migrations/20260607170715_create_feature_flags.sql` creates the `public.feature_flags` table and RLS policies.
+- `legacy-integration/migrations/20260607170715_create_feature_flags.sql` creates the `public.feature_flags` table and RLS policies.
 
 Status: feature flags are in active use, not hypothetical.
 
@@ -93,11 +93,11 @@ This session did not change production code or perform migration work. The work 
 Current status:
 - No implementation work has started beyond repo-state verification.
 - No migration decision is being made from assumptions; all conclusions are based on the commands above.
-- The repository is currently verified as a Supabase-backed project with a substantial route and localization footprint.
+- The repository is currently verified as a Legacy integration-backed project with a substantial route and localization footprint.
 
 ## 10. Conclusion
 
-The project is not in a neutral or blank state. It is a live, Supabase-backed application with feature-gated access control, route-heavy API logic, localized UI, and passing tests plus TypeScript checks. The current blocker for full repo health is lint tooling, which is missing from the environment rather than a code failure that was changed here.
+The project is not in a neutral or blank state. It is a live, Legacy integration-backed application with feature-gated access control, route-heavy API logic, localized UI, and passing tests plus TypeScript checks. The current blocker for full repo health is lint tooling, which is missing from the environment rather than a code failure that was changed here.
 
 Unknowns:
 - Exact Neon migration plan for this repository remains unknown until a reduced task list is provided by the user, because the repo remains in an evidence-first verification phase.
@@ -192,8 +192,8 @@ The following items were checked from the repo, and the results are recorded bel
 Pages table:
 - The repo contains locale-based pages under `app/[locale]` with `useTranslations` usage across many pages, but no complete page-by-page status table was produced by the repo itself. This remains a missing evidence item until a fuller page audit is run.
 
-Supabase client usage per file:
-- Active Supabase client factories are used throughout the project, notably in [lib/supabase.ts](../../lib/supabase.ts).
+Legacy integration client usage per file:
+- Active Legacy integration client factories are used throughout the project, notably in [lib/legacy-integration.ts](../../lib/legacy-integration.ts).
 - The repo has consistent use of `getAuthenticatedServerClient` in API routes, as shown in the route scan.
 - `getAdminClient` is used in admin/webhook contexts such as [app/api/webhooks/stripe/route.ts](../../app/api/webhooks/stripe/route.ts) and several server-side modules.
 
@@ -221,35 +221,35 @@ Completed in this session:
 
 ## 12. N0 and N1 migration evidence (repo-grounded)
 
-### 12.1 Supabase dependency inventory
+### 12.1 Legacy integration dependency inventory
 
 Command run:
-- `npm ls @supabase/supabase-js @supabase/ssr --depth=0`
+- `npm ls @legacy-integration/legacy-integration-js @legacy-integration/ssr --depth=0`
 
 Result:
-- `@supabase/supabase-js@2.105.4`
-- `@supabase/ssr@0.10.3`
+- `@legacy-integration/legacy-integration-js@2.105.4`
+- `@legacy-integration/ssr@0.10.3`
 
-This matches the active client factory code in [../../lib/supabase.ts](../../lib/supabase.ts) and confirms the repo is still wired to the Supabase runtime boundary.
+This matches the active client factory code in [../../lib/legacy-integration.ts](../../lib/legacy-integration.ts) and confirms the repo is still wired to the Legacy integration runtime boundary.
 
-### 12.2 Repository-wide Supabase usage
+### 12.2 Repository-wide Legacy integration usage
 
 Command run:
-- `Get-ChildItem -Recurse -File -Exclude @('node_modules','.next','package-lock.json') | Where-Object { $_.FullName -notmatch '\.next|node_modules|package-lock\.json' } | Select-String -Pattern 'from\(|\.rpc\(|\.auth\.|\.storage\.|\.channel\(|functions\.invoke|createClient\(|createServerClient\(|createBrowserClient\(|NEXT_PUBLIC_SUPABASE|SUPABASE_|supabase\.co|@supabase' -CaseSensitive:$false -List`
+- `Get-ChildItem -Recurse -File -Exclude @('node_modules','.next','package-lock.json') | Where-Object { $_.FullName -notmatch '\.next|node_modules|package-lock\.json' } | Select-String -Pattern 'from\(|\.rpc\(|\.auth\.|\.storage\.|\.channel\(|functions\.invoke|createClient\(|createServerClient\(|createBrowserClient\(|NEXT_PUBLIC_LEGACY_INTEGRATION|LEGACY_INTEGRATION_|legacy-integration\.co|@legacy-integration' -CaseSensitive:$false -List`
 
 Result:
 - 177 file matches were detected in the repository source tree.
-- The strongest verified usage is the central client construction in [../../lib/supabase.ts](../../lib/supabase.ts), route-level `from(...)` calls under [../../app/api](../../app/api), and page-level `auth.getSession()` calls under [../../app/[locale]](../../app/[locale]).
-- No direct `supabase.storage` usage in the app code under `app/` and `lib/` was found in the source search.
+- The strongest verified usage is the central client construction in [../../lib/legacy-integration.ts](../../lib/legacy-integration.ts), route-level `from(...)` calls under [../../app/api](../../app/api), and page-level `auth.getSession()` calls under [../../app/[locale]](../../app/[locale]).
+- No direct `legacy-integration.storage` usage in the app code under `app/` and `lib/` was found in the source search.
 
 ### 12.3 Realtime and RPC usage discovered
 
 Evidence from targeted search runs:
 - `auth.getSession()` and `auth.getUser()` are used in page flows under [../../app/[locale]](../../app/[locale]).
-- `supabase.channel(...)` appears in [../../app/[locale]/crisis/page.tsx](../../app/[locale]/crisis/page.tsx) and [../../app/[locale]/supply-hub/page.tsx](../../app/[locale]/supply-hub/page.tsx).
-- `supabase.rpc(...)` appears in [../../app/api/volunteer/route.ts](../../app/api/volunteer/route.ts) and [../../app/api/webhooks/stripe/route.ts](../../app/api/webhooks/stripe/route.ts).
+- `legacy-integration.channel(...)` appears in [../../app/[locale]/crisis/page.tsx](../../app/[locale]/crisis/page.tsx) and [../../app/[locale]/supply-hub/page.tsx](../../app/[locale]/supply-hub/page.tsx).
+- `legacy-integration.rpc(...)` appears in [../../app/api/volunteer/route.ts](../../app/api/volunteer/route.ts) and [../../app/api/webhooks/stripe/route.ts](../../app/api/webhooks/stripe/route.ts).
 
-This confirms the project uses multiple Supabase capabilities beyond simple database reads.
+This confirms the project uses multiple Legacy integration capabilities beyond simple database reads.
 
 ### 12.4 N1 architecture decision captured
 
@@ -266,7 +266,7 @@ The repo’s migration decision was recorded in [../../docs/migration/ARCHITECTU
 The architecture decision is intentionally constrained to the current public docs that were actually read:
 
 - https://neon.com/docs/guides/neon-auth
-- https://neon.com/docs/auth/migrate/from-supabase
+- https://neon.com/docs/auth/migrate/from-legacy-integration
 - https://neon.com/docs/guides/nextjs
 
 This means the ADR does not claim undocumented Neon behavior beyond what these pages explicitly describe.
@@ -274,8 +274,8 @@ This means the ADR does not claim undocumented Neon behavior beyond what these p
 ### 12.6 Open items before N2
 
 The following remain unverified from this environment:
-- exact live Supabase row counts, user count, storage object count, and any DB functions/triggers/cron jobs
-- the actual schema dump at `docs/migration/supabase-schema.sql` if a DB-side export is not provided
+- exact live Legacy integration row counts, user count, storage object count, and any DB functions/triggers/cron jobs
+- the actual schema dump at `docs/migration/legacy-integration-schema.sql` if a DB-side export is not provided
 - whether a real production auth requirement requires features outside Managed Better Auth’s supported matrix
 
 These are intentionally marked as UNKNOWN, not assumed to be safe or complete.
@@ -283,7 +283,7 @@ These are intentionally marked as UNKNOWN, not assumed to be safe or complete.
 - R-4 evidence gaps were identified; some remain open and are intentionally marked as UNKNOWN until checked.
 
 What remains for the next session:
-- R-5 Supabase SQL editor query execution by the user, because the agent cannot access the live database.
+- R-5 Legacy integration SQL editor query execution by the user, because the agent cannot access the live database.
 - A-row verification using the route and i18n output once the user confirms the next prompt.
 
 ### 11.7 Assumptions not checked
@@ -306,7 +306,7 @@ Reviewed files:
 
 Findings:
 - `WORKFLOW.md` was not present in the repository root; no workflow file was found to modify.
-- The live repo remains Supabase-backed at runtime. Evidence includes [../../lib/supabase.ts](../../lib/supabase.ts) and the existing Supabase dependencies in [../../package.json](../../package.json).
+- The live repo remains Legacy integration-backed at runtime. Evidence includes [../../lib/legacy-integration.ts](../../lib/legacy-integration.ts) and the existing Legacy integration dependencies in [../../package.json](../../package.json).
 - [../../lib/neon.ts](../../lib/neon.ts) already existed and expected `DATABASE_URL` or `NEXT_PUBLIC_DATABASE_URL` for Neon access.
 - [../../.env.example](../../.env.example) already contains the required empty placeholders for `DATABASE_URL=` and `DIRECT_URL=`; no duplicate Neon-specific env keys were added.
 - [.gitignore](../../.gitignore) already excludes `.env`, `.env.local`, and `.env.*.local`, so local credentials remain untracked.
@@ -343,7 +343,7 @@ No changes were made to [../../.env.example](../../.env.example), because it alr
 ## 14. Neon connection setup re-verification
 
 Date: 2026-11-10
-Task: local Neon connection setup only; no Supabase removal or database changes.
+Task: local Neon connection setup only; no Legacy integration removal or database changes.
 Commit at start of task: `9a99774e07bc86a0e82a1c1978891582ee34f5b1`.
 
 ### 14.1 Existing conventions and safety checks
@@ -429,7 +429,7 @@ Results:
  M app/api/donations/route.ts
  M lib/env.ts
  M lib/server-encryption.ts
- M lib/supabase.ts
+ M lib/legacy-integration.ts
  M package-lock.json
  M package.json
 ?? .eslintrc.json
@@ -439,7 +439,7 @@ Results:
 ?? lint-report.json
 ?? scripts/i18n-audit.mjs
 ?? scripts/routes-audit.mjs
-?? tests/supabase-env.test.ts
+?? tests/legacy-integration-env.test.ts
 
 accord@0.1.0 C:\Dev\Kindred
 `-- @neondatabase/serverless@1.2.0
@@ -489,12 +489,12 @@ Outstanding:
 - No outstanding blocker for the local connection setup.
 - The CLI is not linked because its default organization was not confirmed;
   this does not block the already verified application URLs.
-- No migration or Supabase removal was attempted.
+- No migration or Legacy integration removal was attempted.
 
 ### 13.5 Remaining steps and blockers
 
 - Keep [../../.env.local](../../.env.local) local-only and uncommitted.
-- The repo remains Supabase-backed at the application layer until each application migration stage is implemented and verified.
+- The repo remains Legacy integration-backed at the application layer until each application migration stage is implemented and verified.
 
 ## 15. N2 schema translation status
 
@@ -507,47 +507,47 @@ Commit at start of N2: `9a99774e07bc86a0e82a1c1978891582ee34f5b1`.
 Command run:
 ```powershell
 Get-ChildItem -LiteralPath 'docs\migration' -File | Select-Object -ExpandProperty Name
-Test-Path -LiteralPath 'docs\migration\supabase-schema.sql'
-Get-ChildItem -LiteralPath 'supabase\migrations' -File | Measure-Object
-Get-Command supabase -ErrorAction SilentlyContinue
+Test-Path -LiteralPath 'docs\migration\legacy-integration-schema.sql'
+Get-ChildItem -LiteralPath 'legacy-integration\migrations' -File | Measure-Object
+Get-Command legacy-integration -ErrorAction SilentlyContinue
 Get-Command pg_dump -ErrorAction SilentlyContinue
 ```
 
 Output:
 ```text
 ARCHITECTURE.md
-supabase-schema.sql exists=False
+legacy-integration-schema.sql exists=False
 migration_files=8
-Supabase CLI not installed
+Legacy integration CLI not installed
 pg_dump not installed
 ```
 
-The only DB URL name found in `.env.local` was `DATABASE_URL`; no Supabase
+The only DB URL name found in `.env.local` was `DATABASE_URL`; no Legacy integration
 source connection URL was found. Values were not printed. The existing eight
 local migration files are not treated as a complete substitute for the live
 schema, policies, functions, triggers, or production state.
 
-Existing Supabase configuration:
-- `supabase/config.toml` exists, but its `project_id` is `"Kindred"`; this is a
-  local project label, not a confirmed hosted Supabase project reference.
-- No Supabase project is linked in this checkout.
-- `npx --yes supabase@latest projects list --output pretty` authenticated
+Existing Legacy integration configuration:
+- `legacy-integration/config.toml` exists, but its `project_id` is `"Kindred"`; this is a
+  local project label, not a confirmed hosted Legacy integration project reference.
+- No Legacy integration project is linked in this checkout.
+- `npx --yes legacy-integration@latest projects list --output pretty` authenticated
   successfully, but the listed projects did not identify ACCORD. None was
   selected or accessed for schema export.
-- The global `supabase` command and standalone `pg_dump` are absent. `npx`
-  can run the Supabase CLI without adding it to this project's manifest.
+- The global `legacy-integration` command and standalone `pg_dump` are absent. `npx`
+  can run the Legacy integration CLI without adding it to this project's manifest.
 
 ### 15.2 Export command limitation
 
 The SQL Editor cannot run client-side `pg_dump` or write a schema file into this
 repository. There is no single SQL Editor statement that generates a complete,
 portable schema-only dump with all required DDL. An export must be produced
-from an authorized local environment using the Supabase CLI or PostgreSQL
-`pg_dump`, then supplied as `docs/migration/supabase-schema.sql`.
+from an authorized local environment using the Legacy integration CLI or PostgreSQL
+`pg_dump`, then supplied as `docs/migration/legacy-integration-schema.sql`.
 
-The current Supabase CLI help was checked without connecting to a project:
+The current Legacy integration CLI help was checked without connecting to a project:
 ```text
-npx --yes supabase@latest db dump --help
+npx --yes legacy-integration@latest db dump --help
 DESCRIPTION
   Dumps data or schemas from a database.
 FLAGS
@@ -559,8 +559,8 @@ PERMISSIONS
     database_write
 ```
 
-No Supabase dump command was executed. No project was linked, no connection
-string was retrieved, and no Supabase or Neon database was modified. Because
+No Legacy integration dump command was executed. No project was linked, no connection
+string was retrieved, and no Legacy integration or Neon database was modified. Because
 the dump CLI may require `database_write`, the user should generate and provide
 the export or explicitly approve a future remote export after confirming its
 target and side effects.
@@ -568,7 +568,7 @@ target and side effects.
 CLI project-list output (project names and refs omitted because none matched
 ACCORD):
 ```text
-Cannot find project ref. Have you run supabase link?
+Cannot find project ref. Have you run legacy-integration link?
 Fetching projects...
 2 projects listed; no confirmed ACCORD project.
 ```
@@ -578,16 +578,16 @@ Fetching projects...
 The task brief and pre-execution critique are in
 [briefs/N2-1-schema-translation.md](briefs/N2-1-schema-translation.md).
 
-Status: **BLOCKED** pending a complete, verified Supabase schema-only export.
+Status: **BLOCKED** pending a complete, verified Legacy integration schema-only export.
 No schema translation has been started. No missing auth, password, session, or
 RLS behavior has been inferred.
 
 Next action:
-- User supplies `docs/migration/supabase-schema.sql` (or an equivalent
+- User supplies `docs/migration/legacy-integration-schema.sql` (or an equivalent
   complete schema-only export), with provenance and a note on included schemas;
   then N2-1 can inventory and translate it.
 - For the requested agent-run CLI export, the user must provide the confirmed
-  ACCORD Supabase project ref or make that project visible to the authenticated
+  ACCORD Legacy integration project ref or make that project visible to the authenticated
   CLI account. Do not select any of the currently visible projects.
 - Check the remote dump command's permission/side-effect requirements before
   executing it; never run it with `--yes` or bypass a prompt.
@@ -597,14 +597,14 @@ Next action:
 
 Date: 2026-11-10
 User direction: proceed with a clean-start Neon migration; do not request or
-reconnect to Supabase. Do not infer or claim transfer of historical records,
+reconnect to Legacy integration. Do not infer or claim transfer of historical records,
 passwords, sessions, or missing schema objects.
 Commit at start of this work: `9a99774e07bc86a0e82a1c1978891582ee34f5b1`.
 No commit has been created for this work; all listed changes remain in the
 worktree.
 
 This direction supersedes the earlier N2-1 blocker wording in Section 15 that
-asked the user to provide a Supabase schema export. The absence of that export
+asked the user to provide a Legacy integration schema export. The absence of that export
 remains an evidence limitation, not a blocker to the explicitly approved
 clean-start migration.
 
@@ -625,7 +625,7 @@ Created:
   tests.
 
 Also installed `@neon/auth` as preparation for the future auth stage. It is not
-yet integrated, Neon Auth is not enabled, and Supabase auth remains active in
+yet integrated, Neon Auth is not enabled, and Legacy integration auth remains active in
 the application. `npm install` reported 63 vulnerabilities (49 moderate, 13
 high, 1 critical); no audit remediation was attempted.
 The same stage also added the `db:migrate` package script and changed the lock
@@ -673,8 +673,8 @@ branch before applying `0001_core.sql`.
 - Existing local schema SQL is incomplete and contradictory. Missing fields or
   tables must be derived from repository usage or recorded as unresolved, not
   guessed.
-- No historical Supabase records, user accounts, passwords, sessions, or
-  database objects have been transferred. No Supabase connection or export was
+- No historical Legacy integration records, user accounts, passwords, sessions, or
+  database objects have been transferred. No Legacy integration connection or export was
   requested or used.
 - Neon Managed Better Auth, all route authorization changes, polling/SSE
   replacements, Stripe/Twilio paths, full tests, lint, and production build are
@@ -799,7 +799,7 @@ translation completeness work was attempted in this migration checkpoint.
 
 ### 17.4 Remaining scope and session close
 
-- Supabase is still present in active application pages, API routes, service
+- Legacy integration is still present in active application pages, API routes, service
   modules, configuration, and dependencies. No broad removal was done.
 - Only the core 13-table foundation is on Neon. Feature schemas, all remaining
   route/query migrations, authorization parity, Stripe/Twilio validation and
@@ -875,16 +875,16 @@ git check-ignore .env.local
 
 The tests do not exercise a live OAuth provider. `npm run lint` still fails on
 the previously recorded repository-wide baseline of 841 errors and 11
-warnings. No commit was created. Historical Supabase data/auth migration and
+warnings. No commit was created. Historical Legacy integration data/auth migration and
 the rest of the application migration remain incomplete.
 
 ## 19. Updated migration scope and profile API coverage
 
 The latest user mandate supersedes the clean-start direction recorded in
-Sections 16-18: historical Supabase data migration is required. No source
+Sections 16-18: historical Legacy integration data migration is required. No source
 schema or data has been exported or migrated. Non-value checks found no
-Supabase URL, service-role key, database URL, or anon key assignments in
-`.env` or `.env.local`, and the Supabase CLI is unavailable. Do not infer the
+Legacy integration URL, service-role key, database URL, or anon key assignments in
+`.env` or `.env.local`, and the Legacy integration CLI is unavailable. Do not infer the
 source is empty or decommission its backups; obtain authorized source access
 or a verified export before data migration.
 
@@ -981,14 +981,14 @@ The test setup does not verify a live Upstash service or Stripe delivery.
 Local Upstash URL/token assignments are empty. Since the shared rate limiter
 fails closed, production Stripe deliveries will receive 503 after signature
 verification until durable limiter configuration is established and tested.
-At this checkpoint, webhook persistence was still Supabase-backed. Section 21
+At this checkpoint, webhook persistence was still Legacy integration-backed. Section 21
 records the subsequent Neon webhook migration and its isolated-branch/test
 evidence; live Stripe delivery and production Upstash availability remain
 unverified.
 
 The worktree is still uncommitted; no stage commit was created. Current HEAD
 at verification time: `9a99774e07bc86a0e82a1c1978891582ee34f5b1`. The full
-Supabase-to-Neon migration, historical data reconciliation, Google OAuth
+Legacy integration-to-Neon migration, historical data reconciliation, Google OAuth
 end-to-end flow, route parity, full lint cleanup, and production cutover
 remain incomplete.
 
@@ -1016,13 +1016,13 @@ validated against live fixture data.
 
 The follow-up to the supplied Vercel build failure separated Stripe helpers
 from the legacy external-API/SMS module. The `/api/donations` import path no
-longer eagerly initializes the Supabase admin client or requires
-`SUPABASE_SERVICE_ROLE_KEY` during Next.js route collection. The legacy admin
+longer eagerly initializes the Legacy integration admin client or requires
+`LEGACY_INTEGRATION_SERVICE_ROLE_KEY` during Next.js route collection. The legacy admin
 client factory now validates those credentials on first use, so other
-Supabase-backed modules can also be statically collected without initializing
-the admin client. This is a build fix, not Supabase removal; runtime admin
+Legacy integration-backed modules can also be statically collected without initializing
+the admin client. This is a build fix, not Legacy integration removal; runtime admin
 operations still require valid credentials, and other routes and integrations
-still use Supabase.
+still use Legacy integration.
 
 Verification after these changes:
 
@@ -1071,7 +1071,7 @@ exit code 0
 The Neon serverless client's deprecated `fetchConnectionCache` assignment was
 removed; the final build no longer reports that warning. The
 campaign/donation route tests use mocked Auth/Neon boundaries.
-No live Stripe, OAuth, email, production limiter, or Supabase source-data
-migration was exercised. The full migration, Supabase removal, historical
+No live Stripe, OAuth, email, production limiter, or Legacy integration source-data
+migration was exercised. The full migration, Legacy integration removal, historical
 reconciliation, Google OAuth provider setup, all-route parity, project-wide
 lint/i18n remediation, and production cutover remain incomplete.

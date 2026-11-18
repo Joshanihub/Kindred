@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface RemittanceRequest {
   senderId: string
@@ -52,7 +52,7 @@ export async function sendRemittance(request: RemittanceRequest): Promise<{ tran
     }
 
     // Log transaction
-    const { error } = await supabase.from('remittance_transactions').insert({
+    const { error } = await database.from('remittance_transactions').insert({
       sender_user_id: request.senderId,
       recipient_phone: request.recipientPhone,
       recipient_country: request.recipientCountry,
@@ -217,7 +217,7 @@ async function sendViaMPesa(request: RemittanceRequest, amount: number): Promise
 // Track remittance status
 export async function trackRemittance(transactionId: string): Promise<RemittanceStatus | null> {
   try {
-    const { data: transaction, error } = await supabase
+    const { data: transaction, error } = await database
       .from('remittance_transactions')
       .select('*')
       .eq('provider_transaction_id', transactionId)
@@ -246,7 +246,7 @@ export async function trackRemittance(transactionId: string): Promise<Remittance
 // Update remittance status when provider confirms
 export async function updateRemittanceStatus(transactionId: string, status: string, receivedAt?: Date): Promise<void> {
   try {
-    const { error } = await supabase
+    const { error } = await database
       .from('remittance_transactions')
       .update({
         status,

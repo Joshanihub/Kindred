@@ -1,9 +1,9 @@
 # 🗄️ SQL Deployment Instructions
 
-## Quick Reference - Copy This SQL to Supabase
+## Quick Reference - Copy This SQL to Legacy integration
 
 ### Where to Deploy:
-1. Go to: **Supabase Dashboard → Your Project → SQL Editor**
+1. Go to: **Legacy integration Dashboard → Your Project → SQL Editor**
 2. Click: **"New Query"**
 3. Paste: **All content from `lib/security-hardening.sql`**
 4. Click: **RUN**
@@ -41,9 +41,9 @@
 
 ## Step-by-Step Deployment
 
-### Step 1: Access Supabase SQL Editor
+### Step 1: Access Legacy integration SQL Editor
 ```
-https://app.supabase.com/project/YOUR_PROJECT_ID/sql
+https://app.legacy-integration.com/project/YOUR_PROJECT_ID/sql
 ```
 
 ### Step 2: Create New Query
@@ -55,7 +55,7 @@ Click blue "New Query" button (or press Cmd+K / Ctrl+K)
 - Copy (Cmd+C / Ctrl+C)
 
 ### Step 4: Paste Into Query
-- Click in Supabase SQL editor
+- Click in Legacy integration SQL editor
 - Paste (Cmd+V / Ctrl+V)
 
 ### Step 5: Execute Query
@@ -120,7 +120,7 @@ ORDER BY event_object_table;
 ## If Something Goes Wrong
 
 ### Undo Everything
-If the SQL causes issues, you can roll back from a Supabase backup:
+If the SQL causes issues, you can roll back from a Legacy integration backup:
 
 1. Go to: **Database → Backups**
 2. Select latest backup before you ran SQL
@@ -194,7 +194,7 @@ WHERE user_id = auth.uid();
 **Solution:** Safe to ignore, or run verification queries to confirm policies exist
 
 ### Issue: "Permission denied"
-**Cause:** Using wrong Supabase role  
+**Cause:** Using wrong Legacy integration role  
 **Solution:** Must use service role (admin) to run this SQL, not anon key
 
 ### Issue: "Column does not exist"
@@ -271,7 +271,7 @@ If something is severely broken:
 
 ### Option 1: Restore Backup (Safest)
 ```
-Supabase Dashboard → Database → Backups → Select → Restore
+Legacy integration Dashboard → Database → Backups → Select → Restore
 ```
 
 ### Option 2: Disable RLS Only
@@ -303,7 +303,7 @@ DROP TABLE IF EXISTS public.audit_logs CASCADE;
 
 If you have issues:
 
-1. **Check Supabase docs:** https://supabase.com/docs/guides/auth/row-level-security
+1. **Check Legacy integration docs:** https://legacy-integration.com/docs/guides/auth/row-level-security
 2. **Review SECURITY.md** for detailed explanations
 3. **Check audit_logs** for error patterns
 4. **Run verification queries** to see current state

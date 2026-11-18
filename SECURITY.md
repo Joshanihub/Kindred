@@ -12,14 +12,14 @@ This document outlines the security enhancements and real data integration imple
 
 **Files Modified:**
 - `lib/env.ts` (NEW)
-- `lib/supabase.ts`
+- `lib/legacy-integration.ts`
 
 **Changes:**
-- ✅ Removed hardcoded fallback Supabase keys (`http://127.0.0.1:54321`, `local-build-placeholder`)
+- ✅ Removed hardcoded fallback Legacy integration keys (`http://127.0.0.1:54321`, `local-build-placeholder`)
 - ✅ Created strict environment validation that **crashes in production** if variables are missing
 - ✅ Separated client and server environment variables
 - ✅ Service role key NEVER reaches client-side code
-- ✅ Added validation that Supabase URL is HTTPS
+- ✅ Added validation that Legacy integration URL is HTTPS
 
 **What This Fixes:**
 ```
@@ -181,8 +181,8 @@ AFTER: Strict row-level permissions prevent unauthorized access
 
 ## 🗄️ Real Data Integration Status
 
-### ✅ Fully Integrated (Real Supabase Data)
-- Donations (Stripe + Supabase)
+### ✅ Fully Integrated (Real Legacy integration Data)
+- Donations (Stripe + Legacy integration)
 - Campaigns (CRUD with real DB)
 - Volunteer events & registrations
 - News articles
@@ -198,7 +198,7 @@ AFTER: Strict row-level permissions prevent unauthorized access
 
 ### 📊 Data Flow
 ```
-Client → Next.js API Route → Supabase (with RLS) → Database
+Client → Next.js API Route → Legacy integration (with RLS) → Database
          ↓
       Rate Limiting (Upstash Redis)
          ↓
@@ -217,7 +217,7 @@ Client → Next.js API Route → Supabase (with RLS) → Database
 
 ### Environment Variables
 - [x] No hardcoded secrets
-- [x] Supabase URL is HTTPS
+- [x] Legacy integration URL is HTTPS
 - [x] Service role key server-side only
 - [x] All critical vars required in production
 - [x] Validation at startup
@@ -254,15 +254,15 @@ Client → Next.js API Route → Supabase (with RLS) → Database
 
 ## 📋 Running the SQL
 
-To apply the security policies to your Supabase database:
+To apply the security policies to your Legacy integration database:
 
 ```sql
 -- Copy all SQL from: lib/security-hardening.sql
--- Paste into: Supabase Dashboard → SQL Editor
+-- Paste into: Legacy integration Dashboard → SQL Editor
 -- Click: RUN
 
--- Or via Supabase CLI:
-supabase db push
+-- Or via Legacy integration CLI:
+legacy-integration db push
 ```
 
 **This SQL will:**
@@ -310,7 +310,7 @@ ORDER BY tablename;
    - [ ] Set all `.env` variables (not `.env.example`)
    - [ ] Verify no localhost URLs
    - [ ] Stripe keys configured
-   - [ ] Supabase URL is HTTPS
+   - [ ] Legacy integration URL is HTTPS
 
 2. **Database**
    - [ ] Run security-hardening.sql
@@ -340,10 +340,10 @@ ORDER BY tablename;
 ## 📝 Environment Variables Needed
 
 ```bash
-# Supabase (REQUIRED)
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=eyJhbG...
-SUPABASE_SERVICE_ROLE_KEY=eyJhbG... # Server-side only
+# Legacy integration (REQUIRED)
+NEXT_PUBLIC_LEGACY_INTEGRATION_URL=https://your-project.legacy-integration.co
+NEXT_PUBLIC_LEGACY_INTEGRATION_PUBLISHABLE_KEY=eyJhbG...
+LEGACY_INTEGRATION_SERVICE_ROLE_KEY=eyJhbG... # Server-side only
 
 # Stripe (REQUIRED for donations)
 STRIPE_SECRET_KEY=sk_live_...
@@ -432,13 +432,13 @@ If you need to:
 2. **Add a new table** - Enable RLS + create policies
 3. **Debug access issues** - Check audit_logs + RLS policies
 4. **Monitor security** - Query audit_logs regularly
-5. **Update secrets** - Use Supabase dashboard (never commit)
+5. **Update secrets** - Use Legacy integration dashboard (never commit)
 
 ---
 
 ## 📚 Resources
 
-- [Supabase RLS Docs](https://supabase.com/docs/guides/auth/row-level-security)
+- [Legacy integration RLS Docs](https://legacy-integration.com/docs/guides/auth/row-level-security)
 - [OWASP Top 10](https://owasp.org/Top10/)
 - [Next.js Security](https://nextjs.org/docs/advanced-features/security)
 - [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP)

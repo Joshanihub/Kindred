@@ -3,8 +3,8 @@ import { z } from 'zod'
 const environmentSchema = z.object({
   DATABASE_URL: z.string().min(1),
   DIRECT_URL: z.string().min(1).optional(),
-  NEON_AUTH_BASE_URL: z.string().url(),
-  NEON_AUTH_COOKIE_SECRET: z.string().min(32),
+  BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_URL: z.string().url().optional(),
   STRIPE_SECRET_KEY: z.string().min(1).optional(),
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().min(1).optional(),
   NEXT_PUBLIC_APP_URL: z.string().url(),
@@ -14,8 +14,8 @@ const environmentSchema = z.object({
 export type EnvironmentConfig = {
   databaseUrl: string
   directUrl?: string
-  neonAuthBaseUrl: string
-  neonAuthCookieSecret: string
+  betterAuthSecret: string
+  betterAuthUrl?: string
   stripeSecretKey?: string
   stripePublishableKey?: string
   nodeEnv: 'development' | 'production' | 'test'
@@ -44,8 +44,8 @@ function validateEnv(): EnvironmentConfig {
   return {
     databaseUrl: env.DATABASE_URL,
     directUrl: env.DIRECT_URL,
-    neonAuthBaseUrl: env.NEON_AUTH_BASE_URL,
-    neonAuthCookieSecret: env.NEON_AUTH_COOKIE_SECRET,
+    betterAuthSecret: env.BETTER_AUTH_SECRET,
+    betterAuthUrl: env.BETTER_AUTH_URL,
     stripeSecretKey: env.STRIPE_SECRET_KEY,
     stripePublishableKey: env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
     nodeEnv: env.NODE_ENV,

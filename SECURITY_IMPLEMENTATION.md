@@ -8,17 +8,17 @@
 cp .env.example .env.local
 
 # Edit .env.local and fill in:
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+NEXT_PUBLIC_LEGACY_INTEGRATION_URL=https://your-project.legacy-integration.co
+NEXT_PUBLIC_LEGACY_INTEGRATION_PUBLISHABLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+LEGACY_INTEGRATION_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 STRIPE_SECRET_KEY=sk_live_...
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 ```
 
-### Step 2: Deploy Security SQL to Supabase
+### Step 2: Deploy Security SQL to Legacy integration
 
-1. Go to Supabase Dashboard → SQL Editor
+1. Go to Legacy integration Dashboard → SQL Editor
 2. Create new query and copy content from `lib/security-hardening.sql`
 3. Run the query
 4. Verify success (should see "completed successfully" messages)
@@ -53,7 +53,7 @@ git push
 - ✅ `SECURITY.md` - Documentation
 
 ### Modified Files (Error logging updates)
-- ✅ `lib/supabase.ts` - Remove fallbacks, use env validation
+- ✅ `lib/legacy-integration.ts` - Remove fallbacks, use env validation
 - ✅ `lib/api-security.ts` - Use error-logger
 - ✅ `components/error-boundary.tsx` - Hide stack traces in prod
 - ✅ `app/api/donations/route.ts` - Error logging
@@ -111,7 +111,7 @@ errorLogger.logServerError(error, { endpoint: 'route-name', method: 'POST' })
 
 ### Staging/Production
 - [ ] All environment variables set
-- [ ] SQL script executed in Supabase
+- [ ] SQL script executed in Legacy integration
 - [ ] Build succeeds: `npm run build`
 - [ ] App deploys successfully
 - [ ] Test a donation flow end-to-end
@@ -126,7 +126,7 @@ curl -I https://your-app.com
 ```
 
 ### Database Security
-Run these in Supabase SQL editor to verify:
+Run these in Legacy integration SQL editor to verify:
 
 ```sql
 -- 1. Check RLS is enabled
@@ -146,27 +146,27 @@ WHERE table_schema = 'public' AND table_name = 'audit_logs');
 -- Should return: true
 
 -- 4. Test RLS by selecting as different users
--- (This is advanced - check Supabase docs)
+-- (This is advanced - check Legacy integration docs)
 ```
 
 ---
 
 ## Common Issues & Solutions
 
-### Issue: "NEXT_PUBLIC_SUPABASE_URL is not configured"
+### Issue: "NEXT_PUBLIC_LEGACY_INTEGRATION_URL is not configured"
 **Solution:** Add to `.env.local`:
 ```bash
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_LEGACY_INTEGRATION_URL=https://your-project.legacy-integration.co
 ```
 
-### Issue: "SUPABASE_SERVICE_ROLE_KEY is not configured"
+### Issue: "LEGACY_INTEGRATION_SERVICE_ROLE_KEY is not configured"
 **Solution:** Add to `.env.local` (server-side only, never expose):
 ```bash
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+LEGACY_INTEGRATION_SERVICE_ROLE_KEY=your-service-role-key
 ```
 
 ### Issue: Build fails with validation error
-**Solution:** Run `env | grep SUPABASE` to see what's set locally, or check `.env.local`
+**Solution:** Run `env | grep LEGACY_INTEGRATION` to see what's set locally, or check `.env.local`
 
 ### Issue: "Too many requests" errors
 **Solution:** This is intentional - rate limiting is working. Configure via:
@@ -178,7 +178,7 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 ### Issue: Donations not saving
 **Solution:** Verify:
-1. Supabase connection working
+1. Legacy integration connection working
 2. User authenticated
 3. Campaign exists and is active
 4. RLS policy allows insert (should auto)
@@ -196,7 +196,7 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 ### Monthly
 - [ ] Update dependencies: `npm outdated`
 - [ ] Review security advisories: `npm audit`
-- [ ] Check Supabase notifications
+- [ ] Check Legacy integration notifications
 - [ ] Rotate sensitive tokens if needed
 
 ### Quarterly
@@ -211,8 +211,8 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 ### Test Environment Validation
 ```bash
-# Should fail (missing SUPABASE_URL)
-NEXT_PUBLIC_SUPABASE_URL="" npm run build
+# Should fail (missing LEGACY_INTEGRATION_URL)
+NEXT_PUBLIC_LEGACY_INTEGRATION_URL="" npm run build
 
 # Should succeed (all vars present)
 npm run build
@@ -230,7 +230,7 @@ npm run dev
 
 ### Test RLS Policies
 ```bash
-# Use Supabase dashboard to test
+# Use Legacy integration dashboard to test
 # Set auth.uid() to different users
 # Verify permissions work correctly
 ```
@@ -307,7 +307,7 @@ ALTER TABLE public.table_name DISABLE ROW LEVEL SECURITY;
 
 ### Restore from backup
 ```bash
-# Via Supabase dashboard:
+# Via Legacy integration dashboard:
 # - Go to Database → Backups
 # - Select the backup
 # - Click Restore

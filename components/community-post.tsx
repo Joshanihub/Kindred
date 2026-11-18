@@ -30,8 +30,8 @@ export function CommunityPost({ author, content, originalLanguage, timestamp }: 
 
     setIsTranslating(true)
     try {
-      // In production: Call Supabase Edge Function with LLM
-      // const { data } = await supabase.functions.invoke('translate', { body: { content, target: locale } })
+      // In production: Call Legacy integration Edge Function with LLM
+      // const { data } = await database.functions.invoke('translate', { body: { content, target: locale } })
       
       // Simulation for now
       await new Promise(resolve => setTimeout(resolve, 800))

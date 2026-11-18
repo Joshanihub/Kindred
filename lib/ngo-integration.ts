@@ -1,8 +1,8 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 import crypto from 'crypto'
 import { z } from 'zod'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface NGODataFeed {
   feedType: 'AID_CENTERS' | 'RESOURCES' | 'PERSONNEL' | 'NEEDS'
@@ -62,7 +62,7 @@ export async function createNGOAPICredentials(
     const apiSecret = crypto.randomBytes(32).toString('hex')
     const endpoint = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/ngo/ingest`
 
-    const { error } = await supabase.from('ngo_integrations').insert({
+    const { error } = await database.from('ngo_integrations').insert({
       organization_id: organizationId,
       api_key: apiKey,
       api_secret: apiSecret,
@@ -84,7 +84,7 @@ export async function createNGOAPICredentials(
 export async function ingestNGOData(apiKey: string, data: NGODataFeed): Promise<void> {
   try {
     // Verify API key
-    const { data: integration, error: verifyError } = await supabase
+    const { data: integration, error: verifyError } = await database
       .from('ngo_integrations')
       .select('id, organization_id')
       .eq('api_key', apiKey)
@@ -111,7 +111,7 @@ export async function ingestNGOData(apiKey: string, data: NGODataFeed): Promise<
     }
 
     // Log ingestion
-    await supabase.from('ngo_data_feeds').insert({
+    await database.from('ngo_data_feeds').insert({
       ngo_integration_id: integration.id,
       feed_type: data.feedType,
       feed_format: 'JSON',
@@ -121,7 +121,7 @@ export async function ingestNGOData(apiKey: string, data: NGODataFeed): Promise<
     })
 
     // Update sync status
-    await supabase
+    await database
       .from('ngo_integrations')
       .update({ last_sync_at: new Date(), sync_status: 'ACTIVE' })
       .eq('id', integration.id)
@@ -148,7 +148,7 @@ async function ingestAidCenters(orgId: string, input: unknown[]): Promise<void> 
     status: 'ACTIVE',
   }))
 
-  const { error } = await supabase.from('aid_centers').upsert(records, { onConflict: 'name,organization_id' })
+  const { error } = await database.from('aid_centers').upsert(records, { onConflict: 'name,organization_id' })
 
   if (error) throw error
 }
@@ -167,7 +167,7 @@ async function ingestResources(orgId: string, input: unknown[]): Promise<void> {
     description: res.description,
   }))
 
-  const { error } = await supabase.from('supply_providers').upsert(records)
+  const { error } = await database.from('supply_providers').upsert(records)
 
   if (error) throw error
 }
@@ -184,7 +184,7 @@ async function ingestPersonnel(orgId: string, input: unknown[]): Promise<void> {
     status: 'ACTIVE',
   }))
 
-  const { error } = await supabase.from('mentors').upsert(records)
+  const { error } = await database.from('mentors').upsert(records)
 
   if (error) throw error
 }
@@ -202,7 +202,7 @@ async function ingestNeeds(orgId: string, input: unknown[]): Promise<void> {
     description: need.description,
   }))
 
-  const { error } = await supabase.from('supply_matching').upsert(records)
+  const { error } = await database.from('supply_matching').upsert(records)
 
   if (error) throw error
 }
@@ -226,7 +226,7 @@ export async function scheduleSyncJob(integrationId: string, frequency: string):
 
 async function syncNGOData(integrationId: string): Promise<void> {
   try {
-    const { data: integration } = await supabase
+    const { data: integration } = await database
       .from('ngo_integrations')
       .select('*')
       .eq('id', integrationId)

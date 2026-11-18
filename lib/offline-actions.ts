@@ -29,7 +29,7 @@ export async function queueApiAction(action: QueuedApiAction) {
 export async function postJsonWithOfflineQueue(
   url: string,
   body: unknown,
-  token: string,
+  token?: string,
   method: QueuedApiAction['method'] = 'POST'
 ) {
   const action: QueuedApiAction = {
@@ -37,7 +37,7 @@ export async function postJsonWithOfflineQueue(
     method,
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body,
   }

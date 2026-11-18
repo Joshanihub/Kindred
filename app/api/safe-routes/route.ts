@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
 
@@ -33,7 +33,7 @@ const routeActionSchema = z.discriminatedUnion('action', [
 ])
 
 export async function GET(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
     const endpoint = searchParams.get('endpoint') // routes, checkpoints, danger_zones
 
     if (endpoint === 'routes') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('safe_routes')
         .select('*')
         .eq('verified', true)
@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'checkpoints') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('checkpoint_data')
         .select('*')
 
@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'danger_zones') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('danger_zone_reports')
         .select('*')
         .eq('verified', true)
@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -103,14 +103,14 @@ export async function POST(request: NextRequest) {
     const limited = await rateLimit(request, 'safe-routes:post', 30)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
+    const auth = await requireUser(request)
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(request, routeActionSchema)
     if (parsed.error || !parsed.data) return parsed.error
 
     if (parsed.data.action === 'report_route') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('safe_routes')
         .insert([{
           start_location: parsed.data.start_location,
@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'report_checkpoint') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('checkpoint_data')
         .insert([{
           location_name: parsed.data.location_name,
@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'report_danger') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('danger_zone_reports')
         .insert([{
           latitude: parsed.data.latitude,

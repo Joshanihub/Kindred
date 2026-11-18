@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface CrisisSignal {
   source: 'NEWS_API' | 'TWITTER' | 'SATELLITE' | 'USER_REPORT' | 'COMBINATION'
@@ -248,7 +248,7 @@ async function autoActivateCrisisResponse(signal: CrisisSignal): Promise<void> {
     console.log('[Crisis Detection] Auto-activating crisis response:', signal.crisisType)
 
     // 1. Create crisis alert if doesn't exist
-    const { data: existingAlert } = await supabase
+    const { data: existingAlert } = await database
       .from('crisis_alerts')
       .select('id')
       .eq('location_name', signal.location.name)
@@ -258,7 +258,7 @@ async function autoActivateCrisisResponse(signal: CrisisSignal): Promise<void> {
     let crisisAlertId = existingAlert?.id
 
     if (!crisisAlertId) {
-      const { data: newAlert, error } = await supabase
+      const { data: newAlert, error } = await database
         .from('crisis_alerts')
         .insert({
           title: `${signal.severity} - ${signal.crisisType} in ${signal.location.name}`,
@@ -279,7 +279,7 @@ async function autoActivateCrisisResponse(signal: CrisisSignal): Promise<void> {
     }
 
     // 2. Log crisis detection
-    await supabase.from('crisis_detections').insert({
+    await database.from('crisis_detections').insert({
       crisis_alert_id: crisisAlertId,
       detection_source: signal.source,
       detected_at: signal.timestamp,
@@ -309,7 +309,7 @@ async function autoActivateCrisisResponse(signal: CrisisSignal): Promise<void> {
 
 async function sendCrisisNotifications(signal: CrisisSignal): Promise<void> {
   // Get users in affected region
-  const { data: users, error } = await supabase
+  const { data: users, error } = await database
     .from('users')
     .select('id, notification_preferences')
     .contains('interested_regions', [signal.location.name])
@@ -325,7 +325,7 @@ async function sendCrisisNotifications(signal: CrisisSignal): Promise<void> {
 
 async function activateMentorNetwork(signal: CrisisSignal): Promise<void> {
   // Alert mentors in affected region
-  const { data: mentors, error } = await supabase
+  const { data: mentors, error } = await database
     .from('mentors')
     .select('id')
     .contains('service_regions', [signal.location.name])

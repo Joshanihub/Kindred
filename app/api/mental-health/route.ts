@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
 
@@ -47,7 +47,7 @@ const mentalHealthUpdateSchema = z.object({
 })
 
 export async function GET(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const endpoint = searchParams.get('endpoint') // therapists, groups, sessions
     if (endpoint === 'therapists') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('therapist_profiles')
         .select('*')
         .eq('license_verified', true)
@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'groups') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('peer_support_groups')
         .select('*')
         .eq('status', 'active')
@@ -85,10 +85,10 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'sessions') {
-      const auth = await requireUser(request, supabase)
+      const auth = await requireUser(request)
       if (auth.error || !auth.user) return auth.error
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('therapy_sessions')
         .select('*')
         .eq('client_id', auth.user.id)
@@ -109,7 +109,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -124,14 +124,14 @@ export async function POST(request: NextRequest) {
     const limited = await rateLimit(request, 'mental-health:post', 30)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
+    const auth = await requireUser(request)
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(request, mentalHealthActionSchema)
     if (parsed.error || !parsed.data) return parsed.error
 
     if (parsed.data.action === 'register_therapist') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('therapist_profiles')
         .insert([{
           user_id: auth.user.id,
@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'book_session') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('therapy_sessions')
         .insert([{
           therapist_id: parsed.data.therapist_id,
@@ -164,7 +164,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'create_group') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('peer_support_groups')
         .insert([{
           group_name: parsed.data.group_name,
@@ -181,7 +181,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'join_group') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('support_group_memberships')
         .insert([{
           group_id: parsed.data.group_id,
@@ -205,13 +205,13 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request);
+  const { client: database } = await createRequestDatabase(request);
 
   try {
     const limited = await rateLimit(request, 'mental-health:patch', 20)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
+    const auth = await requireUser(request)
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(request, mentalHealthUpdateSchema)
@@ -221,7 +221,7 @@ export async function PATCH(request: NextRequest) {
 
     if (therapist_id) {
       // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('therapist_profiles')
         .select('user_id')
         .eq('id', therapist_id)
@@ -236,7 +236,7 @@ export async function PATCH(request: NextRequest) {
       if (languages_spoken) updateData.languages_spoken = languages_spoken
       if (provides_crisis_support !== undefined) updateData.provides_crisis_support = provides_crisis_support
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('therapist_profiles')
         .update(updateData)
         .eq('id', therapist_id)
@@ -249,7 +249,7 @@ export async function PATCH(request: NextRequest) {
 
     if (session_id) {
       // Verify ownership (client)
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('therapy_sessions')
         .select('client_id')
         .eq('id', session_id)
@@ -264,7 +264,7 @@ export async function PATCH(request: NextRequest) {
       if (session_type) updateData.session_type = session_type
       if (duration_minutes) updateData.duration_minutes = duration_minutes
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('therapy_sessions')
         .update(updateData)
         .eq('id', session_id)
@@ -277,7 +277,7 @@ export async function PATCH(request: NextRequest) {
 
     if (group_id) {
       // Verify facilitator ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('peer_support_groups')
         .select('facilitator_id')
         .eq('id', group_id)
@@ -290,7 +290,7 @@ export async function PATCH(request: NextRequest) {
       const updateData: Record<string, string> = {}
       if (status) updateData.status = status
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('peer_support_groups')
         .update(updateData)
         .eq('id', group_id)
@@ -303,7 +303,7 @@ export async function PATCH(request: NextRequest) {
 
     if (membership_id) {
       // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('support_group_memberships')
         .select('user_id')
         .eq('id', membership_id)
@@ -316,7 +316,7 @@ export async function PATCH(request: NextRequest) {
       const updateData: Record<string, string> = {}
       if (status) updateData.status = status
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('support_group_memberships')
         .update(updateData)
         .eq('id', membership_id)
@@ -338,13 +338,13 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const { client: supabase } = await getAuthenticatedServerClient(request);
+  const { client: database } = await createRequestDatabase(request);
 
   try {
     const limited = await rateLimit(request, 'mental-health:delete', 10)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
+    const auth = await requireUser(request)
     if (auth.error || !auth.user) return auth.error
 
     const { searchParams } = new URL(request.url)
@@ -357,7 +357,7 @@ export async function DELETE(request: NextRequest) {
 
     if (type === 'therapist') {
       // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('therapist_profiles')
         .select('user_id')
         .eq('id', id)
@@ -367,7 +367,7 @@ export async function DELETE(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const { error } = await supabase
+      const { error } = await database
         .from('therapist_profiles')
         .delete()
         .eq('id', id)
@@ -378,7 +378,7 @@ export async function DELETE(request: NextRequest) {
 
     if (type === 'session') {
       // Verify client ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('therapy_sessions')
         .select('client_id')
         .eq('id', id)
@@ -388,7 +388,7 @@ export async function DELETE(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const { error } = await supabase
+      const { error } = await database
         .from('therapy_sessions')
         .delete()
         .eq('id', id)
@@ -399,7 +399,7 @@ export async function DELETE(request: NextRequest) {
 
     if (type === 'group') {
       // Verify facilitator ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('peer_support_groups')
         .select('facilitator_id')
         .eq('id', id)
@@ -409,7 +409,7 @@ export async function DELETE(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const { error } = await supabase
+      const { error } = await database
         .from('peer_support_groups')
         .delete()
         .eq('id', id)
@@ -420,7 +420,7 @@ export async function DELETE(request: NextRequest) {
 
     if (type === 'membership') {
       // Verify ownership
-      const { data: existing, error: fetchError } = await supabase
+      const { data: existing, error: fetchError } = await database
         .from('support_group_memberships')
         .select('user_id')
         .eq('id', id)
@@ -430,7 +430,7 @@ export async function DELETE(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 })
       }
 
-      const { error } = await supabase
+      const { error } = await database
         .from('support_group_memberships')
         .delete()
         .eq('id', id)

@@ -2,7 +2,7 @@
 
 ## Task brief
 
-Migrate `app/api/donations` from Supabase to Neon so donation creation writes
+Migrate `app/api/donations` from Legacy integration to Neon so donation creation writes
 the same Neon tables consumed by the Stripe webhook, and donation reads use
 authenticated ownership checks. Preserve campaign validation, Stripe
 PaymentIntent creation, anonymous-donor behavior, rate limiting, Zod
@@ -17,8 +17,8 @@ Stripe must not receive a synthetic successful PaymentIntent when unavailable.
 ## Brief critique
 
 - The webhook cannot find events if donation creation still writes to
-  Supabase. The two database paths must be brought onto the same Neon database.
-- The previous idempotency helper queried Supabase, omitted request-body
+  Legacy integration. The two database paths must be brought onto the same Neon database.
+- The previous idempotency helper queried Legacy integration, omitted request-body
   fingerprinting, and the route never saved its response. A new table and
   transaction-scoped repository operations are required.
 - A Stripe PaymentIntent can be created before the donation insert fails.

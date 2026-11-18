@@ -26,7 +26,7 @@ function getAllFiles(dirPath, arrayOfFiles) {
 const apiDir = path.join(__dirname, '../app/api');
 const routeFiles = getAllFiles(apiDir);
 
-let auditMd = '# Supabase Client Audit\n\n';
+let auditMd = '# Legacy integration Client Audit\n\n';
 
 let refactoredCount = 0;
 
@@ -38,34 +38,34 @@ routeFiles.forEach(file => {
   
   auditMd += `### ${relativePath}\n`;
   
-  if (content.includes('getServerSupabase')) {
-    auditMd += `- **Current Client:** getServerSupabase() ❌\n`;
+  if (content.includes('getServerLegacy integration')) {
+    auditMd += `- **Current Client:** getServerLegacy integration() ❌\n`;
     if (isAdminOrWebhook) {
       auditMd += `- **Should Use:** getAdminClient()\n`;
       auditMd += `- **Status:** REFACTORED\n\n`;
       
       // Replace import
-      content = content.replace(/import\s+\{\s*getServerSupabase(.*?)\}\s+from\s+['"]@\/lib\/supabase['"]/g, "import { getAdminClient$1} from '@/lib/supabase'");
+      content = content.replace(/import\s+\{\s*getServerLegacy integration(.*?)\}\s+from\s+['"]@\/lib\/database['"]/g, "import { getAdminClient$1} from '@/lib/database'");
       
       // Replace global variable
-      content = content.replace(/const\s+supabase(Admin)?\s*=\s*getServerSupabase\(\)/g, "const supabase$1 = getAdminClient()");
+      content = content.replace(/const\s+database(Admin)?\s*=\s*getServerLegacy integration\(\)/g, "const database$1 = getAdminClient()");
       
     } else {
       auditMd += `- **Should Use:** getAuthenticatedServerClient()\n`;
       auditMd += `- **Status:** REFACTORED\n\n`;
       
       // Replace import
-      content = content.replace(/import\s+\{\s*getServerSupabase(.*?)\}\s+from\s+['"]@\/lib\/supabase['"]/g, "import { getAuthenticatedServerClient$1} from '@/lib/supabase'");
+      content = content.replace(/import\s+\{\s*getServerLegacy integration(.*?)\}\s+from\s+['"]@\/lib\/database['"]/g, "import { getAuthenticatedServerClient$1} from '@/lib/database'");
       
       // Remove global variable
-      content = content.replace(/const\s+supabase\s*=\s*getServerSupabase\(\)\s*(\n|;)?/g, "");
+      content = content.replace(/const\s+database\s*=\s*getServerLegacy integration\(\)\s*(\n|;)?/g, "");
       
       // Inject inside handlers
       const handlerRegex = /export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE)\s*\(\s*(req|request)\s*:\s*NextRequest\s*\)\s*\{/g;
       
       content = content.replace(handlerRegex, (match, method, reqParam) => {
         return `${match}
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(${reqParam});
+  const { client: database, user: authContext } = await getAuthenticatedServerClient(${reqParam});
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: ${reqParam}.nextUrl.pathname,
@@ -86,5 +86,5 @@ routeFiles.forEach(file => {
   }
 });
 
-fs.writeFileSync(path.join(__dirname, '../SUPABASE_CLIENT_AUDIT.md'), auditMd, 'utf8');
-console.log(`Refactored ${refactoredCount} files and generated SUPABASE_CLIENT_AUDIT.md`);
+fs.writeFileSync(path.join(__dirname, '../LEGACY_INTEGRATION_CLIENT_AUDIT.md'), auditMd, 'utf8');
+console.log(`Refactored ${refactoredCount} files and generated LEGACY_INTEGRATION_CLIENT_AUDIT.md`);

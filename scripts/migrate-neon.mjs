@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
 const migrationDirectory = join(scriptDirectory, '..', 'db', 'migrations')
 const migrationNamePattern = /^\d{4}_[a-z0-9][a-z0-9_-]*\.sql$/
-const supabaseAuthReferencePattern = /\bauth\.(?:users|uid)\b/i
+const databaseAuthReferencePattern = /\bauth\.(?:users|uid)\b/i
 
 async function loadMigrations() {
   const entries = await readdir(migrationDirectory, { withFileTypes: true })
@@ -23,8 +23,8 @@ async function loadMigrations() {
     }
 
     const sql = await readFile(join(migrationDirectory, name), 'utf8')
-    if (supabaseAuthReferencePattern.test(sql)) {
-      throw new Error(`Neon migration ${name} contains a Supabase Auth reference.`)
+    if (databaseAuthReferencePattern.test(sql)) {
+      throw new Error(`Neon migration ${name} contains a Legacy integration Auth reference.`)
     }
     if (!sql.trim()) {
       throw new Error(`Neon migration ${name} is empty.`)

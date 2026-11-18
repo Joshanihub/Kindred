@@ -2,7 +2,7 @@
 
 | Service | Purpose | Status | Fallback Plan | Circuit Breaker |
 |---------|---------|--------|--------------|-----------------|
-| Supabase Auth | Identity | Live | Redis token cache | N/A (internal) |
+| Legacy integration Auth | Identity | Live | Redis token cache | N/A (internal) |
 | Stripe | Payments | Live | Queue for retry | TODO |
 | Twilio | SMS/USSD | Live | Queue for retry | TODO |
 | Mapbox | Routes/Maps | Live | Cache routes | TODO |

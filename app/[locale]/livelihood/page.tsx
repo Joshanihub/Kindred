@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { createClient } from '@/lib/supabase/client'
 import { postJsonWithOfflineQueue } from '@/lib/offline-actions'
 import { TranslatedText } from '@/components/translated-text'
 
@@ -46,12 +45,6 @@ type EquipmentLoan = {
   equipment_id: string
   borrowed_date: string
   equipment?: Equipment
-}
-
-async function getAccessToken() {
-  const supabase = createClient()
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token ?? null
 }
 
 function splitList(value: string | File | null) {
@@ -95,10 +88,9 @@ export default function LivelihoodPage() {
       let myBusinessesData: Business[] | undefined
       let equipmentLoansData: EquipmentLoan[] | undefined
 
-      const token = await getAccessToken()
-      if (token) {
+      if (true) {
         const mineResponse = await fetch('/api/livelihood?endpoint=mine', {
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: 'same-origin',
           cache: 'no-store',
         })
         const mineData = await mineResponse.json()
@@ -162,10 +154,7 @@ export default function LivelihoodPage() {
     setMessage('')
 
     try {
-      const token = await getAccessToken()
-      if (!token) throw new Error('Sign in before using livelihood services.')
-
-      const result = await postJsonWithOfflineQueue('/api/livelihood', payload, token)
+      const result = await postJsonWithOfflineQueue('/api/livelihood', payload)
       if (result.queued) {
         setMessage('You are offline. This livelihood action was queued and will sync automatically.')
         form?.reset()

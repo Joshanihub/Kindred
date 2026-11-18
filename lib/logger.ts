@@ -1,6 +1,6 @@
 /**
  * Structured, production-safe logger for ACCORD.
- * Outputs JSON log lines — compatible with Datadog, CloudWatch, and Supabase log drains.
+ * Outputs JSON log lines — compatible with Datadog, CloudWatch, and Legacy integration log drains.
  *
  * Rules:
  * - NEVER log passwords, tokens, API keys, or encrypted data

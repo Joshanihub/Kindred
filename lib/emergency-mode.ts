@@ -1,6 +1,6 @@
-import { getServerSupabase } from '@/lib/supabase'
+import { createDatabaseClient } from '@/lib/postgres'
 
-const supabase = getServerSupabase()
+const database = createDatabaseClient()
 
 export interface EmergencyModeConfig {
   regionId: string
@@ -33,7 +33,7 @@ interface OfflineMessage extends OfflineMessageInput {
 // Activate emergency mode
 export async function activateEmergencyMode(config: EmergencyModeConfig): Promise<void> {
   try {
-    const { error } = await supabase.from('emergency_mode_configs').insert({
+    const { error } = await database.from('emergency_mode_configs').insert({
       region_id: config.regionId,
       is_active: true,
       mode_type: config.modeType,
@@ -63,7 +63,7 @@ export async function activateEmergencyMode(config: EmergencyModeConfig): Promis
 // Deactivate emergency mode
 export async function deactivateEmergencyMode(regionId: string): Promise<void> {
   try {
-    const { error } = await supabase
+    const { error } = await database
       .from('emergency_mode_configs')
       .update({ is_active: false, deactivated_at: new Date() })
       .eq('region_id', regionId)
@@ -85,7 +85,7 @@ export async function deactivateEmergencyMode(regionId: string): Promise<void> {
 // Queue message for delivery (when offline)
 export async function queueMessage(userId: string, messageContent: string, messageType: string, recipientId?: string): Promise<string> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('emergency_message_queue')
       .insert({
         user_id: userId,
@@ -110,7 +110,7 @@ export async function queueMessage(userId: string, messageContent: string, messa
 // Get queued messages
 export async function getQueuedMessages(userId: string): Promise<QueuedEmergencyMessage[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('emergency_message_queue')
       .select('*')
       .eq('user_id', userId)
@@ -130,7 +130,7 @@ export async function getQueuedMessages(userId: string): Promise<QueuedEmergency
 async function syncQueuedMessages(): Promise<void> {
   try {
     // Get all queued messages in region
-    const { data: messages, error } = await supabase
+    const { data: messages, error } = await database
       .from('emergency_message_queue')
       .select('*')
       .eq('status', 'QUEUED')
@@ -142,7 +142,7 @@ async function syncQueuedMessages(): Promise<void> {
     for (const message of messages || []) {
       // Try to send via normal channels
       // If successful, mark as synced
-      await supabase
+      await database
         .from('emergency_message_queue')
         .update({ status: 'SYNCED', synced_at: new Date() })
         .eq('id', message.id)
@@ -163,7 +163,7 @@ async function switchToSMSMode(regionId: string): Promise<void> {
     console.log('[Emergency Mode] Switched to SMS-only mode')
 
     // Update user preferences temporarily
-    await supabase
+    await database
       .from('users')
       .update({ emergency_mode_active: true, preferred_contact: 'SMS' })
       .contains('service_regions', [regionId])
@@ -175,7 +175,7 @@ async function switchToSMSMode(regionId: string): Promise<void> {
 // Restore normal mode
 async function restoreNormalMode(regionId: string): Promise<void> {
   try {
-    await supabase
+    await database
       .from('users')
       .update({ emergency_mode_active: false })
       .contains('service_regions', [regionId])
@@ -297,7 +297,7 @@ async function optimizeForOfflineUse(): Promise<void> {
 // Check if emergency mode is active
 export async function isEmergencyModeActive(regionId: string): Promise<boolean> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('emergency_mode_configs')
       .select('is_active')
       .eq('region_id', regionId)

@@ -6,24 +6,24 @@ CORE PROJECT RULES
 You are building ACCORD, a humanitarian crisis response platform. This is a production-grade system where security, reliability, and code quality are non-negotiable. Follow these rules for every commit, feature, and function you write.
 SECURITY RULES
 
-Row-Level Security (RLS) is your auth system. Never use getServerSupabase() in user-facing API routes. Only use it in webhook handlers and strict admin operations. All standard user operations must use the authenticated client and rely on PostgreSQL RLS policies to enforce access control.
+Row-Level Security (RLS) is your auth system. Never use getServerLegacy integration() in user-facing API routes. Only use it in webhook handlers and strict admin operations. All standard user operations must use the authenticated client and rely on PostgreSQL RLS policies to enforce access control.
 Validate all inputs with Zod. Every API route must parse and validate the request body, query params, and headers using Zod schemas. No unvalidated data enters the database or business logic.
 Encrypt sensitive data at rest. Medical records, personal identifiers, and financial data must be encrypted using AES-256 before storage. Use the lib/encryption.ts module. Never log encrypted values in plaintext.
 Rate limiting on all API routes. Use the middleware in lib/api-security.ts to rate-limit endpoints. Prevent brute force attacks and DDoS. Configure per-endpoint limits based on the operation's cost.
-JWT tokens are verified on every request. Extract the user's JWT from the Authorization header, verify it with Supabase Auth, and check the user's role and permissions before proceeding.
+JWT tokens are verified on every request. Extract the user's JWT from the Authorization header, verify it with Legacy integration Auth, and check the user's role and permissions before proceeding.
 Log all access and mutations. Every API request must log: timestamp, user ID, endpoint, action (GET/POST/PATCH/DELETE), HTTP status, and execution time. Use structured logging (JSON format). Never log sensitive data like passwords or API keys.
 
 DATABASE RULES
 
-Write RLS policies for every table. Before writing an API route, ensure the corresponding database table has RLS policies that enforce who can read/insert/update/delete rows. Test policies locally with Supabase local dev before deploying.
-Use migrations for schema changes. Never modify the database schema directly. Write and test migrations in supabase/migrations/. Each migration must be idempotent and reversible.
+Write RLS policies for every table. Before writing an API route, ensure the corresponding database table has RLS policies that enforce who can read/insert/update/delete rows. Test policies locally with Legacy integration local dev before deploying.
+Use migrations for schema changes. Never modify the database schema directly. Write and test migrations in legacy-integration/migrations/. Each migration must be idempotent and reversible.
 Assume the database will be queried by malicious users. Every SELECT query must be filtered by RLS. Never rely on application logic to filter sensitive data. If RLS doesn't enforce it, it's a security hole.
 
 PERFORMANCE RULES
 
 If an operation takes more than 2 seconds, queue it as a background job. Do not let heavy operations (AI matching, bulk SMS, report generation, ML forecasting) block HTTP requests. Use Inngest or Trigger.dev. API routes must respond in <1 second for 99% of cases.
 Batch database queries. Use Promise.all() to run non-dependent queries in parallel. Never run queries in loops. Use SQL JOINs instead of N+1 queries.
-Cache aggressively. Use Redis or Supabase Edge Functions for caching. Cache crisis alert data, route data, and user profiles. Set appropriate TTLs based on data freshness requirements.
+Cache aggressively. Use Redis or Legacy integration Edge Functions for caching. Cache crisis alert data, route data, and user profiles. Set appropriate TTLs based on data freshness requirements.
 Keep API routes thin. Move all business logic to lib/ service files. API routes should: validate input, check auth, call a service function, return JSON. That's it.
 
 CODE QUALITY RULES
@@ -42,12 +42,12 @@ Set strict timeouts on all external calls. No call should hang forever. Set a 10
 
 FEATURE FLAG RULES
 
-Use feature flags for all Tier 3+ features. Before shipping an advanced feature, wrap it in a feature flag. Flags must be stored in Supabase and checked at the API and UI layers. Allow gradual rollout: 10% → 25% → 50% → 100%.
+Use feature flags for all Tier 3+ features. Before shipping an advanced feature, wrap it in a feature flag. Flags must be stored in Legacy integration and checked at the API and UI layers. Allow gradual rollout: 10% → 25% → 50% → 100%.
 Deploy often, release slowly. Code can be deployed daily. Features are released via flags. This decouples deployment from risk. Monitor stability at each rollout stage before advancing.
 
 REAL-TIME RULES
 
-Use Supabase Realtime for live updates. For crisis alerts, supply updates, chat, and notifications, use Supabase's built-in WebSocket capabilities. Subscribe on the client, broadcast mutations on the server.
+Use Legacy integration Realtime for live updates. For crisis alerts, supply updates, chat, and notifications, use Legacy integration's built-in WebSocket capabilities. Subscribe on the client, broadcast mutations on the server.
 Limit Realtime subscription scope. Don't subscribe to entire tables. Filter by user ID, crisis ID, or other context. Prevent leaking sensitive data via subscriptions.
 
 INTERNATIONALIZATION RULES
@@ -62,13 +62,13 @@ Return consistent error responses. All error responses must follow this schema: 
 
 IDEMPOTENCY RULES
 
-Implement idempotency keys for POST/PATCH requests. Accept an idempotency-key header. Store a hash of (user_id, endpoint, idempotency-key, request_body) in a Supabase table. If the same key is used twice, return the cached response instead of re-executing.
+Implement idempotency keys for POST/PATCH requests. Accept an idempotency-key header. Store a hash of (user_id, endpoint, idempotency-key, request_body) in a Legacy integration table. If the same key is used twice, return the cached response instead of re-executing.
 
 
 WORKFLOW FOR BUILDING FEATURES
 When building a new feature, follow this sequence:
 
-Design the database schema. Create a Supabase migration. Write RLS policies. Test with supabase_test_helpers.
+Design the database schema. Create a Legacy integration migration. Write RLS policies. Test with legacy-integration_test_helpers.
 Write validation schemas. Create Zod schemas in schemas/ for all inputs and outputs.
 Write the API route. Create the route in app/api/. Add security middleware (rate limit, validation, auth check). Call a service function. Return JSON.
 Write the service logic. Create a service file in lib/ with the business logic. This should be database-agnostic and testable in isolation.
@@ -85,11 +85,11 @@ Organize code as follows:
 app/api/ - API routes (thin, security-focused)
 lib/ - Service functions and utilities (business logic)
 schemas/ - Zod validation schemas
-lib/supabase.ts - Supabase clients (authenticated and service role)
+lib/legacy-integration.ts - Legacy integration clients (authenticated and service role)
 lib/api-security.ts - Middleware (rate limiting, validation, auth)
 jobs/ - Background job definitions
-supabase/migrations/ - Database migrations and RLS policies
-supabase/seed.sql - Test data
+legacy-integration/migrations/ - Database migrations and RLS policies
+legacy-integration/seed.sql - Test data
 tests/unit/ - Unit tests
 tests/integration/ - Integration tests
 tests/e2e/ - End-to-end tests
@@ -110,7 +110,7 @@ Monitor everything
 
 DON'T:
 
-Use getServerSupabase() in user-facing routes
+Use getServerLegacy integration() in user-facing routes
 Hardcode secrets
 Log sensitive data
 Rely on client-side auth

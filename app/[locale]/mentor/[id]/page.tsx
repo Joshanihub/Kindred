@@ -7,11 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Star, ArrowLeft, MapPin, Globe, Calendar, MessageCircle } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
 import { TranslatedText } from '@/components/translated-text'
 
-
-const supabase = createClient()
 
 type MentorRecord = {
   id: string
@@ -41,28 +38,12 @@ export default function MentorDetailPage() {
   useEffect(() => {
     async function loadMentor() {
       try {
-        const { data: mentorData } = await supabase
-          .from('mentors')
-          .select('*')
-          .eq('id', id)
-          .single()
-
-        if (mentorData) {
-          setMentor(mentorData)
-
-          const { data: expertiseData } = await supabase
-            .from('mentor_expertise')
-            .select('*')
-            .eq('mentor_id', id)
-
-          const { data: languagesData } = await supabase
-            .from('mentor_languages')
-            .select('*')
-            .eq('mentor_id', id)
-
-          if (expertiseData) setExpertise(expertiseData)
-          if (languagesData) setLanguages(languagesData)
-        }
+        const response = await fetch(`/api/mentor?mentorId=${encodeURIComponent(id)}`, { cache: 'no-store' })
+        if (!response.ok) throw new Error('Failed to load mentor')
+        const payload = await response.json() as { mentor?: MentorRecord; expertise?: MentorExpertise[]; languages?: MentorLanguage[] }
+        if (payload.mentor) setMentor(payload.mentor)
+        if (payload.expertise) setExpertise(payload.expertise)
+        if (payload.languages) setLanguages(payload.languages)
       } catch (error) {
         console.error('Failed to load mentor:', error)
       } finally {

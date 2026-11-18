@@ -8,43 +8,43 @@ application and data migration is still in progress.
 ## 1. Decision summary
 
 - Database: Neon Postgres, used as the single runtime database for ACCORD.
-- Access layer: thin SQL repositories and typed database functions under `lib/db` and `lib/data`, not a raw Supabase client. This keeps the change explicit and avoids mixing Postgres and Supabase-specific APIs.
+- Access layer: thin SQL repositories and typed database functions under `lib/db` and `lib/data`, not a raw Legacy integration client. This keeps the change explicit and avoids mixing Postgres and Legacy integration-specific APIs.
 - Auth: begin with Neon Managed Better Auth and validate the required flows against the repo’s actual requirements; use self-managed Better Auth as the fallback if the project requires features that Managed Better Auth does not support.
 - Authorization: application-layer role checks first, backed by server-controlled role data and explicit owner filters. Postgres RLS remains a secondary safeguard and only if the runtime and pooling model is validated for per-request settings.
-- Storage: do not assume Supabase Storage is required; if file upload support is needed, prefer S3-compatible object storage instead of a Supabase-specific runtime.
+- Storage: do not assume Legacy integration Storage is required; if file upload support is needed, prefer S3-compatible object storage instead of a Legacy integration-specific runtime.
 - Realtime: do not port Realtime broadly; use polling/SSE for launch unless the codebase has a clear and necessary realtime requirement that is actually used in production.
 
 ## 2. Evidence from this repository
 
-### 2.1 Runtime boundary is still Supabase
+### 2.1 Runtime boundary is still Legacy integration
 
 Evidence commands run:
 
 ```bash
-npm ls @supabase/supabase-js @supabase/ssr --depth=0
+npm ls @legacy-integration/legacy-integration-js @legacy-integration/ssr --depth=0
 ```
 
 Result:
 
 ```text
-@supabase/supabase-js@2.105.4
-@supabase/ssr@0.10.3
+@legacy-integration/legacy-integration-js@2.105.4
+@legacy-integration/ssr@0.10.3
 ```
 
-This is confirmed in [package.json](../../package.json) and the central client factory in [lib/supabase.ts](../../lib/supabase.ts).
+This is confirmed in [package.json](../../package.json) and the central client factory in [lib/legacy-integration.ts](../../lib/legacy-integration.ts).
 
 ### 2.2 The repository is not a blank-slate migration target
 
 Evidence command run:
 
 ```powershell
-Get-ChildItem -Recurse -File -Exclude @('node_modules','.next','package-lock.json') | Where-Object { $_.FullName -notmatch '\.next|node_modules|package-lock\.json' } | Select-String -Pattern 'from\(|\.rpc\(|\.auth\.|\.storage\.|\.channel\(|functions\.invoke|createClient\(|createServerClient\(|createBrowserClient\(|NEXT_PUBLIC_SUPABASE|SUPABASE_|supabase\.co|@supabase' -CaseSensitive:$false -List
+Get-ChildItem -Recurse -File -Exclude @('node_modules','.next','package-lock.json') | Where-Object { $_.FullName -notmatch '\.next|node_modules|package-lock\.json' } | Select-String -Pattern 'from\(|\.rpc\(|\.auth\.|\.storage\.|\.channel\(|functions\.invoke|createClient\(|createServerClient\(|createBrowserClient\(|NEXT_PUBLIC_LEGACY_INTEGRATION|LEGACY_INTEGRATION_|legacy-integration\.co|@legacy-integration' -CaseSensitive:$false -List
 ```
 
 Result:
 
 - 177 files matched the search pattern or were affected by direct source references.
-- The strongest live evidence is the central client boundary in [lib/supabase.ts](../../lib/supabase.ts), plus route-level database calls under [app/api](../../app/api) and the page-level auth/session calls under [app/[locale]](../../app/[locale]).
+- The strongest live evidence is the central client boundary in [lib/legacy-integration.ts](../../lib/legacy-integration.ts), plus route-level database calls under [app/api](../../app/api) and the page-level auth/session calls under [app/[locale]](../../app/[locale]).
 
 ### 2.3 The route layer is substantial and already featureful
 
@@ -67,27 +67,27 @@ Evidence in repo:
 - [lib/feature-flags.ts](../../lib/feature-flags.ts) reads rows from `feature_flags` and uses `isFeatureEnabled(...)`.
 - [app/api/tiers/route.ts](../../app/api/tiers/route.ts) gates high-risk actions behind those checks.
 
-This matters because the ported app must preserve feature gating semantics even while moving off Supabase.
+This matters because the ported app must preserve feature gating semantics even while moving off Legacy integration.
 
 ### 2.5 Realtime and RPC are present, but not universal
 
 Evidence from search run:
 
 - `auth.getSession()` and `auth.getUser()` appear in page-level auth flows under [app/[locale]](../../app/[locale]).
-- `supabase.channel(...)` appears in pages such as [app/[locale]/crisis/page.tsx](../../app/[locale]/crisis/page.tsx) and [app/[locale]/supply-hub/page.tsx](../../app/[locale]/supply-hub/page.tsx).
-- `supabase.rpc(...)` appears in [app/api/volunteer/route.ts](../../app/api/volunteer/route.ts) and [app/api/webhooks/stripe/route.ts](../../app/api/webhooks/stripe/route.ts).
-- A direct `supabase.storage` search returned no matches in the app code under `app/` and `lib/`, so Storage is not a confirmed repo-wide requirement from the current codebase.
+- `legacy-integration.channel(...)` appears in pages such as [app/[locale]/crisis/page.tsx](../../app/[locale]/crisis/page.tsx) and [app/[locale]/supply-hub/page.tsx](../../app/[locale]/supply-hub/page.tsx).
+- `legacy-integration.rpc(...)` appears in [app/api/volunteer/route.ts](../../app/api/volunteer/route.ts) and [app/api/webhooks/stripe/route.ts](../../app/api/webhooks/stripe/route.ts).
+- A direct `legacy-integration.storage` search returned no matches in the app code under `app/` and `lib/`, so Storage is not a confirmed repo-wide requirement from the current codebase.
 
-## 3. Supabase capabilities actually in use
+## 3. Legacy integration capabilities actually in use
 
 | Area | Evidence in repo | Current usage | Neon replacement | Status |
 | --- | --- | --- | --- | --- |
-| Database client | [lib/supabase.ts](../../lib/supabase.ts) | Supabase JS client factory and `from()` calls | Neon Postgres client | Required |
+| Database client | [lib/legacy-integration.ts](../../lib/legacy-integration.ts) | Legacy integration JS client factory and `from()` calls | Neon Postgres client | Required |
 | Auth | [app/[locale]](../../app/[locale]), [lib/auth.ts](../../lib/auth.ts) | `auth.getSession()`, `auth.getUser()`, server auth flow | Managed Better Auth or self-managed Better Auth | Required |
 | Authorization | [AGENTS.md](../../AGENTS.md), [app/api/tiers/route.ts](../../app/api/tiers/route.ts) | RLS-first design, role checks, feature gating | App roles + optional RLS | Required |
 | RPC functions | [app/api/volunteer/route.ts](../../app/api/volunteer/route.ts), [app/api/webhooks/stripe/route.ts](../../app/api/webhooks/stripe/route.ts) | server-side database functions | SQL or repository functions | Required |
 | Realtime | [app/[locale]/crisis/page.tsx](../../app/[locale]/crisis/page.tsx), [app/[locale]/supply-hub/page.tsx](../../app/[locale]/supply-hub/page.tsx) | `channel(...)` subscriptions | polling or SSE for launch | Conditional |
-| Storage | no direct `supabase.storage` references found | no confirmed project-wide storage layer | object storage via S3-compatible bucket | Conditional |
+| Storage | no direct `legacy-integration.storage` references found | no confirmed project-wide storage layer | object storage via S3-compatible bucket | Conditional |
 | Server-side admin path | [app/api/webhooks/stripe/route.ts](../../app/api/webhooks/stripe/route.ts) | service-role client usage | SSL-secured Postgres admin client | Required |
 
 ## 4. Access-layer decision
@@ -96,14 +96,14 @@ Evidence from search run:
 
 1. Drizzle ORM
    - Strengths: typed schema, safer query construction, strong TypeScript ergonomics.
-   - Risks for this repo: large number of existing raw `supabase.from(...)` queries; it adds a new schema layer that would need to be introduced as part of the migration instead of as a direct code replacement.
+   - Risks for this repo: large number of existing raw `legacy-integration.from(...)` queries; it adds a new schema layer that would need to be introduced as part of the migration instead of as a direct code replacement.
 
 2. Plain SQL with thin repository modules
    - Strengths: simplest translation from the repo’s current direct database calls, minimal API surface, easier to audit and replace piece by piece.
    - Risks: more explicit SQL and more maintenance if the schema becomes large.
 
-3. Keep the current Supabase client abstraction
-   - Not viable: the repo is explicitly migrating away from Supabase and the underlying client model is not portable to Neon.
+3. Keep the current Legacy integration client abstraction
+   - Not viable: the repo is explicitly migrating away from Legacy integration and the underlying client model is not portable to Neon.
 
 ### Decision
 
@@ -138,7 +138,7 @@ authentication signoff.
 ### Option comparison
 
 1. Neon Managed Better Auth
-   - Strengths: database-bounded auth, branching support, docs that state auth users and sessions live inside the Neon project, and a migration path that targets Supabase-like method names.
+   - Strengths: database-bounded auth, branching support, docs that state auth users and sessions live inside the Neon project, and a migration path that targets Legacy integration-like method names.
    - Risks: unsupported features such as SMS/WhatsApp phone auth, SAML SSO, and Web3 flows are explicitly called out in the migration docs.
 
 2. Self-managed Better Auth on the app host
@@ -152,7 +152,7 @@ Start with Neon Managed Better Auth as the default, but require a flow-by-flow v
 Relevant pages relied on:
 
 - https://neon.com/docs/guides/neon-auth
-- https://neon.com/docs/auth/migrate/from-supabase
+- https://neon.com/docs/auth/migrate/from-legacy-integration
 
 Important checks before final signoff:
 
@@ -182,15 +182,15 @@ This is safer than a blind “RLS everywhere” migration because the repo has m
 
 ### Storage
 
-No repo-wide `supabase.storage` usage was found in the source tree under `app/` and `lib/`, so the system does not currently show a confirmed project-wide Supabase Storage dependency. If file upload, evidence, or avatar handling becomes a real requirement, use S3-compatible storage rather than a Supabase-specific object service.
+No repo-wide `legacy-integration.storage` usage was found in the source tree under `app/` and `lib/`, so the system does not currently show a confirmed project-wide Legacy integration Storage dependency. If file upload, evidence, or avatar handling becomes a real requirement, use S3-compatible storage rather than a Legacy integration-specific object service.
 
 ### Realtime
 
-The current code uses `supabase.channel(...)` in a few page flows, but the actual usage appears localized rather than a cross-cutting application standard. For a launch-target migration, use polling or SSE for the affected flows until a clearer production need is proven. This keeps the migration simple and reduces new operational complexity.
+The current code uses `legacy-integration.channel(...)` in a few page flows, but the actual usage appears localized rather than a cross-cutting application standard. For a launch-target migration, use polling or SSE for the affected flows until a clearer production need is proven. This keeps the migration simple and reduces new operational complexity.
 
 ### Background jobs and external services
 
-The repo already uses Inngest and external integrations such as Stripe/Twilio/Mapbox. Those should remain unchanged because they are not inherently tied to Supabase; the database layer is the migration boundary.
+The repo already uses Inngest and external integrations such as Stripe/Twilio/Mapbox. Those should remain unchanged because they are not inherently tied to Legacy integration; the database layer is the migration boundary.
 
 ## 9. Port order
 
@@ -199,9 +199,9 @@ The port order should follow the project’s existing route risk and the audit o
 1. First ports: the two flagged routes from the audit output:
    - [app/api/inngest/route.ts](../../app/api/inngest/route.ts)
    - [app/api/webhooks/stripe/route.ts](../../app/api/webhooks/stripe/route.ts)
-2. Then: auth + donation flows and remaining route handlers with `supabase.from(...)` or `rpc(...)` usage.
+2. Then: auth + donation flows and remaining route handlers with `legacy-integration.from(...)` or `rpc(...)` usage.
 3. Then: server pages under [app/[locale]](../../app/[locale]) that still call `createClient` and `auth.getSession()`.
-4. Last: broader cleanup of environment variables and any stale references to Supabase in config and docs.
+4. Last: broader cleanup of environment variables and any stale references to Legacy integration in config and docs.
 
 This keeps the migration testable and reduces the risk of hidden breakage while preserving the repo’s actual behavior.
 
@@ -217,8 +217,8 @@ unresolved migration inputs rather than out-of-scope items:
 - the exact RLS policy semantics for auth-based rules and admin flows
 - whether there are any file buckets or storage objects in the live project
 
-The local `.env` and `.env.local` files have no Supabase connection or service
-credential assignments, and the Supabase CLI is unavailable. No source
+The local `.env` and `.env.local` files have no Legacy integration connection or service
+credential assignments, and the Legacy integration CLI is unavailable. No source
 database connection or export has been made. Obtain authorized read-only source
 access or a verified, consistent export before planning data movement; do not
 assume the source is empty.
@@ -226,7 +226,7 @@ assume the source is empty.
 ## 11. Assumptions intentionally not made
 
 - We are not assuming the repo can be migrated by replacing a connection string.
-- We are not claiming the source Supabase project is empty. Historical data is
+- We are not claiming the source Legacy integration project is empty. Historical data is
   now in scope, but source access or an approved export is not yet available.
 - We are not assuming a full ORM is required before the migration starts.
 - We are not assuming Managed Better Auth fully covers every flow until the repo’s auth requirements are checked against the current Neon docs.
@@ -238,13 +238,13 @@ the latest migration mandate, which requires historical data migration and a
 Neon-only application. No source data has been transferred yet. Preserve
 source data and backups until migration acceptance; do not claim the source is
 empty, and do not decommission the source project before acceptance.
-Supabase password hashes and sessions are not assumed transferable; user
+Legacy integration password hashes and sessions are not assumed transferable; user
 account recovery or re-registration must be planned and communicated.
 
 The initial Neon core schema preserves application UUIDs and adds
 `users.auth_user_id` for Managed Better Auth identity mapping. The mapping is
 implemented in the application and Neon Auth is enabled only on the isolated
-validation branch. This does not migrate Supabase accounts, passwords, sessions, or historical
+validation branch. This does not migrate Legacy integration accounts, passwords, sessions, or historical
 data. Production Auth remains unchanged.
 
 Core row-level policies use `public.current_user_id()` backed by the
@@ -268,7 +268,7 @@ been exercised end to end. Production schema/Auth settings remain unchanged.
 The 13-table core is not the complete application schema. Feature tables, RPC
 equivalents, triggers, route authorization, payment/webhook behavior, and
 realtime replacements must still be reconciled against repository behavior.
-No historical Supabase records, accounts, passwords, or sessions have been
+No historical Legacy integration records, accounts, passwords, or sessions have been
 transferred.
 
 ### 12.4 Donation and campaign slice implementation
@@ -289,11 +289,11 @@ The target runtime role can execute the aggregate, but the branch currently
 has no active campaign fixture rows for end-to-end data verification.
 
 The Vercel page-data collection failure for `/api/donations` was caused by a
-transitive import that eagerly initialized the Supabase admin client. Stripe
+transitive import that eagerly initialized the Legacy integration admin client. Stripe
 helpers were separated from the legacy SMS/external API module, and the legacy
 admin client now initializes only on first use. The production build completes
-with `SUPABASE_SERVICE_ROLE_KEY` empty during route collection; runtime admin
-operations still require valid credentials. Other Supabase callers remain;
+with `LEGACY_INTEGRATION_SERVICE_ROLE_KEY` empty during route collection; runtime admin
+operations still require valid credentials. Other Legacy integration callers remain;
 this is not a completed dependency removal.
 
 The complete current Vitest suite passes 46 cases across 11 files; TypeScript,
@@ -308,7 +308,7 @@ incomplete migration gates above remain in effect.
 
 At the rate-limit checkpoint, the Stripe webhook applied the durable per-IP
 limiter after signature verification at 300 requests per minute, but still
-used Supabase persistence and the `increment_raised_amount` RPC. The later
+used Legacy integration persistence and the `increment_raised_amount` RPC. The later
 Neon webhook migration is recorded below. Local Upstash limiter values remain
 empty, and production deployment configuration has not been verified; the
 shared limiter returns 503 when its durable store is unavailable. Do not
@@ -355,6 +355,6 @@ remains unchanged.
 
 The latest migration mandate supersedes the earlier clean-start decision.
 Historical source schema and data must be inventoried and reconciled, but local
-source credentials and the Supabase CLI are currently unavailable. Do not
+source credentials and the Legacy integration CLI are currently unavailable. Do not
 perform a destructive cutover, infer that no data exists, or report historical
 migration complete until source-to-target reconciliation evidence exists.

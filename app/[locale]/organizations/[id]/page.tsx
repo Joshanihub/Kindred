@@ -7,11 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { ArrowLeft, MapPin, Globe, Phone, Mail, Users, CheckCircle2 } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
 import { TranslatedText } from '@/components/translated-text'
 
-
-const supabase = createClient()
 
 type OrganizationRecord = {
   org_name: string | null
@@ -53,24 +50,11 @@ export default function OrganizationDetailPage() {
   useEffect(() => {
     async function loadOrganization() {
       try {
-        const { data: orgData } = await supabase
-          .from('organizations')
-          .select('*')
-          .eq('id', id)
-          .single()
-
-        if (orgData) {
-          setOrg(orgData)
-
-          const { data: servicesData } = await supabase
-            .from('org_services')
-            .select('*')
-            .eq('org_id', id)
-
-          if (servicesData) {
-            setServices(servicesData)
-          }
-        }
+        const response = await fetch(`/api/organizations?orgId=${encodeURIComponent(id)}`, { cache: 'no-store' })
+        if (!response.ok) throw new Error('Failed to load organization')
+        const payload = await response.json() as { organization?: OrganizationRecord; services?: OrganizationService[] }
+        if (payload.organization) setOrg(payload.organization)
+        if (payload.services) setServices(payload.services)
       } catch (error) {
         console.error('Failed to load organization:', error)
       } finally {

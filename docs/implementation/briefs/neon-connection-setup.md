@@ -7,7 +7,7 @@ Scope: configure and verify the ACCORD application's local Neon connection only.
 
 Use the existing project conventions to configure the pooled Neon runtime URL
 as `DATABASE_URL` and the direct Neon URL as `DIRECT_URL`. Keep both values in
-the ignored `.env.local` file. Do not change Supabase behavior, database
+the ignored `.env.local` file. Do not change Legacy integration behavior, database
 objects, or data.
 
 ## Acceptance checks
@@ -22,7 +22,7 @@ objects, or data.
    direct URL is not pooled. Do not print either URL.
 5. Test a read-only `SELECT current_database(), current_user` over the runtime
    URL and, separately, over the direct URL. Print only the database and role.
-6. Make no schema, migration, authentication, Supabase, or data changes.
+6. Make no schema, migration, authentication, Legacy integration, or data changes.
 
 ## Critique before execution
 
@@ -41,5 +41,5 @@ configuration.
 Complete. The local URLs match the previously recorded ACCORD runtime and
 direct endpoints; the runtime URL is pooled and the direct URL is not. Both
 passed the read-only connectivity query. Credentials were neither retrieved
-nor written by this task, and no Neon or Supabase database objects or data
+nor written by this task, and no Neon or Legacy integration database objects or data
 were modified.

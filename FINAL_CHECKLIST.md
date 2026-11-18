@@ -8,7 +8,7 @@
   - Strict validation at startup
   - Crashes in production if config missing
   - No fallback/placeholder values
-  - Supabase URL must be HTTPS
+  - Legacy integration URL must be HTTPS
 
 - [x] **Centralized Error Logging** (`lib/error-logger.ts`)
   - All errors sanitized before client response
@@ -44,10 +44,10 @@
   - No localhost URLs (removed `127.0.0.1:54321`)
   - No placeholder keys (`local-build-placeholder`)
   - No test data in production code
-  - All data from real Supabase database
+  - All data from real Legacy integration database
 
 - [x] **All Endpoints Using Real Data**
-  - Donations → Stripe + Supabase
+  - Donations → Stripe + Legacy integration
   - Campaigns → Database CRUD
   - Volunteer events → Database
   - Community posts → Database
@@ -118,7 +118,7 @@
    - Testing recommendations
 
 4. **`lib/security-hardening.sql`** (17.4 KB)
-   - Ready to copy-paste into Supabase
+   - Ready to copy-paste into Legacy integration
    - 445+ lines of security policies
    - Audit logging setup
    - RLS policies for all tables
@@ -137,9 +137,9 @@
 cp .env.example .env.local
 
 # Fill in these values:
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=eyJhbGc...
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGc...
+NEXT_PUBLIC_LEGACY_INTEGRATION_URL=https://your-project.legacy-integration.co
+NEXT_PUBLIC_LEGACY_INTEGRATION_PUBLISHABLE_KEY=eyJhbGc...
+LEGACY_INTEGRATION_SERVICE_ROLE_KEY=eyJhbGc...
 STRIPE_SECRET_KEY=sk_live_...
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_...
 STRIPE_WEBHOOK_SECRET=whsec_...
@@ -147,7 +147,7 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 
 ### Step 2: Deploy Database Security
 ```
-1. Go to Supabase Dashboard → SQL Editor
+1. Go to Legacy integration Dashboard → SQL Editor
 2. Create new query
 3. Copy content from: lib/security-hardening.sql
 4. Click RUN
@@ -202,7 +202,7 @@ SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 10;
 ### Files Modified (5 total)
 | File | Changes |
 |------|---------|
-| `lib/supabase.ts` | Removed fallbacks, added env validation |
+| `lib/legacy-integration.ts` | Removed fallbacks, added env validation |
 | `lib/api-security.ts` | Enhanced error logging |
 | `components/error-boundary.tsx` | Hide stack traces in production |
 | `app/api/donations/route.ts` | Use errorLogger |
@@ -231,7 +231,7 @@ These can be batch updated with errorLogger (low priority, already functional):
 
 ### Deployment
 - [ ] Code pushed to main/production
-- [ ] SQL executed in Supabase database
+- [ ] SQL executed in Legacy integration database
 - [ ] Deployment completed successfully
 - [ ] App is accessible
 
@@ -276,13 +276,13 @@ These can be batch updated with errorLogger (low priority, already functional):
 2. **Deploy SQL before code** - For smooth production rollout
 3. **Test in staging first** - Before going to production
 4. **Monitor logs closely** - First week after deployment
-5. **Keep backups** - Supabase automatic backups enabled
+5. **Keep backups** - Legacy integration automatic backups enabled
 
 ---
 
 ## 🆘 Troubleshooting
 
-**Error: "NEXT_PUBLIC_SUPABASE_URL is not configured"**
+**Error: "NEXT_PUBLIC_LEGACY_INTEGRATION_URL is not configured"**
 → Add to `.env.local` and restart
 
 **Error: RLS policies not working**
@@ -313,7 +313,7 @@ These can be batch updated with errorLogger (low priority, already functional):
 ## ✨ Key Achievements
 
 ✅ **Zero Hardcoded Data** - All configuration via environment variables  
-✅ **100% Real Data** - Complete Supabase integration  
+✅ **100% Real Data** - Complete Legacy integration integration  
 ✅ **Fully Secure** - All OWASP Top 10 mitigations in place  
 ✅ **Audit Ready** - Complete audit trails for compliance  
 ✅ **Production Ready** - Deployed with confidence  

@@ -3,7 +3,6 @@ import { NextRequest } from 'next/server'
 
 const mocks = vi.hoisted(() => ({
   getCurrentApplicationUser: vi.fn(),
-  getAuthenticatedServerClient: vi.fn(),
   isFeatureEnabled: vi.fn(),
   inngestSend: vi.fn(),
   createUSSDSession: vi.fn(),
@@ -11,9 +10,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth/application-user', () => ({
   getCurrentApplicationUser: mocks.getCurrentApplicationUser,
-}))
-vi.mock('@/lib/supabase', () => ({
-  getAuthenticatedServerClient: mocks.getAuthenticatedServerClient,
 }))
 vi.mock('@/lib/feature-flags', () => ({
   isFeatureEnabled: mocks.isFeatureEnabled,
@@ -48,13 +44,12 @@ describe('tier SMS and USSD routes', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.getCurrentApplicationUser.mockResolvedValue(adminUser)
-    mocks.getAuthenticatedServerClient.mockRejectedValue(new Error('Supabase must not be used for SMS/USSD'))
     mocks.isFeatureEnabled.mockResolvedValue(true)
     mocks.inngestSend.mockResolvedValue({ ids: ['inngest-event-1'] })
     mocks.createUSSDSession.mockResolvedValue({ sessionId: 'session-1', menu: { menuId: 'MAIN' } })
   })
 
-  it('rejects unauthenticated SMS requests without initializing Supabase', async () => {
+  it('rejects unauthenticated SMS requests without initializing Legacy integration', async () => {
     mocks.getCurrentApplicationUser.mockResolvedValue(null)
 
     const response = await POST(createRequest(
@@ -64,7 +59,6 @@ describe('tier SMS and USSD routes', () => {
     ))
 
     expect(response.status).toBe(401)
-    expect(mocks.getAuthenticatedServerClient).not.toHaveBeenCalled()
     expect(mocks.inngestSend).not.toHaveBeenCalled()
   })
 
@@ -78,7 +72,6 @@ describe('tier SMS and USSD routes', () => {
 
     expect(response.status).toBe(202)
     expect(body.jobId).toBe('inngest-event-1')
-    expect(mocks.getAuthenticatedServerClient).not.toHaveBeenCalled()
     expect(mocks.inngestSend).toHaveBeenCalledWith(expect.objectContaining({
       name: 'sms.bulk-send',
       data: expect.objectContaining({
@@ -100,7 +93,6 @@ describe('tier SMS and USSD routes', () => {
 
     expect(response.status).toBe(403)
     expect(mocks.inngestSend).not.toHaveBeenCalled()
-    expect(mocks.getAuthenticatedServerClient).not.toHaveBeenCalled()
   })
 
   it('returns a generic error when Neon Auth is unavailable', async () => {

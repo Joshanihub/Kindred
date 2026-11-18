@@ -8,13 +8,9 @@ import { Badge } from '@/components/ui/badge'
 import { Heart, BarChart3, Users, LogOut, Loader2, Calendar } from 'lucide-react'
 import { getCurrentUser, signOut } from '@/lib/auth'
 import { User } from '@/lib/types'
-import { createClient } from '@/lib/supabase/client'
 import { useTranslations } from 'next-intl'
 import { TranslatedText } from '@/components/translated-text'
 import { z } from 'zod'
-
-
-const supabase = createClient()
 
 type DashboardDonationActivity = {
   id: string
@@ -57,13 +53,17 @@ export default function DashboardPage() {
         setUser(currentUser)
 
         // Load stats
-        const { data: donations } = await supabase
-          .from('donations')
-          .select('amount')
-          .eq('user_id', currentUser.id)
-          .eq('status', 'succeeded')
-
-        const totalDonated = donations?.reduce((sum, d) => sum + d.amount, 0) || 0
+        const donationsResponse = await fetch(
+          `/api/donations?userId=${encodeURIComponent(currentUser.id)}`,
+          { cache: 'no-store', credentials: 'same-origin' },
+        )
+        const donationsPayload = donationsResponse.ok
+          ? await donationsResponse.json() as { donations?: Array<{ id: string; amount: number; status: string; created_at: string; campaign?: { title: string } | null }> }
+          : { donations: [] }
+        const totalDonated = donationsPayload.donations?.reduce(
+          (sum: number, donation: { amount: number }) => sum + donation.amount,
+          0,
+        ) || 0
 
         const volunteerResponse = await fetch(
           `/api/volunteer?userId=${encodeURIComponent(currentUser.id)}`,
@@ -76,36 +76,26 @@ export default function DashboardPage() {
           z.object({ id: z.string().uuid() }),
         ).parse(await volunteerResponse.json())
 
-        const { count: communityCount } = await supabase
-          .from('community_memberships')
-          .select('*', { count: 'exact', head: true })
-          .eq('user_id', currentUser.id)
+        const communityResponse = await fetch(
+          `/api/community?userId=${encodeURIComponent(currentUser.id)}`,
+          { cache: 'no-store', credentials: 'same-origin' },
+        )
+        const communityPayload = communityResponse.ok
+          ? await communityResponse.json() as { memberships?: unknown[] }
+          : { memberships: [] }
 
         setStats({
           totalDonated: totalDonated / 100, // Cents to dollars
           volunteerCount: volunteerRegistrations.length,
-          communityCount: communityCount || 0,
+          communityCount: communityPayload.memberships?.length || 0,
         })
 
         // Load recent activity (mix of donations and checkins for demo)
-        const { data: recentDonations } = await supabase
-          .from('donations')
-          .select('*, campaign:campaigns(title)')
-          .eq('user_id', currentUser.id)
-          .order('created_at', { ascending: false })
-          .limit(3)
-
-        const { data: recentCheckins } = await supabase
-          .from('safety_checkins')
-          .select('*')
-          .eq('user_id', currentUser.id)
-          .order('created_at', { ascending: false })
-          .limit(3)
-
-        const activity: DashboardActivity[] = [
-          ...(recentDonations || []).map(d => ({ ...d, type: 'donation' as const })),
-          ...(recentCheckins || []).map(c => ({ ...c, type: 'checkin' as const })),
-        ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        const recentDonations = donationsPayload.donations?.slice(0, 3) || []
+        const activity: DashboardActivity[] = recentDonations.map((donation) => ({
+          ...donation,
+          type: 'donation' as const,
+        })).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
 
         setRecentActivity(activity.slice(0, 5))
 

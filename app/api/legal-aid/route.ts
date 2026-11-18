@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
 
@@ -25,7 +25,7 @@ const legalAidActionSchema = z.discriminatedUnion('action', [
 ])
 
 export async function GET(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     const specialization = searchParams.get('specialization')
 
     if (endpoint === 'lawyers') {
-      let query = supabase
+      let query = database
         .from('legal_professionals')
         .select('*')
         .eq('verified', true)
@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'resources') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('legal_resources')
         .select('*')
 
@@ -67,10 +67,10 @@ export async function GET(request: NextRequest) {
     }
 
     if (endpoint === 'cases') {
-      const auth = await requireUser(request, supabase)
+      const auth = await requireUser(request)
       if (auth.error || !auth.user) return auth.error
 
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('legal_cases')
         .select('*')
         .eq('client_id', auth.user.id)
@@ -90,7 +90,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(request);
+  const { client: database, user: authContext } = await createRequestDatabase(request);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: request.nextUrl.pathname,
@@ -105,14 +105,14 @@ export async function POST(request: NextRequest) {
     const limited = await rateLimit(request, 'legal-aid:post', 20)
     if (limited) return limited
 
-    const auth = await requireUser(request, supabase)
+    const auth = await requireUser(request)
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(request, legalAidActionSchema)
     if (parsed.error || !parsed.data) return parsed.error
 
     if (parsed.data.action === 'open_case') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('legal_cases')
         .insert([{
           client_id: auth.user.id,
@@ -131,7 +131,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (parsed.data.action === 'register_lawyer') {
-      const { data, error } = await supabase
+      const { data, error } = await database
         .from('legal_professionals')
         .insert([{
           user_id: auth.user.id,

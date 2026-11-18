@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { errorLogger } from '@/lib/error-logger'
-import { getAuthenticatedServerClient } from '@/lib/supabase'
+import { createRequestDatabase } from '@/lib/postgres'
 import { parseJson, rateLimit, requireUser } from '@/lib/api-security'
 import { z } from 'zod'
 
 // GET: Fetch messages for a connection
 export async function GET(req: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(req);
+  const { client: database, user: authContext } = await createRequestDatabase(req);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: req.nextUrl.pathname,
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   }));
 
   try {
-    const auth = await requireUser(req, supabase)
+    const auth = await requireUser(req)
     if (auth.error || !auth.user) return auth.error
 
     const { searchParams } = new URL(req.url)
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('mentor_messages')
       .select('*')
       .eq('connection_id', connectionId)
@@ -57,7 +57,7 @@ const sendMessageSchema = z.object({
 
 // POST: Send a message
 export async function POST(req: NextRequest) {
-  const { client: supabase, user: authContext } = await getAuthenticatedServerClient(req);
+  const { client: database, user: authContext } = await createRequestDatabase(req);
   console.log(JSON.stringify({
     timestamp: new Date().toISOString(),
     route: req.nextUrl.pathname,
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     const limited = await rateLimit(req, 'mentor-messages:post', 60)
     if (limited) return limited
 
-    const auth = await requireUser(req, supabase)
+    const auth = await requireUser(req)
     if (auth.error || !auth.user) return auth.error
 
     const parsed = await parseJson(req, sendMessageSchema)
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
 
     const { connectionId, message, messageType } = parsed.data
 
-    const { data, error } = await supabase
+    const { data, error } = await database
       .from('mentor_messages')
       .insert({
         connection_id: connectionId,

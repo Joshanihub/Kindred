@@ -7,17 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { createClient } from '@/lib/supabase/client'
 import { TranslatedText } from '@/components/translated-text'
 
 type Lawyer = { id: string; user_id: string; specialization: string; languages_spoken: string[]; provides_pro_bono: boolean; hourly_rate?: number | null }
 type Resource = { id: string; resource_type: string; title: string; content?: string | null; country_relevant?: string | null }
-
-async function getAccessToken() {
-  const supabase = createClient()
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token ?? null
-}
 
 function splitList(value: string | File | null) {
   return String(value || '').split(',').map((item) => item.trim()).filter(Boolean)
@@ -67,11 +60,10 @@ export default function LegalAidPage() {
     setSubmitting(true)
     setMessage('')
     try {
-      const token = await getAccessToken()
-      if (!token) throw new Error('Sign in before using legal aid services.')
       const response = await fetch('/api/legal-aid', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
       const data = await response.json()
