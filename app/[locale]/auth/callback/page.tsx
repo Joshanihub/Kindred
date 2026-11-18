@@ -31,7 +31,7 @@ export default function AuthCallbackPage() {
           throw new Error('The authenticated profile could not be synchronized.')
         }
 
-        if (active) router.replace('/dashboard')
+        if (active) router.replace('/')
       } catch {
         if (active) setFailed(true)
       }

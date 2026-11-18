@@ -26,7 +26,7 @@ export default function SignInPage() {
 
     try {
       await signIn(email, password)
-      router.push('/dashboard')
+      router.push('/')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t('login_failed'))
     } finally {

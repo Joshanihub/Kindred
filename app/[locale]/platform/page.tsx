@@ -27,7 +27,7 @@ export default function PlatformPage() {
                 <Link href="/auth/sign-up">{t('cta_start')}</Link>
               </Button>
               <Button size="lg" variant="outline" asChild>
-                <Link href="/awareness">{t('realtime_title')}</Link>
+                <Link href="/crisis">{t('realtime_title')}</Link>
               </Button>
             </div>
           </div>

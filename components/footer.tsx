@@ -30,9 +30,6 @@ export function Footer() {
           {/* Platform */}
           <div className="flex flex-col gap-3">
             <h3 className="font-semibold text-foreground">{nav('platform')}</h3>
-            <Link href="/awareness" className="text-sm text-muted-foreground hover:text-primary transition-colors">
-              {nav('awareness')}
-            </Link>
             <Link href="/campaigns" className="text-sm text-muted-foreground hover:text-primary transition-colors">
               {nav('campaigns')}
             </Link>

@@ -26,8 +26,6 @@ import { TranslatedText } from '@/components/translated-text'
 
 const primaryNav = [
   { key: 'crisis', href: '/crisis', icon: Zap },
-  { key: 'maps', href: '/maps', icon: LifeBuoy },
-  { key: 'news', href: '/news', icon: Newspaper },
 ]
 
 const resourceGroups = [
@@ -37,25 +35,19 @@ const resourceGroups = [
       ['supplies', '/supply-hub'],
       ['family_safety', '/family-safety'],
       ['medical_aid', '/medical'],
-      ['mental_health', '/mental-health'],
-      ['legal_aid', '/legal-aid'],
     ],
   },
   {
     key: 'empowerment',
     items: [
       ['skills_training', '/skills'],
-      ['livelihood', '/livelihood'],
-      ['mentors', '/mentor'],
       ['translations', '/translations'],
     ],
   },
   {
     key: 'platform',
     items: [
-      ['organizations', '/organizations'],
       ['impact_tracking', '/impact'],
-      ['verification', '/verification'],
     ],
   },
 ]

@@ -37,7 +37,7 @@ export default function Home() {
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
             <Button size="lg" asChild>
-              <Link href="/awareness">
+              <Link href="/crisis">
                 <AlertCircle className="w-5 h-5 mr-2" />
                 {t('cta_awareness')}
               </Link>
@@ -70,7 +70,7 @@ export default function Home() {
               <p className="text-muted-foreground mb-4">
                 {t('pillar_awareness_desc')}
               </p>
-              <Link href="/awareness" className="text-primary font-semibold hover:underline inline-flex items-center gap-2">
+              <Link href="/crisis" className="text-primary font-semibold hover:underline inline-flex items-center gap-2">
                 {nav('learn_more') || 'Learn more →'}
               </Link>
             </div>

@@ -217,9 +217,6 @@ export default function CrisisPage() {
                   <ShieldCheck className="h-6 w-6 shrink-0" />
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Button asChild size="sm">
-                    <Link href={`/maps?focus=${encodeURIComponent(alert.location_name)}`}>{common('view_map') || 'View Map'}</Link>
-                  </Button>
                   <Button asChild size="sm" variant="outline">
                     <Link href={`/supply-hub?crisis=${alert.id}`}>{t('coordinate_supplies')}</Link>
                   </Button>
