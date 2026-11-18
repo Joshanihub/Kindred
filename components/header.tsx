@@ -1,7 +1,7 @@
 'use client'
 
 import { Link } from '@/lib/navigation'
-import { Heart, Menu, WifiOff, Wifi, ChevronDown, LayoutGrid, LifeBuoy, Zap, Newspaper } from 'lucide-react'
+import { Heart, Menu, WifiOff, Wifi, ChevronDown, LayoutGrid, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useConnectivity } from '@/hooks/use-connectivity'

@@ -45,10 +45,10 @@ function errorResponse(message: string, status: number, requestId: string) {
 
 async function getProfile(request: NextRequest): Promise<ProfileResult> {
   const requestId = request.headers.get('x-request-id') ?? crypto.randomUUID()
-  const { data, error } = await getAuth().getSession()
-  const authUser = data?.user
+  const session = await getAuth().api.getSession({ headers: request.headers })
+  const authUser = session?.user
 
-  if (error || !authUser?.id || !authUser.email) {
+  if (!authUser?.id || !authUser.email) {
     return { response: errorResponse('Unauthorized', 401, requestId), profile: null, requestId }
   }
 

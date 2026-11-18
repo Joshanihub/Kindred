@@ -33,7 +33,7 @@ for (const file of routeFiles) {
     && /constructEvent\(|signature/i.test(text);
   const signedProviderWebhook = rel.includes('/family-reunification/sms/')
     && /x-twilio-signature|verifyTwilioSignature|timingSafeEqual/.test(text);
-  const hasAuth = /requireUser\(|requireRole\(|getAuthenticatedServerClient\(|getCurrentApplicationUser\(|getAuth\(\)\.getSession\(|auth\.getSession\(|auth\.getUser\(/.test(text);
+  const hasAuth = /requireUser\(|requireRole\(|getAuthenticatedServerClient\(|getCurrentApplicationUser\(|getAuth\(\)\.api\.getSession\(|getAuth\(\)\.getSession\(|auth\.getSession\(|auth\.getUser\(/.test(text);
 
   const auth = providerManaged ? 'provider' : signedWebhook || signedProviderWebhook ? 'signature' : hasAuth ? 'yes' : 'no';
   const zod = providerManaged || signedWebhook

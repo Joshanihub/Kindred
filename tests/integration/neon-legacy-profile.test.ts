@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/auth/server', () => ({
-  getAuth: () => ({ getSession: mocks.getSession }),
+  getAuth: () => ({ api: { getSession: mocks.getSession } }),
   AuthConfigurationError: class AuthConfigurationError extends Error {},
 }))
 
@@ -57,16 +57,13 @@ describe('Neon-backed legacy profile API', () => {
     vi.clearAllMocks()
     mocks.rateLimit.mockResolvedValue(null)
     mocks.getSession.mockResolvedValue({
-      data: {
-        user: { id: authUserId, email: profile.email, name: profile.display_name },
-      },
-      error: null,
+      user: { id: authUserId, email: profile.email, name: profile.display_name },
     })
     mocks.withUserContext.mockResolvedValue({ rows: [profile] })
   })
 
   it('rejects unauthenticated access without querying the database', async () => {
-    mocks.getSession.mockResolvedValue({ data: { user: null }, error: null })
+    mocks.getSession.mockResolvedValue(null)
 
     const response = await GET(new NextRequest('http://localhost/api/profile'))
 

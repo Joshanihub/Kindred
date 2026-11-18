@@ -37,6 +37,7 @@ them. Old behavior is available only in the archive tag and git history.
 - obsolete refactor and security verification scripts
 - legacy route and tier tests
 - direct `@supabase/ssr` and `@supabase/supabase-js` application packages
+ - Neon Auth SDK was replaced with Better Auth backed by Neon Postgres
 
 ## Counts
 

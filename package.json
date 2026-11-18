@@ -21,7 +21,6 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
-    "@neon/auth": "^0.8.2",
     "@neondatabase/serverless": "^1.0.0",
     "@radix-ui/react-accordion": "1.2.12",
     "@radix-ui/react-alert-dialog": "1.1.15",
@@ -56,6 +55,7 @@
     "@vitalets/google-translate-api": "^9.2.1",
     "autoprefixer": "^10.4.20",
     "bcryptjs": "^3.0.3",
+    "better-auth": "^1.7.25",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "1.1.1",
@@ -68,6 +68,7 @@
     "next": "16.2.4",
     "next-intl": "^4.11.0",
     "next-themes": "^0.4.6",
+    "pg": "^8.23.1",
     "react": "^19",
     "react-day-picker": "9.13.2",
     "react-dom": "^19",

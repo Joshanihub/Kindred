@@ -10,7 +10,7 @@ export type AppAuthSession = {
     name: string
     emailVerified: boolean
   }
-  access_token: string
+  access_token: string | null
 }
 
 export async function signUp(email: string, password: string, displayName: string) {
@@ -42,11 +42,6 @@ export async function getSession(): Promise<AppAuthSession | null> {
   if (error) throw new Error(error.message)
   if (!data?.user) return null
 
-  const tokenResult = await authClient.token()
-  if (tokenResult.error || !tokenResult.data?.token) {
-    throw new Error(tokenResult.error?.message ?? 'Unable to retrieve an access token.')
-  }
-
   return {
     user: {
       id: data.user.id,
@@ -54,7 +49,7 @@ export async function getSession(): Promise<AppAuthSession | null> {
       name: data.user.name,
       emailVerified: data.user.emailVerified,
     },
-    access_token: tokenResult.data.token,
+    access_token: null,
   }
 }
 

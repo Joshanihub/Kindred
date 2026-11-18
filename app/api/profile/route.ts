@@ -71,14 +71,14 @@ function errorResponse(
   )
 }
 
-async function getAuthenticatedUser(requestId: string): Promise<
+async function getAuthenticatedUser(request: NextRequest, requestId: string): Promise<
   { user: AuthenticatedUser; response: null } |
   { user: null; response: NextResponse }
 > {
-  const { data, error } = await getAuth().getSession()
-  const authUser = data?.user
+  const session = await getAuth().api.getSession({ headers: request.headers })
+  const authUser = session?.user
 
-  if (error || !authUser?.id || !authUser.email) {
+  if (!authUser?.id || !authUser.email) {
     return {
       user: null,
       response: errorResponse('Unauthorized', 401, requestId),
@@ -120,7 +120,7 @@ export async function GET(request: NextRequest) {
 
   const requestId = requestIdFor(request)
   try {
-    const auth = await getAuthenticatedUser(requestId)
+    const auth = await getAuthenticatedUser(request, requestId)
     if (auth.response) return auth.response
 
     const profile = await loadProfile(auth.user)
@@ -156,7 +156,7 @@ export async function PATCH(request: NextRequest) {
 
   const requestId = requestIdFor(request)
   try {
-    const auth = await getAuthenticatedUser(requestId)
+    const auth = await getAuthenticatedUser(request, requestId)
     if (auth.response) return auth.response
 
     const parsed = await parseJson(request, updateProfileSchema)
