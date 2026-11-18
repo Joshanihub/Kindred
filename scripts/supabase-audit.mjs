@@ -17,6 +17,7 @@ const EXCLUDED_DIRECTORIES = new Set([
   '.turbo',
   'dist',
   'build',
+  '.agents',
 ]);
 
 export function walkFiles(dir) {

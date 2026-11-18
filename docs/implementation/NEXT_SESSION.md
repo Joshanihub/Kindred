@@ -1,5 +1,19 @@
 # Next session handoff
 
+## 2026-11-18 Slice 1b evidence pass
+
+- Database guard is installed but refuses until `DATABASE_URL`,
+  `EXPECTED_DB_USER=accord_local_dev`, and the dev endpoint are configured.
+- The environment URL was not treated as a dev branch without evidence.
+- The surface scanner now detects custom channel/realtime/storage/dynamic-table
+  patterns. Positive/negative tests pass.
+- Custom WebSocket realtime exists in `lib/realtime.ts`; no Supabase channel
+  calls were found.
+- Inngest supply matching is already Neon SQL, not a Supabase RPC.
+- Full ESLint report: 301 files, 2 errors, 4 warnings.
+- The Twilio SMS route verifies HMAC/signature and is fail closed.
+- Owner choice required: A (recommended), B, or C.
+
 ## Slice 1a evidence pass
 
 Completed on `neon-migration`; no application code or migrations were changed.

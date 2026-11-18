@@ -10,18 +10,18 @@ const files = execFileSync(
   /\.(?:t|j)sx?$/.test(file) && fs.existsSync(file),
 );
 
-const KINDS = {
-  table: /(?<!storage|Buffer|Array)\.from\(\s*['"`]([\w.]+)['"`]/g,
-  rpc: /\.rpc\(\s*['"`]([\w.]+)['"`]/g,
-  channel: /\.channel\(\s*['"`]([^'"`]+)['"`]/g,
-  bucket: /\.storage\s*\.from\(\s*['"`]([\w.-]+)['"`]/g,
-};
+import { KINDS } from './supabase-surface-patterns.mjs';
 
 const output = {
   table: new Map(),
   rpc: new Map(),
   channel: new Map(),
   bucket: new Map(),
+  channelAny: new Map(),
+  realtimeOn: new Map(),
+  removeChannel: new Map(),
+  dynamicTable: new Map(),
+  storageAny: new Map(),
 };
 
 for (const file of files) {

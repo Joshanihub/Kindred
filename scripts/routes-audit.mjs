@@ -31,9 +31,11 @@ for (const file of routeFiles) {
     || rel === 'app/api/inngest/route.ts';
   const signedWebhook = rel.includes('/webhooks/')
     && /constructEvent\(|signature/i.test(text);
+  const signedProviderWebhook = rel.includes('/family-reunification/sms/')
+    && /x-twilio-signature|verifyTwilioSignature|timingSafeEqual/.test(text);
   const hasAuth = /requireUser\(|requireRole\(|getAuthenticatedServerClient\(|getCurrentApplicationUser\(|getAuth\(\)\.getSession\(|auth\.getSession\(|auth\.getUser\(/.test(text);
 
-  const auth = providerManaged ? 'provider' : signedWebhook ? 'signature' : hasAuth ? 'yes' : 'no';
+  const auth = providerManaged ? 'provider' : signedWebhook || signedProviderWebhook ? 'signature' : hasAuth ? 'yes' : 'no';
   const zod = providerManaged || signedWebhook
     ? 'provider'
     : /safeParse\(|parseJson\(|z\.(object|string|array|enum|record)/.test(text) ? 'yes' : 'no';
@@ -43,7 +45,7 @@ for (const file of routeFiles) {
     : /requireRole\(|allowedRoles|moderator|admin/.test(text) ? 'yes' : 'no';
 
   const issues = [];
-  if (methodMatch && !hasAuth && !providerManaged && !signedWebhook) issues.push('MUTATION WITHOUT AUTH');
+  if (methodMatch && !hasAuth && !providerManaged && !signedWebhook && !signedProviderWebhook) issues.push('MUTATION WITHOUT AUTH');
   if (methodMatch && !providerManaged && !signedWebhook && !/safeParse\(|parseJson\(|z\./.test(text)) issues.push('NO ZOD');
   if (methodMatch && !providerManaged && !/rateLimit\(/.test(text)) issues.push('NO RATE LIMIT');
   if (rel.includes('/admin/') && !/requireRole\(|allowedRoles/.test(text)) issues.push('ADMIN ROUTE WITHOUT GUARD');

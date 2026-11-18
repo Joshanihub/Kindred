@@ -11,6 +11,8 @@
     "routes:audit": "node scripts/routes-audit.mjs",
     "supabase:audit": "node scripts/supabase-audit.mjs",
     "supabase:surface": "node scripts/supabase-surface.mjs",
+    "db:whoami": "node --env-file=.env.local scripts/db-whoami.mjs",
+    "test:integration": "npm run db:whoami && vitest run tests/integration",
     "i18n:audit": "node scripts/i18n-audit.mjs",
     "test": "vitest",
     "test:coverage": "vitest run --coverage"
