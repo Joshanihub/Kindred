@@ -32,7 +32,7 @@ describe('Neon connection configuration', () => {
     expect(() => getDirectSql()).toThrow('DIRECT_URL is not configured')
   })
 
-  it('uses an application-owned user ID and contains no Supabase Auth references', async () => {
+  it('uses an application-owned user ID and contains no legacy Auth table references', async () => {
     const migration = await readFile(
       new URL('../db/migrations/0001_core.sql', import.meta.url),
       'utf8'

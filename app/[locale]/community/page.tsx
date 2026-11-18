@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Users, Search, Loader2, MessageSquare, ShieldCheck, Heart, ArrowRight, Plus } from 'lucide-react'
 import { Link } from '@/lib/navigation'
-import { CommunityPost } from '@/components/community-post'
 import { z } from 'zod'
 
 interface CommunityGroup {
@@ -182,14 +181,15 @@ export default function CommunityPage() {
                 ) : (
                   <div className="space-y-6">
                     {recentPosts.map(post => (
-                      <CommunityPost 
-                        key={post.id}
-                        id={post.id}
-                        author={post.users?.display_name || t('anonymous_user')}
-                        content={post.content}
-                        originalLanguage={post.language || 'en'}
-                        timestamp={new Date(post.created_at).toLocaleDateString()}
-                      />
+                      <Card key={post.id} className="p-4">
+                        <p className="text-sm font-semibold">
+                          {post.users?.display_name || t('anonymous_user')}
+                        </p>
+                        <p className="mt-2 text-sm">{post.content}</p>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {new Date(post.created_at).toLocaleDateString()}
+                        </p>
+                      </Card>
                     ))}
                   </div>
                 )}

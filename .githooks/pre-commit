@@ -1,2 +1,2 @@
 #!/bin/sh
-npm run supabase:audit -- --ban
+npm run vendor:ban

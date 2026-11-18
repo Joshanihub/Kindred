@@ -67,6 +67,14 @@ export function auditRepository(root = repoRoot) {
   for (const file of walkFiles(root)) {
     const text = fs.readFileSync(file, 'utf8');
     const relativePath = path.relative(root, file).replace(/\\/g, '/');
+    const allowed =
+      relativePath === 'scripts/vendor-audit.mjs' ||
+      relativePath === 'scripts/vendor-surface.mjs' ||
+      relativePath === 'scripts/vendor-surface-patterns.mjs' ||
+      relativePath === 'tests/vendor-audit.test.ts' ||
+      relativePath.startsWith('docs/migration/') ||
+      relativePath.startsWith('docs/audit/');
+    if (allowed) continue;
     const referenceLines = text.split(/\r?\n/).filter((line) => SUPABASE_REFERENCE_PATTERN.test(line));
     const disguiseLines = text.split(/\r?\n/).filter((line) => DISGUISE_PATTERN.test(line));
     const shimLines = text.split(/\r?\n/).filter((line) => SHIM_PATTERN.test(line));

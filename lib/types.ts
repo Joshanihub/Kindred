@@ -154,8 +154,6 @@ export type ModerationFlag = {
   created_at: string
 }
 
-export type { Database } from './database.types'
-
 export type Volunteer = VolunteerEvent
 export type Community = CommunityGroup
 export type Post = CommunityPost

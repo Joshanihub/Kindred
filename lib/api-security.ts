@@ -2,34 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z, ZodSchema } from 'zod'
 import { errorLogger } from './error-logger'
 
-type SupabaseClientLike = {
-  auth: {
-    getUser: (token: string) => Promise<{ data: { user: { id: string; email?: string | null } | null }; error: unknown }>
-  }
-  from: (table: string) => {
-    select: (columns: string) => {
-      eq: (column: string, value: string) => {
-        single: () => PromiseLike<{
-          data: unknown
-          error?: unknown
-        }>
-      }
-    }
-  }
-}
-
-function isSupabaseClientLike(value: unknown): value is SupabaseClientLike {
-  if (typeof value !== 'object' || value === null) return false
-
-  const auth = Reflect.get(value, 'auth')
-  return (
-    typeof auth === 'object' &&
-    auth !== null &&
-    typeof Reflect.get(auth, 'getUser') === 'function' &&
-    typeof Reflect.get(value, 'from') === 'function'
-  )
-}
-
 type RateLimitEntry = {
   count: number
   resetAt: number
@@ -37,12 +9,6 @@ type RateLimitEntry = {
 
 const rateLimitStore = new Map<string, RateLimitEntry>()
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
-
-export type AuthenticatedUser = {
-  id: string
-  email?: string | null
-  role: 'user' | 'moderator' | 'admin'
-}
 
 export function jsonError(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status })
@@ -142,7 +108,6 @@ export async function rateLimit(request: NextRequest, key: string, limit = 60, w
 
 function hasSessionCookie(request: NextRequest) {
   return request.cookies.getAll().some((cookie) => (
-    cookie.name.startsWith('sb-') ||
     cookie.name.startsWith('neon_auth') ||
     cookie.name.startsWith('__Secure-neon_auth') ||
     cookie.name === 'better-auth.session_token' ||
@@ -199,64 +164,5 @@ export async function parseJson<T>(request: NextRequest, schema: ZodSchema<T>) {
   }
 }
 
-export async function requireUser(request: NextRequest, supabase: unknown) {
-  if (!isSupabaseClientLike(supabase)) {
-    return { user: null, error: jsonError('Authentication service unavailable', 503) }
-  }
-
-  const authHeader = request.headers.get('authorization')
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice('Bearer '.length) : null
-
-  if (!token) {
-    return { user: null, error: jsonError('Unauthorized', 401) }
-  }
-
-  const { data, error } = await supabase.auth.getUser(token)
-
-  if (error || !data.user) {
-    return { user: null, error: jsonError('Unauthorized', 401) }
-  }
-
-  const { data: profile } = await supabase
-    .from('users')
-    .select('role')
-    .eq('id', data.user.id)
-    .single()
-  const profileRole =
-    typeof profile === 'object' && profile !== null && 'role' in profile
-      ? profile.role
-      : null
-  const role =
-    profileRole === 'admin' || profileRole === 'moderator' || profileRole === 'user'
-      ? profileRole
-      : 'user'
-
-  return {
-    user: {
-      id: data.user.id,
-      email: data.user.email,
-      role,
-    } satisfies AuthenticatedUser,
-    error: null,
-  }
-}
-
-export async function requireRole(
-  request: NextRequest,
-  supabase: unknown,
-  allowedRoles: Array<AuthenticatedUser['role']>
-) {
-  const auth = await requireUser(request, supabase)
-
-  if (auth.error || !auth.user) {
-    return auth
-  }
-
-  if (!allowedRoles.includes(auth.user.role)) {
-    return { user: null, error: jsonError('Insufficient permissions', 403) }
-  }
-
-  return auth
-}
 
 export const uuidSchema = z.string().uuid()

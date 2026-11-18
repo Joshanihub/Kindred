@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DISGUISE_PATTERN, SHIM_PATTERN } from '@/scripts/supabase-audit.mjs'
-import { KINDS } from '@/scripts/supabase-surface-patterns.mjs'
+import { DISGUISE_PATTERN, SHIM_PATTERN } from '@/scripts/vendor-audit.mjs'
+import { KINDS } from '@/scripts/vendor-surface-patterns.mjs'
 
 describe('Supabase elimination audit patterns', () => {
   it('detects the disguise pattern', () => {

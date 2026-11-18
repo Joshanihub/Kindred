@@ -10,7 +10,7 @@ const files = execFileSync(
   /\.(?:t|j)sx?$/.test(file) && fs.existsSync(file),
 );
 
-import { KINDS } from './supabase-surface-patterns.mjs';
+import { KINDS } from './vendor-surface-patterns.mjs';
 
 const output = {
   table: new Map(),
