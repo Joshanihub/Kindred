@@ -1,5 +1,24 @@
 # Next session handoff
 
+## Slice 1a evidence pass
+
+Completed on `neon-migration`; no application code or migrations were changed.
+
+- `lib/neon.ts` uses parameterized tagged templates or PoolClient `$1`
+  transactions and `withUserContext` sets `app.user_id`.
+- Neon Auth remains the active auth implementation.
+- `npm run routes:audit`: 35 routes, one issue row,
+  `app/api/family-reunification/sms/route.ts`, protected by Twilio signature
+  rather than an application session.
+- `npm run supabase:surface`: 68 table names, 1 RPC,
+  0 realtime channels, 0 storage buckets.
+- Read-only schema probe: 39 public tables.
+- Parity comparison: 12 legacy names present, 57 missing, 1 false positive.
+- Missing schema parity blocks application ports until the intended dev/test
+  branch is confirmed and missing tables are migrated or explicitly excluded.
+- Clean-main tracked disguise matches: none. The 30 audit count comes from
+  new test/script tooling and ignored `.agents` skill content.
+
 ## Latest update — 2026-11-11
 
 This update supersedes older summary counts and branch/worktree status below.

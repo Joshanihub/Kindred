@@ -5,6 +5,21 @@ Status: Core schema and Managed Neon Auth are validated on the isolated
 `migration-validation` branch. Production remains unchanged; the full
 application and data migration is still in progress.
 
+## Slice 1a evidence addendum
+
+- `lib/neon.ts` uses the Neon serverless tagged-template API and
+  PoolClient with parameterized `$1` transactions. D-1 holds.
+- `lib/auth/server.ts` uses Neon Auth; `getSession()`/`upsertApplicationUser()`
+  provide session and application identity. D-2 holds; no auth package change
+  is authorized.
+- Explicit owner, role, and public predicates must be used instead of
+  relying on legacy RLS. D-3 remains mandatory.
+- D-4 requires real dev/test Neon branches; the local probe did not confirm
+  which branch supplied `DATABASE_URL`, so live isolation tests are blocked.
+- D-5 remains in force: at most ten files per slice and tsc green per commit.
+- Read-only parity found 39 public tables, with 57 text-derived names missing.
+  Slice 1 is blocked until schema and branch identity are confirmed.
+
 ## 1. Decision summary
 
 - Database: Neon Postgres, used as the single runtime database for ACCORD.

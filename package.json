@@ -10,6 +10,7 @@
     "db:migrate": "node scripts/migrate-neon.mjs",
     "routes:audit": "node scripts/routes-audit.mjs",
     "supabase:audit": "node scripts/supabase-audit.mjs",
+    "supabase:surface": "node scripts/supabase-surface.mjs",
     "i18n:audit": "node scripts/i18n-audit.mjs",
     "test": "vitest",
     "test:coverage": "vitest run --coverage"
