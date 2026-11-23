@@ -7,12 +7,13 @@ export function useFocusTrap(isOpen: boolean = true) {
   const previousActiveElementRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!isOpen || !containerRef.current) return;
+    const container = containerRef.current;
+    if (!isOpen || !container) return;
 
     // Store previous focus
     previousActiveElementRef.current = document.activeElement as HTMLElement;
 
-    const focusableElements = containerRef.current.querySelectorAll(
+    const focusableElements = container.querySelectorAll(
       'a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
     );
 
@@ -38,10 +39,10 @@ export function useFocusTrap(isOpen: boolean = true) {
       }
     };
 
-    containerRef.current.addEventListener('keydown', handleKeyDown);
+    container.addEventListener('keydown', handleKeyDown);
 
     return () => {
-      containerRef.current?.removeEventListener('keydown', handleKeyDown);
+      container.removeEventListener('keydown', handleKeyDown);
       previousActiveElementRef.current?.focus();
     };
   }, [isOpen]);
