@@ -17,3 +17,15 @@ and isolation tests must run as `accord_local_dev`, never the table owner.
 Do not port features that are not required for launch. Option A is the
 recommended starting scope: preserve 12 present tables and 14 launch-core
 tables, park the remaining sensitive or advanced features.
+
+## D-8: Better Auth replacement
+
+Owner approved the replacement of the managed Neon Auth SDK with Better Auth
+using Neon Postgres. Approval is for the identity and session implementation;
+it does not authorize applying migration `0021_better_auth.sql` or changing
+production credentials.
+
+The replacement is retained pending dev-branch migration and auth tests. It
+is not considered production-ready until migration 0021 is applied to a
+guarded dev branch, cookie and secret settings are reviewed, and session,
+password-reset, role, and isolation tests pass.

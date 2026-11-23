@@ -44,4 +44,4 @@ them. Old behavior is available only in the archive tag and git history.
 - Hard-cut commit `1dc2a88`: 81 files changed, 14,137 deletions
 - Navigation cleanup commit `1473e6a`: 13 files changed, 843 deletions
 - Route count after cut: 21
-- Test count after cut: 36 files and 155 tests
+- Test count after cut: 36 files and 154 tests
