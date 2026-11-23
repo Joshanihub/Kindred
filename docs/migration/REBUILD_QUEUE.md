@@ -14,7 +14,12 @@ not old client code.
 | 7 | Community | community_groups, community_memberships, community_posts | Neon repository and membership transaction |
 | 8 | Campaigns | campaigns, causes, beneficiary impact | existing Neon route then page rebuild |
 | 9 | Awareness updates | awareness_updates | page and public read RLS |
-| 10 | Legal aid | legal_professionals, legal_cases, legal_resources | privacy design, migration, RLS |
+| 10 | Legal aid | legal_professionals, legal_cases, legal_resources | public directory/resources v1; case intake remains gated on retention review |
 
 Sensitive or advanced features remain parked until a privacy and security
 design is approved.
+
+Legal Aid v1 uses only `legal_professionals` and `legal_resources` from
+migration `0023_legal_aid_public_resources.sql`. `legal_cases`, case narratives,
+and attachments are intentionally not created until legal counsel defines
+retention and legal-hold rules.

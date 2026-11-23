@@ -31,6 +31,24 @@ Do not apply migration 0021 until the guard passes. Do not touch Production.
 After dev migration, test sign-up, sign-in, sign-out, session reload,
 password reset, role denial, and two-user isolation.
 
+## 23 November 2026 feature queue continuation
+
+- The auth build fix, Supply Hub statuses, Family Safety SMS normalization,
+  Dashboard, Admin Moderation, Community membership context, Campaigns, and
+  Awareness feed have been committed and pushed to `main`.
+- Legal Aid v1 is limited to public resources and a consented, separately
+  verified professional directory. Migration `0023_legal_aid_public_resources.sql`
+  is applied to guarded dev branch `ep-twilight-cell-bao279w2`; Production was
+  not changed.
+- Private legal case intake, narratives, and attachments remain blocked until
+  legal counsel defines retention and legal-hold rules. The approved future
+  design requires a separate legal encryption key and audited, time-limited
+  break-glass access.
+- Latest full verification: vendor audit zero matches, TypeScript passed,
+  190 tests passed, build passed, 23 routes with zero audit issues, and 61
+  locale files with zero high-severity i18n findings. Lint has two unrelated
+  existing warnings.
+
 Start feature rebuild work only after the vendor ban, TypeScript, tests,
 lint, build, and route audit pass. The first rebuild should use
 `docs/migration/REBUILD_QUEUE.md`.

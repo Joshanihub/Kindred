@@ -1,7 +1,12 @@
 # Legal Aid Privacy Design
 
-**Status: Draft for owner and legal review. Do not implement case storage or
-apply a migration until this design is approved.**
+**Status: Public-only v1 approved by owner on 2026-11-23. Private case intake
+remains blocked pending legal-counsel retention guidance.**
+
+Migration `0023_legal_aid_public_resources.sql` is applied to the guarded dev
+branch `ep-twilight-cell-bao279w2`; both tables have RLS enabled and grants for
+`accord_local_dev` were verified. No Production migration or deployment was
+performed.
 
 ## Scope
 
@@ -9,28 +14,33 @@ The legacy Legal Aid feature combined a professional directory, public legal
 resources, private case intake, lawyer assignment, and arbitrary document URLs.
 Those are different privacy classes and must not be restored as one endpoint.
 
-Proposed staged scope:
+Approved staged scope:
 
 1. Public legal resources that have an identified source, jurisdiction,
    language, reviewer, review date, and plain-language disclaimer.
 2. A public directory of verified professionals containing only approved
    professional metadata: specialization, country of practice, spoken
    languages, and whether pro bono service is offered.
-3. Case intake and case management only after the owner approves the retention,
-   encryption, assignment, and access-review decisions below.
+3. No case intake or case management in v1. Revisit only after legal counsel
+  defines retention and the owner approves the separate case-data controls.
 
 The first release must not include case-document uploads, document URLs,
-attachments, public case summaries, success rates, or unrestricted contact
-details. The directory must not imply that listing or verification guarantees
-an outcome or creates an attorney-client relationship.
+attachments, public case summaries, success rates, phone numbers, or email
+addresses. Directory listings require an explicit public-profile consent
+timestamp. Professionals are added as unverified drafts and published only
+after a different moderator or administrator records offline verification; no
+license number or verification evidence is stored. An optional external
+contact URL may be displayed only with the same explicit consent. The directory
+must not imply that listing or verification guarantees an outcome or creates an
+attorney-client relationship.
 
 ## Data Classification
 
 | Data | Classification | Proposed handling |
 |---|---|---|
 | Approved legal resources | Public | Publish only after review; retain source and review metadata |
-| Professional specialization, practice country, languages, pro bono status | Public professional data | Publish only verified fields approved by the professional |
-| License number and verification evidence | Restricted | Do not expose publicly; verify outside the public directory and store only the minimum audit result |
+| Professional display name, specialization, practice country, languages, pro bono status, optional external contact URL | Public professional data | Publish only after explicit consent and separate moderator/admin verification |
+| License number and verification evidence | Not stored | Verify outside the application; retain only verifier and verification timestamp |
 | Case category, jurisdiction, urgency, narrative, contact preferences | Highly sensitive | Keep out of logs and analytics; encrypt as one case payload if case intake is approved |
 | Assignment and access events | Restricted metadata | Record actor, case ID, event, timestamp, and reason; never copy case narrative into the audit record |
 
@@ -70,7 +80,7 @@ intake. Candidate policies to evaluate are:
 
 The implementation must define user export/deletion behavior, legal holds,
 backup expiry, account deletion, and assignment revocation before storing case
-content. No retention period is selected by this draft.
+content. No retention period is selected by this design.
 
 ## User-Facing Safeguards
 
@@ -82,17 +92,20 @@ content. No retention period is selected by this draft.
 - Do not promise confidentiality beyond the actual access, retention, and
   legal-disclosure controls approved for the service.
 
-## Required Approval Before Case Implementation
+## Case Intake Gate
 
-1. Confirm whether the initial release includes only public resources and a
-   verified directory, or also private case intake.
-2. Approve a case-retention policy and legal-hold exception after legal review.
-3. Approve who may verify professionals and what evidence is retained.
-4. Approve the dedicated encryption-key operations and recovery owner.
-5. Approve whether any staff break-glass access is permitted.
-6. Approve that attachments remain disabled for the initial release.
+Owner decisions recorded for future case design:
 
-After approval, implement the public directory/resources separately from case
-intake, add migrations and rollback scripts, enforce RLS, and run isolation
-tests against a guarded Neon development branch. Do not run these migrations in
-Production without separate explicit authorization.
+- Case retention: wait for legal counsel; case intake remains disabled.
+- Staff access: if cases are later approved, use audited, time-limited
+  break-glass access with a captured reason and review.
+- Encryption: if cases are later approved, use a dedicated legal key separate
+  from medical/family data, with an approved recovery and rotation owner.
+- Attachments: disabled for the initial public-only release.
+
+The public directory uses explicit profile consent and a second-person
+moderator/admin verification step. Public resources require a source and a
+second-person review before publication. Case tables, case APIs, and case UI
+must not be added until legal counsel provides retention guidance and the owner
+approves the resulting design. Do not run these migrations in Production
+without separate explicit authorization.

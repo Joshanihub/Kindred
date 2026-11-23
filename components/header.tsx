@@ -36,6 +36,7 @@ const resourceGroups = [
       ['supplies', '/supply-hub'],
       ['family_safety', '/family-safety'],
       ['medical_aid', '/medical'],
+      ['legal_aid', '/legal-aid'],
     ],
   },
   {
