@@ -18,9 +18,14 @@ const userId = '550e8400-e29b-41d4-a716-446655440000'
 const requestUrl = 'https://kindred.example/api/family-reunification/sms'
 const messageId = 'SM0123456789abcdef0123456789abcdef'
 
-function signedRequest(body: string, signatureValid = true, providerMessageId = messageId) {
+function signedRequest(
+  body: string,
+  signatureValid = true,
+  providerMessageId = messageId,
+  from = '+15551234567',
+) {
   const form = new FormData()
-  form.set('From', '+15551234567')
+  form.set('From', from)
   form.set('Body', body)
   form.set('MessageSid', providerMessageId)
   form.set('To', '+15557654321')
@@ -70,6 +75,13 @@ describe('family reunification SMS webhook', () => {
     expect(response.status).toBe(403)
     expect(findUserIdByPhone).not.toHaveBeenCalled()
     expect(createSafetyCheckin).not.toHaveBeenCalled()
+  })
+
+  it('normalizes formatted sender numbers before looking up the account', async () => {
+    const response = await POST(signedRequest('safe', true, messageId, '+1 (555) 123-4567'))
+
+    expect(response.status).toBe(200)
+    expect(findUserIdByPhone).toHaveBeenCalledWith('+15551234567')
   })
 
   it('validates provider message IDs before accepting a webhook', async () => {

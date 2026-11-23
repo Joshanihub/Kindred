@@ -167,6 +167,13 @@ export async function PATCH(request: NextRequest) {
       return errorResponse('At least one profile field is required.', 400, requestId)
     }
 
+    const phoneNumber = input.phone_number == null
+      ? input.phone_number
+      : input.phone_number.replace(/[^\d+]/g, '')
+    if (phoneNumber != null && !/^\+[1-9]\d{6,14}$/.test(phoneNumber)) {
+      return errorResponse('Phone number must be in E.164 format.', 400, requestId, 'INVALID_PHONE_NUMBER')
+    }
+
     const profile = await loadProfile(auth.user)
     if (!profile) {
       return errorResponse('Failed to update profile.', 500, requestId)
@@ -215,7 +222,7 @@ export async function PATCH(request: NextRequest) {
         hasAvatarUrl,
         input.avatar_url ?? null,
         hasPhoneNumber,
-        input.phone_number ?? null,
+          phoneNumber ?? null,
         hasSkills,
         input.skills ?? [],
         hasLanguages,

@@ -348,6 +348,10 @@ export async function deleteMissingPerson(userId: string, id: string) {
 
 export async function findUserIdByPhone(phone: string) {
   const sql = getSql()
-  const rows = await sql`SELECT id FROM public.users WHERE phone_number = ${phone} LIMIT 2`
+  const rows = await sql`
+    SELECT id FROM public.users
+    WHERE regexp_replace(phone_number, '[^0-9+]', '', 'g') = ${phone}
+    LIMIT 2
+  `
   return rows.length === 1 ? z.object({ id: z.string().uuid() }).parse(rows[0]).id : null
 }

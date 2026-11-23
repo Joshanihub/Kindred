@@ -131,4 +131,33 @@ describe('Neon-backed legacy profile API', () => {
     expect(mocks.withUserContext).toHaveBeenCalledTimes(2)
     expect(mocks.withUserContext).toHaveBeenNthCalledWith(2, appUserId, expect.any(Function))
   })
+
+  it('normalizes profile phone numbers to E.164 before storing them', async () => {
+    const phoneNumber = '+15551234567'
+    const updatedProfile = { ...profile, phone_number: phoneNumber }
+    const query = vi.fn().mockResolvedValue({ rows: [updatedProfile] })
+    mocks.withUserContext
+      .mockResolvedValueOnce({ rows: [profile] })
+      .mockImplementationOnce(async (_userId, operation) => operation({ query }))
+
+    const response = await PATCH(new NextRequest('http://localhost/api/profile', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone_number: '+1 (555) 123-4567' }),
+    }))
+
+    expect(response.status).toBe(200)
+    expect(query.mock.calls[0][1]).toContain(phoneNumber)
+  })
+
+  it('rejects phone numbers without an E.164 country code before querying Neon', async () => {
+    const response = await PATCH(new NextRequest('http://localhost/api/profile', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phone_number: '555-123-4567' }),
+    }))
+
+    expect(response.status).toBe(400)
+    expect(mocks.withUserContext).not.toHaveBeenCalled()
+  })
 })
