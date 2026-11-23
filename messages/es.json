@@ -54,7 +54,10 @@
     "view_map": "Ver mapa",
     "title": "Título",
     "location": "Ubicación",
-    "description": "Descripción"
+    "description": "Descripción",
+    "impact_transparency": "Every displayed amount is calculated from verified database records. Donation totals include successful payments only.",
+    "export_csv": "Export Impact CSV",
+    "verified_impact": "Verified Impact"
   },
   "nav": {
     "home": "Inicio",
@@ -861,8 +864,6 @@
     "approved": "Approved"
   },
   "ui_text": {
-    "text_fae31ecec0fc": "100%",
-    "text_67fcfaddec41": "$0",
     "text_0c6282162065": "Enter your account email and we will send a secure reset link.",
     "text_c65048d3ff47": "Back to Sign In",
     "text_ceca32e90472": ": ",
@@ -883,8 +884,6 @@
     "text_5e189707a476": "Browse Active Campaigns",
     "text_c4af637d9bcb": "Stories of Change",
     "text_05afe3b3bdc2": "No stories available yet. Be the first to share your impact!",
-    "text_b57a09cf553e": "100% Transparency Guarantee",
-    "text_43d3fb947547": "Every donation is tracked from donor to beneficiary. Our \"Kindred Protocol\" ensures that your contributions reach their intended target with minimal overhead. Optional blockchain verification and real-time supply chain tracking are available for all campaigns.",
     "text_4ba487901e71": "View Supply Chain",
     "text_3d034318c857": "Download Impact Report",
     "text_704509b8f30b": "Legal Aid Services",
@@ -1025,9 +1024,6 @@
     "text_2d84eaee0c44": "Organization Size",
     "text_8cbc80fe9c6d": " staff members",
     "text_38f64525a956": "∞",
-    "text_01dd3cde2b15": "2.4M+",
-    "text_04c29264bbfe": "140+",
-    "text_41be70d5aa84": "$180M",
     "text_407fa3d28ef7": ": May 16, 2026",
     "text_05a79f06cf3f": ":",
     "text_2fc1c9240e7a": " privacy@accord.org",
@@ -1115,10 +1111,6 @@
     "text_4651e8449436": "Refresh page",
     "text_fe1a2922069b": "Contact Support",
     "text_316afa7be820": "ACCORD",
-    "text_5392c950bdde": "Twitter",
-    "text_5721bbef40b2": "Instagram",
-    "text_82da67b21124": "Facebook",
-    "text_6b6390a44161": "LinkedIn",
     "text_4ac3285f3a90": "© ",
     "text_4983dd676d4d": " ACCORD. ",
     "text_3a52ce780950": ".",

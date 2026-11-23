@@ -61,10 +61,8 @@ export function Footer() {
           {/* Connect */}
           <div className="flex flex-col gap-3">
             <h3 className="font-semibold text-foreground">{t('follow_us')}</h3>
-            <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-primary transition-colors"><TranslatedText messageKey="ui_text.text_5392c950bdde" /></a>
-            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-primary transition-colors"><TranslatedText messageKey="ui_text.text_5721bbef40b2" /></a>
-            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-primary transition-colors"><TranslatedText messageKey="ui_text.text_82da67b21124" /></a>
-            <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-primary transition-colors"><TranslatedText messageKey="ui_text.text_6b6390a44161" /></a>
+            <Link href="/contact" className="text-sm text-muted-foreground hover:text-primary transition-colors">{common('contact')}</Link>
+            <Link href="/impact" className="text-sm text-muted-foreground hover:text-primary transition-colors">{common('verified_impact')}</Link>
           </div>
         </div>
 

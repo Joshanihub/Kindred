@@ -21,8 +21,8 @@ export const safeSendSMS = async (message: SMSMessage) => {
 // 3. MAPBOX
 export const safeGetMapboxRoute = async (start: [number, number], end: [number, number]) => {
   return circuitBreakers.mapbox.execute(async () => {
-    if (!process.env.NEXT_PUBLIC_MAPBOX_TOKEN) throw new Error('Missing Mapbox Token')
-    const url = `https://api.mapbox.com/directions/v5/mapbox/driving/${start[0]},${start[1]};${end[0]},${end[1]}?access_token=${process.env.NEXT_PUBLIC_MAPBOX_TOKEN}`
+    if (!process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) throw new Error('Missing Mapbox Token')
+    const url = `https://api.mapbox.com/directions/v5/mapbox/driving/${start[0]},${start[1]};${end[0]},${end[1]}?access_token=${process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN}`
     const res = await fetch(url)
     if (!res.ok) throw new Error('Mapbox request failed')
     return res.json()

@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { TrendingUp, Users, Heart, MapPin, Loader2 } from 'lucide-react'
 import Link from 'next/link'
+import { useTranslations } from 'next-intl'
 import { TranslatedText } from '@/components/translated-text'
 
 interface ImpactMetric {
@@ -20,6 +21,7 @@ interface Story {
 }
 
 export default function ImpactPage() {
+  const common = useTranslations('common')
   const [metrics, setMetrics] = useState<ImpactMetric[]>([])
   const [stories, setStories] = useState<Story[]>([])
   const [loading, setLoading] = useState(true)
@@ -203,12 +205,24 @@ export default function ImpactPage() {
         <Card className="p-6 bg-slate-900 text-slate-50 border-none shadow-xl">
           <h3 className="text-xl font-bold mb-3 flex items-center gap-2">
             <ShieldCheck className="w-6 h-6 text-green-400" /><TranslatedText messageKey="ui_text.text_b57a09cf553e" /></h3>
-          <p className="text-slate-300 mb-4 leading-relaxed"><TranslatedText messageKey="ui_text.text_43d3fb947547" /></p>
+          <p className="text-slate-300 mb-4 leading-relaxed">{common('impact_transparency')}</p>
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" asChild>
               <Link href="/supply-hub"><TranslatedText messageKey="ui_text.text_4ba487901e71" /></Link>
             </Button>
-            <Button variant="outline" className="text-slate-900 bg-slate-100 hover:bg-slate-200"><TranslatedText messageKey="ui_text.text_3d034318c857" /></Button>
+            <Button variant="outline" className="text-slate-900 bg-slate-100 hover:bg-slate-200" onClick={() => {
+              const rows = [
+                ['metric_type', 'metric_value'],
+                ...metrics.map((metric) => [metric.metric_type, String(metric.metric_value)]),
+              ]
+              const csv = rows.map((row) => row.map((value) => `"${value.replace(/"/g, '""')}"`).join(',')).join('\n')
+              const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+              const anchor = document.createElement('a')
+              anchor.href = url
+              anchor.download = 'accord-impact.csv'
+              anchor.click()
+              URL.revokeObjectURL(url)
+            }}>{common('export_csv')}</Button>
           </div>
         </Card>
       </div>

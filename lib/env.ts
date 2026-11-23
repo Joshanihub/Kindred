@@ -7,6 +7,10 @@ const environmentSchema = z.object({
   BETTER_AUTH_URL: z.string().url().optional(),
   STRIPE_SECRET_KEY: z.string().min(1).optional(),
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().min(1).optional(),
+  NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN: z.string().min(1).optional(),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  CONTACT_FROM_EMAIL: z.string().email().optional(),
+  CONTACT_TO_EMAIL: z.string().email().optional(),
   NEXT_PUBLIC_APP_URL: z.string().url(),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
 })
@@ -18,6 +22,10 @@ export type EnvironmentConfig = {
   betterAuthUrl?: string
   stripeSecretKey?: string
   stripePublishableKey?: string
+  mapboxAccessToken?: string
+  resendApiKey?: string
+  contactFromEmail?: string
+  contactToEmail?: string
   nodeEnv: 'development' | 'production' | 'test'
   appUrl: string
 }
@@ -48,6 +56,10 @@ function validateEnv(): EnvironmentConfig {
     betterAuthUrl: env.BETTER_AUTH_URL,
     stripeSecretKey: env.STRIPE_SECRET_KEY,
     stripePublishableKey: env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
+    mapboxAccessToken: env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN,
+    resendApiKey: env.RESEND_API_KEY,
+    contactFromEmail: env.CONTACT_FROM_EMAIL,
+    contactToEmail: env.CONTACT_TO_EMAIL,
     nodeEnv: env.NODE_ENV,
     appUrl: env.NEXT_PUBLIC_APP_URL,
   }

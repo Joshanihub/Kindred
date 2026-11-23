@@ -58,14 +58,14 @@ describe('Mapbox circuit breaker', () => {
   })
 
   it('rejects instead of returning fabricated route data when Mapbox is unavailable', async () => {
-    const originalToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
-    delete process.env.NEXT_PUBLIC_MAPBOX_TOKEN
+    const originalToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
+    delete process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
 
     try {
       await expect(safeGetMapboxRoute([0, 0], [1, 1])).rejects.toThrow('Missing Mapbox Token')
     } finally {
-      if (originalToken === undefined) delete process.env.NEXT_PUBLIC_MAPBOX_TOKEN
-      else process.env.NEXT_PUBLIC_MAPBOX_TOKEN = originalToken
+      if (originalToken === undefined) delete process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
+      else process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN = originalToken
     }
   })
 })

@@ -10,7 +10,7 @@ process.env.STRIPE_SECRET_KEY = 'mock-stripe-secret-key'
 process.env.TWILIO_ACCOUNT_SID = 'mock-account-sid'
 process.env.TWILIO_AUTH_TOKEN = 'mock-twilio-auth-token'
 process.env.TWILIO_PHONE_NUMBER = '+10000000000'
-process.env.NEXT_PUBLIC_MAPBOX_TOKEN = 'mock-mapbox-token'
+process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN = 'mock-mapbox-token'
 
 // Mock next/server
 vi.mock('next/server', () => {
