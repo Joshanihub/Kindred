@@ -1,7 +1,7 @@
 'use client'
 
 import { Link } from '@/lib/navigation'
-import { Heart, Menu, WifiOff, Wifi, ChevronDown, LayoutGrid, Zap } from 'lucide-react'
+import { Heart, Menu, WifiOff, Wifi, ChevronDown, LayoutGrid, Zap, Globe } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useConnectivity } from '@/hooks/use-connectivity'
@@ -26,6 +26,7 @@ import { TranslatedText } from '@/components/translated-text'
 
 const primaryNav = [
   { key: 'crisis', href: '/crisis', icon: Zap },
+  { key: 'awareness', href: '/awareness', icon: Globe },
 ]
 
 const resourceGroups = [
@@ -148,6 +149,18 @@ export function Header() {
               </SheetHeader>
               <nav className="flex-1 overflow-y-auto p-4">
                 <div className="space-y-6">
+                  <div className="grid gap-1">
+                    {primaryNav.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium hover:bg-muted transition-colors"
+                      >
+                        <item.icon className="h-4 w-4" aria-hidden="true" />
+                        {t(item.key)}
+                      </Link>
+                    ))}
+                  </div>
                   {resourceGroups.map((group) => (
                     <div key={group.key} className="space-y-3">
                       <h4 className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold px-2">
