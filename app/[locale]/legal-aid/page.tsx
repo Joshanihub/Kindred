@@ -15,12 +15,12 @@ export default async function LegalAidPage({ searchParams }: Props) {
   const query = await searchParams
   const q = typeof query.q === 'string' ? query.q : query.q?.[0] ?? ''
   const search = q.trim().toLocaleLowerCase()
-  const [professionals, resources, resourceText, awarenessText, common, nav, locale] = await Promise.all([
+  const [professionals, resources, resourceText, common, mapsText, nav, locale] = await Promise.all([
     listLegalProfessionals({ search: search || undefined, limit: 100 }),
     listLegalResources({ search: search || undefined, limit: 50 }),
     getTranslations('resources'),
-    getTranslations('awareness'),
     getTranslations('common'),
+    getTranslations('maps'),
     getTranslations('nav'),
     getLocale(),
   ])
@@ -36,13 +36,13 @@ export default async function LegalAidPage({ searchParams }: Props) {
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{resourceText('subtitle')}</p>
         </div>
         <form method="get" className="flex w-full gap-2 sm:max-w-md">
-          <label className="sr-only" htmlFor="legal-aid-search">{resourceText('search_placeholder')}</label>
+          <label className="sr-only" htmlFor="legal-aid-search">{common('search')}</label>
           <Input
             id="legal-aid-search"
             name="q"
             type="search"
             defaultValue={q}
-            placeholder={resourceText('search_placeholder')}
+            placeholder={common('search')}
             className="min-w-0"
           />
           <Button type="submit" size="icon" aria-label={common('search')} title={common('search')}>
@@ -59,7 +59,7 @@ export default async function LegalAidPage({ searchParams }: Props) {
           </div>
           {professionals.length === 0 ? (
             <p className="border-y border-dashed border-border py-8 text-sm text-muted-foreground">
-              {resourceText('no_resources')}
+              {mapsText('no_results')}
             </p>
           ) : (
             <ul className="divide-y divide-border border-y border-border">
@@ -72,7 +72,7 @@ export default async function LegalAidPage({ searchParams }: Props) {
                     </div>
                     <Badge variant="secondary" className="shrink-0 gap-1">
                       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                      {awarenessText('verified')}
+                      {resourceText('verification')}
                     </Badge>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
