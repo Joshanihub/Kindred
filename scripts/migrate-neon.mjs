@@ -58,9 +58,9 @@ async function main() {
     return
   }
 
-  const connectionString = process.env.DIRECT_URL
+  const connectionString = process.env.DATABASE_URL_MIGRATE || process.env.DIRECT_URL
   if (!connectionString) {
-    throw new Error('DIRECT_URL is required to apply Neon migrations.')
+    throw new Error('DATABASE_URL_MIGRATE or DIRECT_URL is required to apply Neon migrations.')
   }
 
   const pool = new Pool({ connectionString, max: 1 })

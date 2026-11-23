@@ -19,6 +19,13 @@
 - Fresh tests: 36 files, 154 tests.
 - Fresh route audit: 21 routes, 0 issue rows.
 - Build passed with build-only auth/database placeholders; it was not a live auth test.
+- Dev database guard: passed on `br-little-night-bahla261` as
+  `accord_local_dev`; public table count 43.
+- Migration ledger through 0022 is present on the dev branch.
+- Live auth smoke:
+  sign-up, sign-in, sign-out, session reload, profile upsert, separate-user
+  sessions, anonymous session, and tampered session passed.
+- Password reset is not configured and was not treated as passing.
 - Gate O2 database-independent checks:
   - `7bd5a2d` removed vendor-specific docs and guidance.
   - `108c0c7` replaced auth and added migration 0021.

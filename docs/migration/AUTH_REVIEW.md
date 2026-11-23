@@ -78,3 +78,24 @@ Vercel Preview/Production variables must be reviewed before cutover.
   at runtime and build-time for route collection.
 - A build using build-only placeholder values passes; this is not auth validation.
 - Migration 0021 is not applied to any branch.
+
+## Validation branch evidence
+
+- Validation branch: `br-little-night-bahla261`.
+- Runtime role: `accord_local_dev`.
+- Public table count after migration: 43.
+- Migration ledger includes migrations 0001 through 0022.
+- Migration 0021 created the Better Auth tables.
+- Migration 0022 corrected the schema column names to Better Auth's camelCase
+  schema and granted the runtime role explicit DML access with RLS policies.
+- Live sign-up passed.
+- Live sign-in passed.
+- Live session reload passed.
+- Live sign-out passed with a matching Origin header.
+- Anonymous session lookup rejected no-cookie and tampered cookie sessions.
+- Two separate sign-ups returned two distinct sessions.
+- `/api/me` profile upsert and reload passed against the runtime role.
+- Password reset returned 400 because no `sendResetPassword` provider is
+  configured.
+- No admin route remains after the hard cut, so an admin-route denial test
+  has no route to exercise.

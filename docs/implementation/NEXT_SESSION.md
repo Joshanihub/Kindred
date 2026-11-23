@@ -1,5 +1,12 @@
 # Next Session
 
+## 23 November 2026 validation
+
+Migration 0021 and 0022 are applied to `br-little-night-bahla261`.
+Live sign-up, sign-in, sign-out, session reload, profile sync, two-user
+session isolation, anonymous session, and tampered session checks passed.
+Password reset remains blocked because no reset-email provider is configured.
+
 ## 23 November 2026 gate review
 
 Configure a Neon dev branch and `accord_local_dev`, set
