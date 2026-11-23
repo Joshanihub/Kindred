@@ -6,7 +6,7 @@ not old client code.
 | Priority | Feature | Legacy tables | Neon work |
 |---:|---|---|---|
 | 1 | Crisis alerts | crisis_alerts, crisis_detections | migration, RLS, route, page, tests |
-| 2 | Donations | donations, campaigns, causes | migration/RLS already present, Stripe webhook, isolation tests |
+| 2 | Donations | donations, campaigns, causes | migration/RLS, Stripe webhook, rollback-only live isolation test verified |
 | 3 | Supply hub | supply_requests, supply_offers, supply_matches | complete existing Neon routes and tests |
 | 4 | Family safety | safety_checkins, family_connections, missing_persons | Neon migration and signed SMS route review |
 | 5 | Dashboard | users, donations, volunteer, community | server APIs and explicit profile context |

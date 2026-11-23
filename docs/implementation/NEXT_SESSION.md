@@ -45,9 +45,9 @@ password reset, role denial, and two-user isolation.
   design requires a separate legal encryption key and audited, time-limited
   break-glass access.
 - Latest full verification: vendor audit zero matches, TypeScript passed,
-  190 tests passed, build passed, 23 routes with zero audit issues, and 61
-  locale files with zero high-severity i18n findings. Lint has two unrelated
-  existing warnings.
+  191 tests passed (including the opt-in rollback-only donation RLS test),
+  build passed, 23 routes with zero audit issues, and 61 locale files with
+  zero high-severity i18n findings. Lint has two unrelated existing warnings.
 
 Start feature rebuild work only after the vendor ban, TypeScript, tests,
 lint, build, and route audit pass. The first rebuild should use

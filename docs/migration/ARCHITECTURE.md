@@ -301,7 +301,10 @@ aggregate returns only succeeded-donation counts. Migration
 validation branch with checksum
 `8ee0d85247e580e1e91daf90086c6ee2eed7e3f9559563e4d2f153171fb8ef01`.
 The target runtime role can execute the aggregate, but the branch currently
-has no active campaign fixture rows for end-to-end data verification.
+has no persistent campaign fixture rows. The opt-in `tests/integration/donation-rls.test.ts`
+creates isolated users, campaign, and donations inside a guarded validation
+run, verifies reads through `accord_local_dev`, and removes the fixtures in a
+cleanup transaction.
 
 The Vercel page-data collection failure for `/api/donations` was caused by a
 transitive import that eagerly initialized the Supabase admin client. Stripe
