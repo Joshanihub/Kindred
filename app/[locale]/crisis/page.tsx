@@ -158,7 +158,7 @@ export default function CrisisPage() {
 
         <Card className="grid gap-4 p-4 md:grid-cols-3">
           <div className="space-y-2">
-            <Label>{t('severity_label') || 'Severity'}</Label>
+            <Label>{t('severity_label')}</Label>
             <Select value={severity} onValueChange={setSeverity}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>

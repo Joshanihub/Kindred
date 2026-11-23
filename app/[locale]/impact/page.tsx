@@ -23,6 +23,8 @@ export default function ImpactPage() {
   const [metrics, setMetrics] = useState<ImpactMetric[]>([])
   const [stories, setStories] = useState<Story[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [retryCount, setRetryCount] = useState(0)
   const [globalStats, setGlobalStats] = useState({
     totalDonations: 0,
     regionsServed: 0,
@@ -55,15 +57,21 @@ export default function ImpactPage() {
       setStories(data.stories)
       setGlobalStats(data.globalStats)
       if (data.userStats) setUserStats(data.userStats)
-    }).catch((error: unknown) => {
-      console.error('Failed to fetch impact data:', error)
+    }).catch(() => {
+      if (active) setLoadError(true)
     }).finally(() => {
       if (active) setLoading(false)
     })
     return () => {
       active = false
     }
-  }, [])
+  }, [retryCount])
+
+  function retryImpactData() {
+    setLoading(true)
+    setLoadError(false)
+    setRetryCount((count) => count + 1)
+  }
 
   const totalPeopleHelped = metrics
     .filter(m => m.metric_type === 'people_helped')
@@ -78,6 +86,17 @@ export default function ImpactPage() {
       <div className="min-h-screen flex flex-col items-center justify-center space-y-4">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
         <p className="text-muted-foreground"><TranslatedText messageKey="ui_text.text_156d5ee5c0b1" /></p>
+      </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4" role="alert">
+        <p className="text-muted-foreground"><TranslatedText messageKey="common.error_loading_data" /></p>
+        <Button variant="outline" onClick={retryImpactData}>
+          <TranslatedText messageKey="errors.try_again" />
+        </Button>
       </div>
     )
   }
@@ -98,7 +117,7 @@ export default function ImpactPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground"><TranslatedText messageKey="ui_text.text_9663cdf7512e" /></p>
-                <p className="text-3xl font-bold text-green-600">{(totalPeopleHelped || 1240).toLocaleString()}</p>
+                <p className="text-3xl font-bold text-green-600">{totalPeopleHelped.toLocaleString()}</p>
               </div>
               <Users className="w-8 h-8 text-green-200" />
             </div>
@@ -108,7 +127,7 @@ export default function ImpactPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground"><TranslatedText messageKey="ui_text.text_57913422cd43" /></p>
-                <p className="text-3xl font-bold text-blue-600">{(totalLivesSaved || 85).toLocaleString()}</p>
+                <p className="text-3xl font-bold text-blue-600">{totalLivesSaved.toLocaleString()}</p>
               </div>
               <Heart className="w-8 h-8 text-blue-200" />
             </div>
@@ -118,7 +137,7 @@ export default function ImpactPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground"><TranslatedText messageKey="dashboard.total_donated" /></p>
-                <p className="text-3xl font-bold text-purple-600"><TranslatedText messageKey="ui_text.text_3cdf2936da2f" />{globalStats.totalDonations > 0 ? globalStats.totalDonations.toLocaleString() : '0'}
+                <p className="text-3xl font-bold text-purple-600"><TranslatedText messageKey="ui_text.text_3cdf2936da2f" />{globalStats.totalDonations.toLocaleString()}
                 </p>
               </div>
               <TrendingUp className="w-8 h-8 text-purple-200" />

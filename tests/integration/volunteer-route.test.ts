@@ -105,6 +105,23 @@ describe('Neon volunteer API', () => {
     expect(mocks.getVolunteerEvents).toHaveBeenCalledWith({})
   })
 
+  it('returns a single volunteer event for the detail route', async () => {
+    const response = await GET(new NextRequest(`http://localhost/api/volunteer?eventId=${eventId}`))
+
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toEqual(event)
+    expect(mocks.getVolunteerEvents).toHaveBeenCalledWith({ eventId })
+  })
+
+  it('returns a conflict when the repository closes registration for a past event', async () => {
+    mocks.registerForVolunteerEvent.mockResolvedValueOnce({ kind: 'event_closed' })
+
+    const response = await POST(postRequest({ action: 'register', eventId }))
+
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ code: 'EVENT_CLOSED' })
+  })
+
   it('validates mutually exclusive query filters', async () => {
     const response = await GET(new NextRequest(
       `http://localhost/api/volunteer?eventId=${eventId}&causeId=${causeId}`,

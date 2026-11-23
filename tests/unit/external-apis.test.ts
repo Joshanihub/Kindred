@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { sendSMS } = vi.hoisted(() => ({ sendSMS: vi.fn() }))
 vi.mock('@/lib/sms-ussd-service', () => ({ sendSMS }))
 
-import { safeSendSMS } from '@/lib/external-apis'
+import { safeGetMapboxRoute, safeSendSMS } from '@/lib/external-apis'
 import { circuitBreakers } from '@/lib/circuit-breaker'
 
 describe('SMS circuit breaker', () => {
@@ -46,6 +46,26 @@ describe('SMS circuit breaker', () => {
       circuitBreakers.twilio.state = 'CLOSED'
       circuitBreakers.twilio.failureCount = 0
       circuitBreakers.twilio.nextAttemptAt = null
+    }
+  })
+})
+
+describe('Mapbox circuit breaker', () => {
+  beforeEach(() => {
+    circuitBreakers.mapbox.state = 'CLOSED'
+    circuitBreakers.mapbox.failureCount = 0
+    circuitBreakers.mapbox.nextAttemptAt = null
+  })
+
+  it('rejects instead of returning fabricated route data when Mapbox is unavailable', async () => {
+    const originalToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
+    delete process.env.NEXT_PUBLIC_MAPBOX_TOKEN
+
+    try {
+      await expect(safeGetMapboxRoute([0, 0], [1, 1])).rejects.toThrow('Missing Mapbox Token')
+    } finally {
+      if (originalToken === undefined) delete process.env.NEXT_PUBLIC_MAPBOX_TOKEN
+      else process.env.NEXT_PUBLIC_MAPBOX_TOKEN = originalToken
     }
   })
 })

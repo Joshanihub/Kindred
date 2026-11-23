@@ -19,6 +19,7 @@ type EventFilter = {
 type RegistrationOutcome =
   | { kind: 'created'; registration: VolunteerRegistration }
   | { kind: 'not_found' }
+  | { kind: 'event_closed' }
   | { kind: 'already_registered' }
   | { kind: 'event_full' }
 
@@ -106,10 +107,11 @@ export async function registerForVolunteerEvent(
   return withUserContext(userId, async (client) => {
     const event = await client.query<{
       id: string
+      event_date: string | null
       needed_volunteers: number
       confirmed_volunteers: number
     }>(
-      `SELECT id, needed_volunteers, confirmed_volunteers
+      `SELECT id, event_date::text AS event_date, needed_volunteers, confirmed_volunteers
        FROM public.volunteer_events
        WHERE id = $1
        FOR UPDATE`,
@@ -117,6 +119,9 @@ export async function registerForVolunteerEvent(
     )
     const eventRow = event.rows[0]
     if (!eventRow) return { kind: 'not_found' }
+    if (!eventRow.event_date || Date.parse(eventRow.event_date) <= Date.now()) {
+      return { kind: 'event_closed' }
+    }
 
     const existing = await client.query<{ id: string }>(
       `SELECT id

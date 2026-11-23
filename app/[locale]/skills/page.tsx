@@ -8,8 +8,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { getSession } from '@/lib/auth'
-import { postJsonWithOfflineQueue } from '@/lib/offline-actions'
 import { TranslatedText } from '@/components/translated-text'
 
 type SkillClass = {
@@ -33,9 +31,16 @@ type Enrollment = {
 
 const categories = ['all', 'medical', 'agriculture', 'tech', 'crafts', 'business', 'literacy']
 
-async function getAccessToken() {
-  const session = await getSession()
-  return session?.access_token ?? null
+async function postSkillAction(payload: unknown) {
+  const response = await fetch('/api/skills', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error || 'Unable to save the skills request.')
+  return data
 }
 
 function splitLanguages(value: string | File | null) {
@@ -81,11 +86,8 @@ export default function SkillsPage() {
   }, [fetchClasses])
 
   const fetchEnrollments = useCallback(async () => {
-    const token = await getAccessToken()
-    if (!token) return []
-
     const response = await fetch('/api/skills?endpoint=enrollments', {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'same-origin',
       cache: 'no-store',
     })
     const data = await response.json()
@@ -114,11 +116,8 @@ export default function SkillsPage() {
     setMessage('')
 
     try {
-      const token = await getAccessToken()
-      if (!token) throw new Error('Sign in before teaching a class.')
-
       const form = new FormData(event.currentTarget)
-      const result = await postJsonWithOfflineQueue('/api/skills', {
+      await postSkillAction({
         action: 'create_class',
         skill_category: String(form.get('skill_category') || ''),
         skill_name: String(form.get('skill_name') || ''),
@@ -129,15 +128,8 @@ export default function SkillsPage() {
         schedule_json: {
           details: String(form.get('schedule') || ''),
         },
-      }, token)
-
-      if (result.queued) {
-        setMessage('You are offline. The class was queued and will sync automatically.')
-      } else if (!result.response?.ok) {
-        throw new Error(result.data.error || 'Failed to create class')
-      } else {
-        setMessage('Class published.')
-      }
+      })
+      setMessage('Class published.')
 
       event.currentTarget.reset()
       setClasses(await fetchClasses())
@@ -153,21 +145,11 @@ export default function SkillsPage() {
     setMessage('')
 
     try {
-      const token = await getAccessToken()
-      if (!token) throw new Error('Sign in before enrolling.')
-
-      const result = await postJsonWithOfflineQueue('/api/skills', {
+      await postSkillAction({
         action: 'enroll',
         class_id: classId,
-      }, token)
-
-      if (result.queued) {
-        setMessage('You are offline. Enrollment was queued and will sync automatically.')
-      } else if (!result.response?.ok) {
-        throw new Error(result.data.error || 'Failed to enroll')
-      } else {
-        setMessage('Enrollment saved.')
-      }
+      })
+      setMessage('Enrollment saved.')
 
       setEnrollments(await fetchEnrollments())
     } catch (error) {

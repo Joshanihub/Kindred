@@ -21,14 +21,14 @@ export default function Home() {
           <div className="inline-block">
             <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent/10 text-accent border border-accent/20">
               <Globe className="w-4 h-4" />
-              <span className="text-sm font-medium">{t('platform_badge') || 'Global Awareness Platform'}</span>
+              <span className="text-sm font-medium">{t('platform_badge')}</span>
             </span>
           </div>
 
           <h1 className="text-5xl md:text-6xl font-bold text-balance text-foreground leading-tight">
-            {t('hero_title_1') || 'Informed. Connected.'}
+            {t('hero_title_1')}
             <br />
-            <span className="text-primary">{t('hero_title_2') || 'Doing Something Real.'}</span>
+            <span className="text-primary">{t('hero_title_2')}</span>
           </h1>
 
           <p className="text-xl text-muted-foreground text-balance max-w-2xl mx-auto">
@@ -56,8 +56,8 @@ export default function Home() {
       <section className="bg-card border-t border-b border-border py-16 md:py-24">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-foreground">{t('pillars_title') || 'Three Pillars of Impact'}</h2>
-            <p className="text-muted-foreground mt-2">{t('pillars_subtitle') || 'How ACCORD connects awareness to action to community'}</p>
+            <h2 className="text-3xl md:text-3xl font-bold text-foreground">{t('pillars_title')}</h2>
+            <p className="text-muted-foreground mt-2">{t('pillars_subtitle')}</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -71,7 +71,7 @@ export default function Home() {
                 {t('pillar_awareness_desc')}
               </p>
               <Link href="/crisis" className="text-primary font-semibold hover:underline inline-flex items-center gap-2">
-                {nav('learn_more') || 'Learn more →'}
+                {nav('learn_more')}
               </Link>
             </div>
 
@@ -85,7 +85,7 @@ export default function Home() {
                 {t('pillar_action_desc')}
               </p>
               <Link href="/campaigns" className="text-secondary font-semibold hover:underline inline-flex items-center gap-2">
-                {nav('take_action') || 'Take action →'}
+                {nav('take_action')}
               </Link>
             </div>
 
@@ -99,7 +99,7 @@ export default function Home() {
                 {t('pillar_community_desc')}
               </p>
               <Link href="/community" className="text-accent font-semibold hover:underline inline-flex items-center gap-2">
-                {nav('join_us') || 'Join us →'}
+                {nav('join_us')}
               </Link>
             </div>
           </div>
@@ -124,8 +124,8 @@ export default function Home() {
               <div className="flex gap-4">
                 <TrendingUp className="w-6 h-6 text-secondary flex-shrink-0 mt-1" />
                 <div>
-                  <h4 className="font-semibold text-foreground mb-1">{t('track_impact_title') || 'Track Real Impact'}</h4>
-                  <p className="text-muted-foreground text-sm">{t('track_impact_desc') || 'See exactly where your donations go and the tangible impact they create.'}</p>
+              <h4 className="font-semibold text-foreground mb-1">{t('track_impact_title')}</h4>
+                <p className="text-muted-foreground text-sm">{t('track_impact_desc')}</p>
                 </div>
               </div>
 
@@ -150,7 +150,7 @@ export default function Home() {
           <div className="bg-gradient-to-br from-primary/10 via-secondary/10 to-accent/10 rounded-lg p-12 flex items-center justify-center min-h-96">
             <div className="text-center space-y-4">
               <div className="text-6xl font-bold text-primary/20"><TranslatedText messageKey="ui_text.text_38f64525a956" /></div>
-              <p className="text-muted-foreground">{t('quote') || 'Real stories. Real impact. Real change.'}</p>
+              <p className="text-muted-foreground">{t('quote')}</p>
             </div>
           </div>
         </div>
@@ -159,12 +159,12 @@ export default function Home() {
       {/* CTA */}
       <section className="bg-primary text-primary-foreground py-16">
         <div className="container mx-auto px-4 text-center space-y-6">
-          <h2 className="text-3xl md:text-4xl font-bold">{t('cta_title') || 'Ready to make a difference?'}</h2>
+          <h2 className="text-3xl md:text-4xl font-bold">{t('cta_title')}</h2>
           <p className="text-lg text-primary-foreground/90 max-w-2xl mx-auto">
-            {t('cta_subtitle') || 'Join thousands of people staying informed and taking action on the issues that matter.'}
+            {t('cta_subtitle')}
           </p>
           <Button size="lg" variant="secondary" asChild>
-            <Link href="/auth/sign-up">{auth('start_now') || 'Start Now'}</Link>
+            <Link href="/auth/sign-up">{auth('start_now')}</Link>
           </Button>
         </div>
       </section>

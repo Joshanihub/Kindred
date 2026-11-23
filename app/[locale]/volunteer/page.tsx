@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/componen
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Calendar, MapPin, Users, Search, Filter, Loader2, Globe } from 'lucide-react'
+import { Calendar, MapPin, Users, Search, Loader2 } from 'lucide-react'
 import { Link } from '@/lib/navigation'
 
 interface VolunteerEvent {
@@ -14,7 +14,7 @@ interface VolunteerEvent {
   title: string
   description: string | null
   location: string | null
-  event_date: string
+  event_date: string | null
   needed_volunteers: number
   confirmed_volunteers: number
   category: string | null
@@ -68,16 +68,6 @@ export default function VolunteerPage() {
             </h1>
             <p className="text-muted-foreground">{t('subtitle')}</p>
           </div>
-          <div className="flex items-center gap-3">
-            <Button variant="outline" size="sm">
-              <Filter className="w-4 h-4 mr-2" />
-              {common('filter')}
-            </Button>
-            <Button size="sm">
-              <Globe className="w-4 h-4 mr-2" />
-              {t('remote_support')}
-            </Button>
-          </div>
         </div>
 
         {/* Search */}
@@ -122,10 +112,12 @@ export default function VolunteerPage() {
                   <CardTitle className="group-hover:text-primary transition-colors leading-tight">
                     {event.title}
                   </CardTitle>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
-                    <Users className="w-3 h-3" />
-                    {event.location || 'Verified Partner'}
-                  </div>
+                  {event.location && (
+                    <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <MapPin className="h-3 w-3" />
+                      {event.location}
+                    </div>
+                  )}
                 </CardHeader>
                 <CardContent className="flex-grow space-y-4">
                   <p className="text-sm text-muted-foreground line-clamp-3">
@@ -133,14 +125,12 @@ export default function VolunteerPage() {
                   </p>
                   
                   <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-sm">
-                      <MapPin className="w-4 h-4 text-muted-foreground" />
-                      <span>{event.location}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm">
-                      <Calendar className="w-4 h-4 text-muted-foreground" />
-                      <span>{new Date(event.event_date).toLocaleDateString()}</span>
-                    </div>
+                    {event.event_date && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <Calendar className="w-4 h-4 text-muted-foreground" />
+                        <span>{new Date(event.event_date).toLocaleDateString()}</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-1">

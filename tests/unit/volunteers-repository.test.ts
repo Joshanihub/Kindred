@@ -39,7 +39,12 @@ describe('Neon volunteer repository', () => {
 
   it('locks the event before inserting a registration and handles capacity conflicts', async () => {
     mocks.query
-      .mockResolvedValueOnce({ rows: [{ id: eventId, needed_volunteers: 1, confirmed_volunteers: 0 }] })
+      .mockResolvedValueOnce({ rows: [{
+        id: eventId,
+        event_date: new Date(Date.now() + 60_000).toISOString(),
+        needed_volunteers: 1,
+        confirmed_volunteers: 0,
+      }] })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
       .mockResolvedValueOnce({
         rows: [{
@@ -62,7 +67,12 @@ describe('Neon volunteer repository', () => {
   it('does not insert when the event is already full', async () => {
     mocks.query
       .mockResolvedValueOnce({
-        rows: [{ id: eventId, needed_volunteers: 1, confirmed_volunteers: 1 }],
+        rows: [{
+          id: eventId,
+          event_date: new Date(Date.now() + 60_000).toISOString(),
+          needed_volunteers: 1,
+          confirmed_volunteers: 1,
+        }],
       })
       .mockResolvedValueOnce({ rows: [] })
 
@@ -70,6 +80,18 @@ describe('Neon volunteer repository', () => {
       kind: 'event_full',
     })
     expect(mocks.query).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not allow registration when an event has already started', async () => {
+    mocks.query.mockResolvedValueOnce({ rows: [{
+      id: eventId,
+      event_date: new Date(Date.now() - 60_000).toISOString(),
+      needed_volunteers: 5,
+      confirmed_volunteers: 0,
+    }] })
+
+    await expect(registerForVolunteerEvent(userId, eventId)).resolves.toEqual({ kind: 'event_closed' })
+    expect(mocks.query).toHaveBeenCalledOnce()
   })
 
   it('returns not found without querying registrations for an unknown event', async () => {

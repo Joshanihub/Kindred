@@ -221,6 +221,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       if (outcome.kind === 'event_full') {
         return finish(errorResponse('Volunteer event is full.', 'EVENT_FULL', 409, requestId), requestId, 'POST', startedAt, user.id)
       }
+      if (outcome.kind === 'event_closed') {
+        return finish(errorResponse('Volunteer registration is closed.', 'EVENT_CLOSED', 409, requestId), requestId, 'POST', startedAt, user.id)
+      }
       return finish(NextResponse.json(outcome.registration, { status: 201 }), requestId, 'POST', startedAt, user.id)
     }
 
