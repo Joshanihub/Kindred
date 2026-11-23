@@ -19,7 +19,7 @@ vi.mock('@/lib/api-security', async (importOriginal) => {
 vi.mock('@/lib/error-logger', () => ({ errorLogger: { logServerError: vi.fn() } }))
 vi.mock('@/inngest/client', () => ({ inngest: { send } }))
 
-import { GET, POST, PUT } from '@/app/api/supply-matching/route'
+import { GET, PATCH, POST, PUT } from '@/app/api/supply-matching/route'
 import { findMatches } from '@/lib/ai-matching-engine'
 
 const user = {
@@ -90,6 +90,29 @@ describe('supply matching API', () => {
       expect.arrayContaining([user.id]),
     )
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ name: 'supply.created' }))
+  })
+
+  it.each([
+    { type: 'request', status: 'fulfilled' },
+    { type: 'offer', status: 'delivered' },
+    { type: 'offer', status: 'expired' },
+  ])('allows the $status status for a $type listing', async ({ type, status }) => {
+    getCurrentApplicationUser.mockResolvedValue(user)
+    const supplyId = '550e8400-e29b-41d4-a716-446655440004'
+    query.mockResolvedValueOnce({ rows: type === 'request' ? [{ id: supplyId, status: 'open' }] : [] })
+    if (type === 'offer') {
+      query.mockResolvedValueOnce({ rows: [{ id: supplyId, status: 'available' }] })
+    }
+    query.mockResolvedValueOnce({ rows: [{ id: supplyId, status }] })
+
+    const response = await PATCH(new NextRequest('http://localhost/api/supply-matching', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ supply_id: supplyId, status }),
+    }))
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ item: { id: supplyId, status } })
   })
 
   it('rejects a match quantity greater than either available balance', async () => {

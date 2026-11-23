@@ -28,7 +28,9 @@ const matchSchema = z.object({
 
 const supplyUpdateSchema = z.object({
   supply_id: z.string().uuid(),
-  status: z.enum(['open', 'available', 'matched', 'completed', 'cancelled']).optional(),
+  status: z.enum([
+    'open', 'available', 'matched', 'completed', 'fulfilled', 'delivered', 'expired', 'cancelled',
+  ]).optional(),
   quantity: z.coerce.number().finite().positive().optional(),
   description: z.string().trim().max(2000).optional(),
 })
