@@ -1,199 +1,115 @@
-'use client'
-
-import { useState, useEffect } from 'react'
-import { useParams } from 'next/navigation'
-import Link from 'next/link'
-import { useTranslations } from 'next-intl'
+import Image from 'next/image'
+import { ArrowLeft, CalendarDays, Heart, Users } from 'lucide-react'
+import { notFound } from 'next/navigation'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Heart, Share2, Calendar, Users, ArrowLeft } from 'lucide-react'
-import type { Campaign, Cause } from '@/lib/types'
+import { Progress } from '@/components/ui/progress'
+import { getCampaigns } from '@/lib/db/campaigns'
+import { formatters } from '@/lib/formatters'
+import { Link } from '@/lib/navigation'
+import { getLocale, getTranslations } from 'next-intl/server'
 
-type CampaignView = Campaign & {
-  cause: Cause | null
-  donation_count: number
+type Props = {
+  params: Promise<{ slug: string }>
 }
 
-export default function CampaignDetailPage() {
-  const t = useTranslations('campaigns')
-  const common = useTranslations('common')
-  const params = useParams()
-  const slug = params.slug as string
-  const [campaign, setCampaign] = useState<CampaignView | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    async function loadCampaign() {
-      try {
-        const response = await fetch(`/api/campaigns?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
-        if (!response.ok) throw new Error('Failed to load campaign')
-        setCampaign(await response.json() as CampaignView)
-      } catch (error) {
-        console.error('Failed to load campaign:', error)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    loadCampaign()
-  }, [slug])
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col bg-background">
-        <div className="flex-1 flex items-center justify-center">
-          <p className="text-muted-foreground">{common('loading')}</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (!campaign) {
-    return (
-      <div className="min-h-screen flex flex-col bg-background">
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center space-y-4">
-            <p className="text-muted-foreground">{common('error')}</p>
-            <Button asChild>
-              <Link href="/campaigns">{t('title')}</Link>
-            </Button>
-          </div>
-        </div>
-      </div>
-    )
-  }
+export default async function CampaignDetailPage({ params }: Props) {
+  const { slug } = await params
+  const [campaigns, t, common, locale] = await Promise.all([
+    getCampaigns({ status: 'all', slug }),
+    getTranslations('campaigns'),
+    getTranslations('common'),
+    getLocale(),
+  ])
+  const campaign = campaigns[0]
+  if (!campaign) notFound()
 
   const progress = campaign.goal_amount
-    ? Math.round((campaign.raised_amount / campaign.goal_amount) * 100)
+    ? Math.min(100, (campaign.raised_amount / campaign.goal_amount) * 100)
     : 0
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <div className="flex-1 container mx-auto px-4 py-12">
-        <Button variant="ghost" asChild className="mb-8">
-          <Link href="/campaigns">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            {t('title')}
-          </Link>
-        </Button>
+    <div className="container mx-auto max-w-6xl px-4 py-10 sm:py-12">
+      <Button variant="ghost" asChild className="mb-6 -ml-3">
+        <Link href="/campaigns">
+          <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+          {t('title')}
+        </Link>
+      </Button>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-8">
-            {campaign.image_url && (
-              <div className="w-full h-96 rounded-lg overflow-hidden bg-muted">
-                <img
-                  src={campaign.image_url}
-                  alt={campaign.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <article className="min-w-0">
+          {campaign.image_url && (
+            <div className="relative mb-6 aspect-[16/9] overflow-hidden rounded-md bg-muted">
+              <Image
+                src={campaign.image_url}
+                alt={campaign.title}
+                fill
+                unoptimized
+                priority
+                sizes="(max-width: 1024px) 100vw, 66vw"
+                className="object-cover"
+              />
+            </div>
+          )}
+          <header className="border-b border-border pb-6">
+            {campaign.cause && <Badge variant="outline" className="mb-3">{campaign.cause.name}</Badge>}
+            <h1 className="text-3xl font-semibold leading-tight text-foreground sm:text-4xl">{campaign.title}</h1>
+            {campaign.verified_source && (
+              <p className="mt-3 text-sm text-muted-foreground">{t('verified_by')} {campaign.verified_source}</p>
             )}
-
-            <div className="space-y-4">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h1 className="text-4xl font-bold text-foreground mb-2">{campaign.title}</h1>
-                  {campaign.cause && (
-                    <Badge variant="outline" className="mb-4">
-                      {campaign.cause.name}
-                    </Badge>
-                  )}
-                </div>
-                <Button variant="outline" size="icon">
-                  <Share2 className="w-4 h-4" />
-                </Button>
-              </div>
-
-              <p className="text-lg text-muted-foreground">{campaign.description}</p>
-
-              {campaign.long_description && (
-                <div className="prose prose-invert max-w-none">
-                  <p className="text-muted-foreground whitespace-pre-line">{campaign.long_description}</p>
-                </div>
-              )}
-            </div>
-
-            {/* Recent Donations */}
-            <div className="space-y-4">
-              <h3 className="text-2xl font-bold text-foreground">{t('donors')}</h3>
-              <Card>
-                <CardContent className="pt-6">
-                  <p className="text-center text-muted-foreground">
-                    {campaign.donation_count} {t('donors')}
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-
-          {/* Sidebar */}
-          <div className="space-y-6">
-            <Card className="sticky top-4">
-              <CardHeader>
-                <CardTitle>{t('goal')}</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {campaign.goal_amount && (
-                  <>
-                    <div className="space-y-2">
-                      <div className="flex justify-between">
-                        <span className="text-sm font-medium text-foreground">{t('raised')}</span>
-                        <span className="text-sm font-bold text-secondary">
-                          {new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(campaign.raised_amount / 100)}
-                        </span>
-                      </div>
-                      <div className="w-full h-3 bg-muted rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-secondary transition-all"
-                          style={{ width: `${progress}%` }}
-                        />
-                      </div>
-                      <div className="flex justify-between text-xs text-muted-foreground">
-                        <span>{new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 0 }).format(progress / 100)}</span>
-                        <span>{new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(campaign.goal_amount / 100)} {t('goal')}</span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-3 pt-4 border-t border-border">
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Users className="w-4 h-4" />
-                        <span>{campaign.donation_count} {t('donors')}</span>
-                      </div>
-                      {campaign.end_date && (
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <Calendar className="w-4 h-4" />
-                          <span>{t('ends')} {new Date(campaign.end_date).toLocaleDateString()}</span>
-                        </div>
-                      )}
-                    </div>
-                  </>
-                )}
-
-                <Button className="w-full" size="lg" asChild>
-                  <Link href={`/donate/${campaign.id}`}>
-                    <Heart className="w-4 h-4 mr-2" />
-                    {t('donate_now')}
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
-
             {campaign.organization && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">{common('about')}</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <p className="text-sm text-muted-foreground">
-                    <span className="font-semibold text-foreground">{campaign.organization}</span>
-                  </p>
-                </CardContent>
-              </Card>
+              <p className="mt-1 text-sm text-muted-foreground">{campaign.organization}</p>
             )}
-          </div>
-        </div>
+          </header>
+
+          <section className="py-6" aria-labelledby="campaign-description-title">
+            <h2 id="campaign-description-title" className="mb-3 text-lg font-semibold">{common('about')}</h2>
+            <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground">
+              {campaign.long_description || campaign.description}
+            </p>
+          </section>
+        </article>
+
+        <aside>
+          <Card className="rounded-md shadow-none lg:sticky lg:top-24">
+            <CardHeader>
+              <CardTitle className="text-base">{t('goal')}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div>
+                <p className="text-2xl font-semibold">
+                  {formatters.currency(locale, campaign.raised_amount / 100)}
+                </p>
+                {campaign.goal_amount !== null && (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t('raised_of')} {formatters.currency(locale, campaign.goal_amount / 100)} {t('goal')}
+                  </p>
+                )}
+              </div>
+              {campaign.goal_amount !== null && <Progress value={progress} className="h-2" />}
+              <div className="space-y-3 border-t border-border pt-4 text-sm text-muted-foreground">
+                <p className="flex items-center gap-2">
+                  <Users className="h-4 w-4" aria-hidden="true" />
+                  {formatters.number(locale, campaign.donation_count)} {t('donors')}
+                </p>
+                {campaign.end_date && (
+                  <p className="flex items-center gap-2">
+                    <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                    {t('ends')} {formatters.date(locale, campaign.end_date)}
+                  </p>
+                )}
+              </div>
+              <Button className="w-full" asChild>
+                <Link href={`/donate/${campaign.id}`}>
+                  <Heart className="mr-2 h-4 w-4" aria-hidden="true" />
+                  {t('donate_now')}
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </aside>
       </div>
     </div>
   )
