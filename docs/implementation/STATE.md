@@ -19,6 +19,12 @@
 - Fresh tests: 36 files, 154 tests.
 - Fresh route audit: 21 routes, 0 issue rows.
 - Build passed with build-only auth/database placeholders; it was not a live auth test.
+- Gate O2 database-independent checks:
+  - `7bd5a2d` removed vendor-specific docs and guidance.
+  - `108c0c7` replaced auth and added migration 0021.
+  - Fresh test run: 36 files, 154 tests.
+  - ESLint config has no diff from `5817199`; no rule was weakened.
+  - Fresh lint: 0 errors, 2 warnings.
 
 The repository is on the Neon hard-cut branch. Legacy features have been
 deleted and will be rebuilt individually against Neon Postgres and Neon Auth.

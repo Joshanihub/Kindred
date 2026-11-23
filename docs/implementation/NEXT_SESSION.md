@@ -7,6 +7,20 @@ Configure a Neon dev branch and `accord_local_dev`, set
 `DATABASE_URL_MIGRATE`, then rerun `npm run db:whoami`.
 
 Do not apply migration 0021 until the guard passes. Do not touch Production.
+
+## 23 November 2026 Gate O2 database-independent review
+
+- Git diff and commit explanations have been captured.
+- Fresh test count: 36 files, 154 tests.
+- ESLint config has no diff from `5817199`; no rule was weakened.
+- Fresh lint: 0 errors, 2 warnings.
+- Environment inventory is recorded in
+  `docs/migration/GATE_O2_ENVIRONMENT.md`.
+- `DATABASE_URL_MIGRATE` is listed by the environment template, but
+  `scripts/migrate-neon.mjs` currently reads `DIRECT_URL`; this must be
+  reconciled before migration apply.
+- Database work remains blocked because `db:whoami` requires
+  `DATABASE_URL` and `EXPECTED_DB_USER`.
 After dev migration, test sign-up, sign-in, sign-out, session reload,
 password reset, role denial, and two-user isolation.
 
