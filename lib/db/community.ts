@@ -74,39 +74,45 @@ export async function listCommunityMembers(
   userId: string | null,
   canModerate: boolean,
 ) {
-  const sql = getSql()
-  return sql`
-    SELECT membership.id, membership.user_id, membership.role, membership.joined_at,
-           app_user.display_name, app_user.avatar_url
-    FROM public.community_memberships AS membership
-    JOIN public.users AS app_user ON app_user.id = membership.user_id
-    WHERE membership.group_id = ${groupId}::uuid
-      AND (${canModerate}::boolean OR membership.user_id = ${userId}::uuid)
-    ORDER BY membership.joined_at ASC
-    LIMIT 200
-  `
+  return withUserContext(userId, async (client) => {
+    const result = await client.query(
+      `SELECT membership.id, membership.user_id, membership.role, membership.joined_at,
+              app_user.display_name, app_user.avatar_url
+       FROM public.community_memberships AS membership
+       JOIN public.users AS app_user ON app_user.id = membership.user_id
+       WHERE membership.group_id = $1
+         AND ($3::boolean OR membership.user_id = $2)
+       ORDER BY membership.joined_at ASC
+       LIMIT 200`,
+      [groupId, userId, canModerate],
+    )
+    return result.rows
+  })
 }
 
 export async function listUserCommunityGroups(userId: string) {
-  const sql = getSql()
-  return sql`
-    SELECT membership.id, membership.group_id, membership.user_id, membership.role,
-           membership.joined_at,
-           jsonb_build_object(
-             'id', community.id,
-             'name', community.name,
-             'description', community.description,
-             'location', community.location,
-             'cause_id', community.cause_id,
-             'member_count', community.member_count,
-             'active', community.active,
-             'created_at', community.created_at
-           ) AS community_groups
-    FROM public.community_memberships AS membership
-    JOIN public.community_groups AS community ON community.id = membership.group_id
-    WHERE membership.user_id = ${userId}::uuid
-    ORDER BY membership.joined_at DESC
-  `
+  return withUserContext(userId, async (client) => {
+    const result = await client.query(
+      `SELECT membership.id, membership.group_id, membership.user_id, membership.role,
+              membership.joined_at,
+              jsonb_build_object(
+                'id', community.id,
+                'name', community.name,
+                'description', community.description,
+                'location', community.location,
+                'cause_id', community.cause_id,
+                'member_count', community.member_count,
+                'active', community.active,
+                'created_at', community.created_at
+              ) AS community_groups
+       FROM public.community_memberships AS membership
+       JOIN public.community_groups AS community ON community.id = membership.group_id
+       WHERE membership.user_id = $1
+       ORDER BY membership.joined_at DESC`,
+      [userId],
+    )
+    return result.rows
+  })
 }
 
 export async function listRecentCommunityPosts(): Promise<CommunityPost[]> {
